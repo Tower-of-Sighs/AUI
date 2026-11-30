@@ -11,6 +11,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.sighs.apricityui.render.FilterRenderer;
 import com.sighs.apricityui.render.RenderBatchStats;
 import com.sighs.apricityui.spi.AuiRenderService;
 import com.sighs.apricityui.spi.FboHandle;
@@ -45,8 +46,39 @@ import java.util.Map;
 public final class RenderService implements AuiRenderService {
     public static final RenderService INSTANCE = new RenderService();
     private static final Map<RenderTarget, StencilState> STENCIL_TARGETS = new IdentityHashMap<>();
+    private static boolean stencilProbeComplete;
 
     private RenderService() {
+    }
+
+    private static boolean ensureStencilProbe() {
+        if (!FilterRenderer.isStencilAvailable()) return false;
+        if (stencilProbeComplete) return true;
+        RenderTarget probe = null;
+        try {
+            probe = new TextureTarget(1, 1, true, Minecraft.ON_OSX);
+            applyStencilToTarget(probe);
+            stencilProbeComplete = true;
+            return true;
+        } catch (RuntimeException failure) {
+            disableStencilForSession("framebuffer capability probe failed", failure);
+            return false;
+        } finally {
+            if (probe != null) {
+                STENCIL_TARGETS.remove(probe);
+                try {
+                    probe.destroyBuffers();
+                } catch (RuntimeException cleanupFailure) {
+                    com.sighs.apricityui.ApricityUI.LOGGER.warn(
+                            "[ApricityUI] failed to clean up the stencil capability probe", cleanupFailure);
+                }
+            }
+        }
+    }
+
+    private static void disableStencilForSession(String reason, RuntimeException failure) {
+        STENCIL_TARGETS.clear();
+        FilterRenderer.markStencilUnavailable(reason, failure);
     }
 
     /**
@@ -61,7 +93,12 @@ public final class RenderService implements AuiRenderService {
      */
     public static void onTargetBuffersCreated(RenderTarget renderTarget) {
         if (!STENCIL_TARGETS.containsKey(renderTarget)) return;
-        applyStencilToTarget(renderTarget);
+        if (!ensureStencilProbe()) return;
+        try {
+            applyStencilToTarget(renderTarget);
+        } catch (RuntimeException failure) {
+            disableStencilForSession("resized render target rejected a stencil attachment", failure);
+        }
     }
 
     private static void applyStencilToTarget(RenderTarget renderTarget) {
@@ -249,6 +286,7 @@ public final class RenderService implements AuiRenderService {
         if (target == null) return;
         RenderTarget renderTarget = target.as();
         if (!renderTarget.useDepth) return;
+        if (!ensureStencilProbe()) return;
 
         int framebufferId = renderTarget.frameBufferId;
         int depthTextureId = ((RenderTargetAccessor) (Object) renderTarget).aui$getDepthBufferId();
@@ -260,7 +298,11 @@ public final class RenderService implements AuiRenderService {
                 && previous.depthTextureId() == depthTextureId) {
             return;
         }
-        applyStencilToTarget(renderTarget);
+        try {
+            applyStencilToTarget(renderTarget);
+        } catch (RuntimeException failure) {
+            disableStencilForSession("render target rejected a stencil attachment", failure);
+        }
     }
 
     @Override
@@ -271,7 +313,12 @@ public final class RenderService implements AuiRenderService {
         // Fabric's RenderTarget has no enableStencil/isStencilEnabled to ask; the targets
         // AUI gave a depth-stencil attachment are exactly the ones it registered.
         if (!STENCIL_TARGETS.containsKey(from) || STENCIL_TARGETS.containsKey(to)) return;
-        applyStencilToTarget(to);
+        if (!ensureStencilProbe()) return;
+        try {
+            applyStencilToTarget(to);
+        } catch (RuntimeException failure) {
+            disableStencilForSession("depth-copy target rejected a stencil attachment", failure);
+        }
     }
 
     @Override

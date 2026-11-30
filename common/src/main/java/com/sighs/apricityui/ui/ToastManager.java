@@ -3,8 +3,14 @@ package com.sighs.apricityui.ui;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.loader.ClientLoader;
+import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.task.FrameTaskScheduler;
+import com.sighs.apricityui.ApricityUI;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -151,6 +157,7 @@ public final class ToastManager {
     }
 
     private static Overlay ensureOverlay() {
+        ensureToastTemplateLoaded();
         Document document = null;
         var docs = Document.get(DOC_PATH);
         if (!docs.isEmpty()) {
@@ -166,6 +173,22 @@ public final class ToastManager {
         if (list == null) list = document.querySelector("#" + LIST_ID);
         if (list == null) return null;
         return new Overlay(document, list);
+    }
+
+    /**
+     * Toasts can be requested before the normal HTML resource scan completes
+     * (for example during early client startup). Load this template on demand
+     * so notifications do not disappear just because the registry is not ready.
+     */
+    private static void ensureToastTemplateLoaded() {
+        if (HTML.getTemple(DOC_PATH) != null) return;
+        try (InputStream stream = ClientLoader.getResourceStream(DOC_PATH)) {
+            if (stream != null) {
+                HTML.putTemple(DOC_PATH, new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        } catch (IOException exception) {
+            ApricityUI.LOGGER.warn("[AUI Toast] failed to load toast template path={}", DOC_PATH, exception);
+        }
     }
 
     private static String buildItemStyle(ToastOptions options) {

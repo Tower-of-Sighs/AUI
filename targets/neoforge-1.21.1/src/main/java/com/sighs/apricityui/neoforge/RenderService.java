@@ -13,6 +13,7 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.sighs.apricityui.render.RenderBatchStats;
+import com.sighs.apricityui.render.FilterRenderer;
 import com.sighs.apricityui.spi.AuiRenderService;
 import com.sighs.apricityui.spi.FboHandle;
 import com.sighs.apricityui.spi.MeshBuilder;
@@ -28,6 +29,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
+
 import java.nio.ByteBuffer;
 
 import org.joml.Matrix4f;
@@ -44,9 +46,48 @@ import org.lwjgl.opengl.GL30;
 public final class RenderService implements AuiRenderService {
     public static final RenderService INSTANCE = new RenderService();
     private static final java.util.Map<RenderTarget, StencilState> STENCIL_TARGETS = new java.util.IdentityHashMap<>();
+    private static boolean stencilProbeComplete;
     private final ByteBufferBuilder meshByteBuffer = new ByteBufferBuilder(786432);
 
     private RenderService() {
+    }
+
+    /**
+     * Test the same vanilla stencil allocation on a tiny throwaway target first.
+     * Some translated GL backends report desktop OpenGL support but reject the
+     * depth/stencil framebuffer combination. Probing off-screen avoids letting
+     * vanilla destroy the live main target before we know the combination works.
+     */
+    private static boolean ensureStencilProbe() {
+        if (!FilterRenderer.isStencilAvailable()) return false;
+        if (stencilProbeComplete) return true;
+
+        RenderTarget probe = null;
+        try {
+            probe = new TextureTarget(1, 1, true, Minecraft.ON_OSX);
+            probe.enableStencil();
+            stencilProbeComplete = true;
+            return true;
+        } catch (RuntimeException failure) {
+            disableStencilForSession("framebuffer capability probe failed", failure);
+            return false;
+        } finally {
+            if (probe != null) {
+                try {
+                    probe.destroyBuffers();
+                } catch (RuntimeException cleanupFailure) {
+                    com.sighs.apricityui.ApricityUI.LOGGER.warn(
+                            "[ApricityUI] failed to clean up the stencil capability probe",
+                            cleanupFailure
+                    );
+                }
+            }
+        }
+    }
+
+    private static void disableStencilForSession(String reason, RuntimeException failure) {
+        STENCIL_TARGETS.clear();
+        FilterRenderer.markStencilUnavailable(reason, failure);
     }
 
     private static void applyStencilToTarget(RenderTarget renderTarget) {
@@ -105,9 +146,13 @@ public final class RenderService implements AuiRenderService {
     }
 
     private static void enableStencilIfPresent(RenderTarget target) {
-        if (target == null) return;
-        if (!target.isStencilEnabled()) target.enableStencil();
-        applyStencilToTarget(target);
+        if (target == null || !ensureStencilProbe()) return;
+        try {
+            if (!target.isStencilEnabled()) target.enableStencil();
+            applyStencilToTarget(target);
+        } catch (RuntimeException failure) {
+            disableStencilForSession("Fabulous render target rejected a stencil attachment", failure);
+        }
     }
 
     /**
@@ -260,6 +305,7 @@ public final class RenderService implements AuiRenderService {
         if (target == null) return;
         RenderTarget renderTarget = target.as();
         if (!renderTarget.useDepth) return;
+        if (!ensureStencilProbe()) return;
 
         // 先记录需要 stencil 的目标（含 main target 的 Fabulous 链），再统一
         // 手动挂 GL_DEPTH32F_STENCIL8。vanilla 的 enableStencil() 只在各 target
@@ -268,7 +314,11 @@ public final class RenderService implements AuiRenderService {
         if (renderTarget == Minecraft.getInstance().getMainRenderTarget()) {
             enableFabulousChainStencil();
         }
-        applyStencilToTarget(renderTarget);
+        try {
+            applyStencilToTarget(renderTarget);
+        } catch (RuntimeException failure) {
+            disableStencilForSession("render target rejected a stencil attachment", failure);
+        }
     }
 
     @Override
@@ -278,7 +328,13 @@ public final class RenderService implements AuiRenderService {
         if (from == null || to == null || !to.useDepth) return;
         // Vanilla's stencil path always allocates GL_DEPTH32F_STENCIL8, so a
         // stencil-enabled source and destination are guaranteed to match.
-        if (from.isStencilEnabled() && !to.isStencilEnabled()) to.enableStencil();
+        if (from.isStencilEnabled() && !to.isStencilEnabled() && ensureStencilProbe()) {
+            try {
+                to.enableStencil();
+            } catch (RuntimeException failure) {
+                disableStencilForSession("depth-copy target rejected a stencil attachment", failure);
+            }
+        }
     }
 
     /**
@@ -295,10 +351,16 @@ public final class RenderService implements AuiRenderService {
         if (minecraft == null || minecraft.getOverlay() != null) return;
         RenderTarget main = minecraft.getMainRenderTarget();
         if (main == null) return;
+        if (!ensureStencilProbe()) return;
         // RenderTarget.enableStencil() 会重建该目标。必须在客户端 tick（渲染帧之前）
         // 完成，不能等到 GUI 绘制期第一处 clip-path/圆角遮罩再懒安装——那会清掉
         // 已经画好的帧，表现为全屏黑闪一下。
-        if (!main.isStencilEnabled()) main.enableStencil();
+        try {
+            if (!main.isStencilEnabled()) main.enableStencil();
+        } catch (RuntimeException failure) {
+            disableStencilForSession("main render target rejected a stencil attachment", failure);
+            return;
+        }
         if (main.isStencilEnabled()) enableFabulousChainStencil();
     }
 

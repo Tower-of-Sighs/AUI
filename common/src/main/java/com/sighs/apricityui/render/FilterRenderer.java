@@ -50,6 +50,29 @@ public class FilterRenderer {
         return stencilAvailable;
     }
 
+    /**
+     * Latches stencil off for this client session after a framebuffer rejects
+     * the attachment. Callers must do this before returning to the render loop
+     * so later masks use their scissor fallback instead of retrying the failure.
+     */
+    public static void markStencilUnavailable(String reason, RuntimeException failure) {
+        stencilCapabilityResolved = true;
+        if (!stencilAvailable) return;
+        stencilAvailable = false;
+        if (failure == null) {
+            ApricityUI.LOGGER.warn(
+                    "[ApricityUI] stencil masks are unavailable ({}); using scissor fallback",
+                    reason
+            );
+        } else {
+            ApricityUI.LOGGER.warn(
+                    "[ApricityUI] stencil masks are unavailable ({}); using scissor fallback",
+                    reason,
+                    failure
+            );
+        }
+    }
+
     private static void resolveStencilCapability() {
         if (stencilCapabilityResolved) return;
 

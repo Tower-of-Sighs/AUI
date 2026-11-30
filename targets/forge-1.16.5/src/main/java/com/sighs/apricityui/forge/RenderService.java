@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.IVertexBuilder;
 import com.sighs.apricityui.render.LegacyShader;
 import com.sighs.apricityui.render.MatrixBridge;
 import com.sighs.apricityui.render.RenderBatchStats;
+import com.sighs.apricityui.render.FilterRenderer;
 import com.sighs.apricityui.spi.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.AbstractGui;
@@ -31,6 +32,7 @@ import java.nio.FloatBuffer;
 
 public final class RenderService implements AuiRenderService {
     public static final RenderService INSTANCE = new RenderService();
+    private static boolean stencilProbeComplete;
     private LegacyShader shader;
 
     private RenderService() { }
@@ -117,8 +119,39 @@ public final class RenderService implements AuiRenderService {
         Framebuffer target = Minecraft.getInstance().getMainRenderTarget();
         return FboHandle.of(target, target.width, target.height);
     }
+    private static boolean ensureStencilProbe() {
+        if (!FilterRenderer.isStencilAvailable()) return false;
+        if (stencilProbeComplete) return true;
+        Framebuffer probe = null;
+        try {
+            probe = new Framebuffer(1, 1, true, Minecraft.ON_OSX);
+            probe.enableStencil();
+            stencilProbeComplete = true;
+            return true;
+        } catch (RuntimeException failure) {
+            disableStencilForSession("framebuffer capability probe failed", failure);
+            return false;
+        } finally {
+            if (probe != null) {
+                try {
+                    probe.destroyBuffers();
+                } catch (RuntimeException cleanupFailure) {
+                    com.sighs.apricityui.ApricityUI.LOGGER.warn(
+                            "[ApricityUI] failed to clean up the stencil capability probe", cleanupFailure);
+                }
+            }
+        }
+    }
+    private static void disableStencilForSession(String reason, RuntimeException failure) {
+        FilterRenderer.markStencilUnavailable(reason, failure);
+    }
     private static void enableStencil(Framebuffer target) {
-        if (target != null && target.useDepth && !target.isStencilEnabled()) target.enableStencil();
+        if (target == null || !target.useDepth || !ensureStencilProbe()) return;
+        try {
+            if (!target.isStencilEnabled()) target.enableStencil();
+        } catch (RuntimeException failure) {
+            disableStencilForSession("render target rejected a stencil attachment", failure);
+        }
     }
     private static void fabulousStencil() {
         WorldRenderer renderer = Minecraft.getInstance().levelRenderer;
@@ -136,6 +169,7 @@ public final class RenderService implements AuiRenderService {
     public void reconcileFabulousChainStencil() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.getOverlay() != null) return;
+        if (!ensureStencilProbe()) return;
         enableStencil(minecraft.getMainRenderTarget());
         fabulousStencil();
     }
