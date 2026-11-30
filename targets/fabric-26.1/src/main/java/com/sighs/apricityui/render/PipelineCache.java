@@ -67,6 +67,10 @@ public final class PipelineCache {
                         key.colorWriteMask()))
                 .withCull(key.cull());
 
+        if (key.format() == DefaultVertexFormat.POSITION_TEX) {
+            builder.withSampler("Sampler0");
+        }
+
         if (key.depthTest() || key.polygonOffset()) {
             builder.withDepthStencilState(new DepthStencilState(
                     key.depthTest() ? compareOp(key.depthFunc()) : CompareOp.ALWAYS_PASS,
