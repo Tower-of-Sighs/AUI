@@ -185,20 +185,45 @@ public class FontDrawer {
         // Native glyphs use the loader's shared buffers, outside AUI's local batches.
         if (nativeFont) Base.commitDraws();
         try {
-            Text.Shadow shadow = text.shadow;
-            if (shadow != null) {
-                Color previousColor = text.color;
-                text.color = shadow.color();
-                try {
-                    drawContent(poseStack, text, content,
-                            new Position(position.x + shadow.offsetX(), position.y + shadow.offsetY()), baselineOffset);
-                } finally {
-                    text.color = previousColor;
-                }
+            List<Text.Shadow> shadows = text.shadows;
+            for (int index = shadows.size() - 1; index >= 0; index--) {
+                drawTextShadow(poseStack, text, content, position, baselineOffset, shadows.get(index));
             }
             drawContent(poseStack, text, content, position, baselineOffset);
         } finally {
             if (nativeFont) Base.commitDraws();
+        }
+    }
+
+    private static void drawTextShadow(PoseStack poseStack, Text text, String content, Position position,
+                                       double baselineOffset, Text.Shadow shadow) {
+        int color = shadow.color().getValue();
+        if (((color >>> 24) & 0xFF) == 0) return;
+
+        Color previousColor = text.color;
+        Color previousStrokeColor = text.strokeColor;
+        Color shadowColor = new Color(color);
+        try {
+            text.color = shadowColor;
+            // Shadow the complete painted glyph, including a configured text stroke.
+            text.strokeColor = shadowColor;
+            if (shadow.blurRadius() <= 0) {
+                drawContent(poseStack, text, content,
+                        new Position(position.x + shadow.offsetX(), position.y + shadow.offsetY()), baselineOffset);
+                return;
+            }
+
+            for (TextShadowBlur.Tap tap : TextShadowBlur.taps()) {
+                int tapColor = TextShadowBlur.colorForTap(color, tap.weight());
+                if (((tapColor >>> 24) & 0xFF) == 0) continue;
+                shadowColor.set(tapColor);
+                double x = position.x + shadow.offsetX() + tap.xScale() * shadow.blurRadius();
+                double y = position.y + shadow.offsetY() + tap.yScale() * shadow.blurRadius();
+                drawContent(poseStack, text, content, new Position(x, y), baselineOffset);
+            }
+        } finally {
+            text.color = previousColor;
+            text.strokeColor = previousStrokeColor;
         }
     }
 

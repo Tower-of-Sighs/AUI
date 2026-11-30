@@ -15,6 +15,53 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class BrowserParityLayoutTest {
     private static final int VIEWPORT_WIDTH = 800;
     private static final int VIEWPORT_HEIGHT = 600;
+    private static final String NEGATIVE_MARGIN_NORMAL_FLOW_FIXTURE = """
+            <html><head><style>
+            body { margin: 0; }
+            .case { display: flow-root; width: 100px; height: 60px; }
+            .item { width: 40px; height: 20px; }
+            #both-negative-first { margin-bottom: -12px; }
+            #both-negative-second { margin-top: -8px; }
+            #mixed-first { margin-bottom: 8px; }
+            #mixed-second { margin-top: -12px; }
+            #positive-first { margin-bottom: 8px; }
+            #positive-second { margin-top: 12px; }
+            .horizontal { display: flow-root; width: 100px; height: 60px; }
+            #fixed-negative { width: 80px; height: 10px; margin-left: -10px; margin-right: -20px; }
+            #auto-negative { height: 10px; margin-left: -10px; margin-right: -20px; }
+            </style></head><body>
+            <div class="case" id="both-negative-case">
+              <div class="item" id="both-negative-first"></div>
+              <div class="item" id="both-negative-second"></div>
+            </div>
+            <div class="case" id="mixed-case">
+              <div class="item" id="mixed-first"></div>
+              <div class="item" id="mixed-second"></div>
+            </div>
+            <div class="case" id="positive-case">
+              <div class="item" id="positive-first"></div>
+              <div class="item" id="positive-second"></div>
+            </div>
+            <div class="horizontal">
+              <div id="fixed-negative"></div>
+              <div id="auto-negative"></div>
+            </div>
+            </body></html>
+            """;
+    private static final String NEGATIVE_MARGIN_FLEX_GRID_FIXTURE = """
+            <html><head><style>
+            body { margin: 0; }
+            .flex { display: flex; width: 100px; height: 20px; }
+            #flex-negative-a { flex: 0 0 40px; height: 10px; margin-left: -10px; margin-right: -10px; }
+            #flex-negative-b { flex: 0 0 40px; height: 10px; }
+            .grid { display: grid; grid-template-columns: 50px; grid-template-rows: 30px;
+                    width: 50px; height: 30px; }
+            #grid-negative { margin: 0 -5px; }
+            </style></head><body>
+            <div class="flex"><div id="flex-negative-a"></div><div id="flex-negative-b"></div></div>
+            <div class="grid"><div id="grid-negative"></div></div>
+            </body></html>
+            """;
 
     @BeforeEach
     void useFixedViewport() {
@@ -114,8 +161,43 @@ class BrowserParityLayoutTest {
         assertEquals(24.0, leaf.getOffsetHeight(), 0.01, "根节点行的项不该被撑到整树高");
     }
 
+    @Test
+    void negativeMarginsAffectNormalFlowPositionsAndBlockWidth() {
+        Document document = layout("negative-margin-normal-flow", NEGATIVE_MARGIN_NORMAL_FLOW_FIXTURE);
+
+        assertEquals(8.0, y(document, "#both-negative-second") - y(document, "#both-negative-case"), 0.01,
+                "两个负垂直 margin 折叠为较大的负值");
+        assertEquals(16.0, y(document, "#mixed-second") - y(document, "#mixed-case"), 0.01,
+                "正负垂直 margin 折叠后相加");
+        assertEquals(32.0, y(document, "#positive-second") - y(document, "#positive-case"), 0.01,
+                "正 margin 仍折叠为较大的正值");
+
+        assertEquals(-10.0, x(document, "#fixed-negative"), 0.01);
+        assertEquals(80.0, width(document, "#fixed-negative"), 0.01);
+        assertEquals(-10.0, x(document, "#auto-negative"), 0.01);
+        assertEquals(130.0, width(document, "#auto-negative"), 0.01,
+                "auto 宽度块应吸收负左右 margin，而不是把 margin 钳成零");
+    }
+
+    @Test
+    void negativeMarginsAffectFlexAndGridItemGeometry() {
+        Document document = layout("negative-margin-flex-grid", NEGATIVE_MARGIN_FLEX_GRID_FIXTURE);
+
+        assertEquals(-10.0, x(document, "#flex-negative-a"), 0.01,
+                "Flex 项边框盒从负左 margin 处开始");
+        assertEquals(20.0, x(document, "#flex-negative-b"), 0.01,
+                "Flex 后续项目位置计入前项的有符号外边距");
+        assertEquals(-5.0, x(document, "#grid-negative"), 0.01,
+                "Grid 项边框盒从负左 margin 处开始");
+        assertEquals(60.0, width(document, "#grid-negative"), 0.01,
+                "Grid stretch 尺寸应减去有符号 margin，负 margin 会扩大边框盒");
+    }
+
     private static Document layout(String caseName) {
-        String source = BrowserParityLayoutFixtures.source(caseName);
+        return layout(caseName, BrowserParityLayoutFixtures.source(caseName));
+    }
+
+    private static Document layout(String caseName, String source) {
         String path = "test://browser-parity/" + caseName;
         HTML.putTemple(path, source);
         Document document = new Document(path, false);

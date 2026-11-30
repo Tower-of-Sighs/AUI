@@ -825,6 +825,45 @@ class CssCompatibilityTest {
     }
 
     @Test
+    void textStrokeParsesFractionalPixelWidthsWithoutEatingTheColor() {
+        Style.TextStroke fractional = Text.parseTextStroke("0.65px #2468ac");
+        assertEquals(0.65d, fractional.width(), 0.000001d);
+        assertEquals(0xFF2468AC, fractional.color());
+
+        Style.TextStroke colorFirst = Text.parseTextStroke("rgba(10, 20, 30, 0.5) 1.25px");
+        assertEquals(1.25d, colorFirst.width(), 0.000001d);
+        assertEquals(0x800A141E, colorFirst.color());
+    }
+
+    @Test
+    void textShadowSupportsMultipleBlurredLayersAndInheritedCurrentColor() {
+        Document document = TestDocumentFactory.createDocument();
+        Element parent = new Element(document, "div");
+        parent.setAttribute("style", "color: #135790; font-size: 20px; "
+                + "text-shadow: 0.5em 1em 2px currentColor, -1px 0 3px rgba(255, 0, 0, 0.5);");
+        Element child = new Element(document, "span");
+        document.body.appendChild(parent);
+        parent.appendChild(child);
+
+        assertEquals(parent.getComputedStyle().textShadow, child.getComputedStyle().textShadow);
+        Text text = Text.of(child);
+        assertEquals(2, text.shadows.size());
+        assertEquals(10d, text.shadows.get(0).offsetX(), 0.000001d);
+        assertEquals(20d, text.shadows.get(0).offsetY(), 0.000001d);
+        assertEquals(2d, text.shadows.get(0).blurRadius(), 0.000001d);
+        assertEquals(0xFF135790, text.shadows.get(0).color().getValue());
+        assertEquals(-1d, text.shadows.get(1).offsetX(), 0.000001d);
+        assertEquals(0d, text.shadows.get(1).offsetY(), 0.000001d);
+        assertEquals(3d, text.shadows.get(1).blurRadius(), 0.000001d);
+        assertEquals(0x80FF0000, text.shadows.get(1).color().getValue());
+
+        Element noShadow = new Element(document, "span");
+        noShadow.setAttribute("style", "text-shadow: none;");
+        parent.appendChild(noShadow);
+        assertTrue(Text.of(noShadow).shadows.isEmpty(), "none must cancel an inherited shadow list");
+    }
+
+    @Test
     void mediaQueriesFilterRulesAgainstCurrentViewport() throws Exception {
         HashMap<String, java.util.Map<String, CSS.Declaration>> cache = new HashMap<>();
         String css = """

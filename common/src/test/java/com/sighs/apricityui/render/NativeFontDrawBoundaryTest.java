@@ -56,13 +56,14 @@ class NativeFontDrawBoundaryTest {
             Text text = text("unset", "first\n\nsecond");
             Color original = text.color;
             Color shadow = new Color(0xFF112233);
-            text.shadow = new Text.Shadow(2, 3, shadow);
+            text.shadows = List.of(new Text.Shadow(2, 3, 0, shadow));
             background();
             draw(text);
             assertEquals(List.of("background", "flush", "queue:first", "queue:second",
                     "queue:first", "queue:second", "flush"), trace.events);
             assertEquals(List.of("background", "text:first", "text:second", "text:first", "text:second"), trace.painted);
-            assertEquals(List.of(shadow, shadow, original, original), trace.colors);
+            assertEquals(List.of(shadow.getValue(), shadow.getValue(), original.getValue(), original.getValue()),
+                    trace.colors.stream().map(Color::getValue).toList());
             assertEquals(List.of(3.0, 43.0, 0.0, 40.0), trace.lineYs);
             assertSame(original, text.color);
             assertTrue(trace.pending.isEmpty());
@@ -76,7 +77,7 @@ class NativeFontDrawBoundaryTest {
             try (Trace trace = new Trace()) {
                 Text text = text(null, "first\nsecond");
                 Color original = text.color;
-                text.shadow = new Text.Shadow(2, 3, new Color(0xFF112233));
+                text.shadows = List.of(new Text.Shadow(2, 3, 0, new Color(0xFF112233)));
                 trace.failOn = failOn;
                 background();
                 assertSame(trace.failure, assertThrows(IllegalStateException.class, () -> draw(text)));

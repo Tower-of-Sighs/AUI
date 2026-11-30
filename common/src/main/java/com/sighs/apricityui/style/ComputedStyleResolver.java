@@ -111,6 +111,7 @@ public final class ComputedStyleResolver {
             Map.entry("font-weight", "400"),
             Map.entry("font-style", "normal"),
             Map.entry("text-stroke", "none"),
+            Map.entry("text-shadow", "none"),
             Map.entry("line-height", "normal"),
             Map.entry("direction", "ltr"),
             Map.entry("letter-spacing", "normal"),

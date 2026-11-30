@@ -18,22 +18,25 @@ class NegativeMarginTest {
     void negativeMarginsSurviveShorthandAndLonghand() {
         Document document = TestDocumentFactory.createDocument();
         Element element = document.createElement("div");
-        element.setAttribute("style", "margin:-10px 0 0 -10px;");
+        element.setAttribute("style", "margin:-10px -20px -30px -40px;");
         document.body.appendChild(element);
 
         Box box = Box.of(element);
         assertEquals(-10, box.getMarginTop(), 0.0001);
-        assertEquals(0, box.getMarginRight(), 0.0001);
-        assertEquals(0, box.getMarginBottom(), 0.0001);
-        assertEquals(-10, box.getMarginLeft(), 0.0001);
+        assertEquals(-20, box.getMarginRight(), 0.0001);
+        assertEquals(-30, box.getMarginBottom(), 0.0001);
+        assertEquals(-40, box.getMarginLeft(), 0.0001);
 
         Element longhand = document.createElement("div");
-        longhand.setAttribute("style", "margin-left:-6px;margin-top:2px;");
+        longhand.setAttribute("style",
+                "margin-left:-6px;margin-top:2px;margin-right:-7px;margin-bottom:-8px;");
         document.body.appendChild(longhand);
 
         Box longhandBox = Box.of(longhand);
         assertEquals(-6, longhandBox.getMarginLeft(), 0.0001);
         assertEquals(2, longhandBox.getMarginTop(), 0.0001);
+        assertEquals(-7, longhandBox.getMarginRight(), 0.0001);
+        assertEquals(-8, longhandBox.getMarginBottom(), 0.0001);
     }
 
     @Test

@@ -28,7 +28,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
     static final Set<String> INHERITED_PROPERTIES = Set.of(
             "color", "selection-color", "font-size", "font-family", "font-weight", "font-style",
             "line-height", "direction", "letter-spacing", "text-align", "text-indent", "text-transform",
-            "white-space", "word-break", "cursor", "visibility", "accent-color", "text-stroke",
+            "white-space", "word-break", "cursor", "visibility", "accent-color", "text-stroke", "text-shadow",
             "dynamic-range-limit", "image-rendering",
             "fill", "fill-opacity", "fill-rule", "stroke", "stroke-opacity", "stroke-width",
             "stroke-linecap", "stroke-linejoin"
