@@ -14,6 +14,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -54,19 +55,12 @@ final class SvgImageDecoder {
         if (!"svg".equals(root.getLocalName()) && !"svg".equals(root.getTagName())) {
             throw new IllegalArgumentException("Not an SVG image");
         }
-        String[] viewBox = root.getAttribute("viewBox").trim().split("[,\\s]+");
-        double vx = 0, vy = 0;
-        double vw = 300, vh = 150;
-        if (viewBox.length == 4) {
-            vx = number(viewBox[0], 0);
-            vy = number(viewBox[1], 0);
-            vw = number(viewBox[2], vw);
-            vh = number(viewBox[3], vh);
-        }
-        double width = number(root.getAttribute("width"), viewBox.length == 4 ? vw : 300);
-        double height = number(root.getAttribute("height"), viewBox.length == 4 ? vh : 150);
-        if (!Double.isFinite(width) || !Double.isFinite(height) || !Double.isFinite(vw) || !Double.isFinite(vh)
-                || width <= 0 || height <= 0 || vw <= 0 || vh <= 0
+        String viewBoxAttribute = root.getAttribute("viewBox");
+        double[] intrinsicViewBox = SvgViewport.parseViewBox(viewBoxAttribute, 300, 150);
+        double width = number(root.getAttribute("width"), viewBoxAttribute.isBlank() ? 300 : intrinsicViewBox[2]);
+        double height = number(root.getAttribute("height"), viewBoxAttribute.isBlank() ? 150 : intrinsicViewBox[3]);
+        if (!Double.isFinite(width) || !Double.isFinite(height)
+                || width <= 0 || height <= 0
                 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
             throw new IllegalArgumentException("Invalid SVG dimensions");
         }
@@ -77,11 +71,11 @@ final class SvgImageDecoder {
         Graphics2D graphics = sample.createGraphics();
         try {
             graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            double scale = Math.min(pixelWidth / vw, pixelHeight / vh);
-            graphics.translate((pixelWidth - vw * scale) / 2 * factor, (pixelHeight - vh * scale) / 2 * factor);
-            graphics.scale(scale * factor, scale * factor);
-            graphics.translate(-vx, -vy);
-            paint(root, graphics, new Paint("black", "none", "black", 1, 1, 1, "butt", "miter"));
+            double[] viewBox = SvgViewport.parseViewBox(viewBoxAttribute, pixelWidth, pixelHeight);
+            SvgViewport.apply(graphics, pixelWidth * (double) factor, pixelHeight * (double) factor,
+                    viewBox[0], viewBox[1], viewBox[2], viewBox[3], root.getAttribute("preserveAspectRatio"));
+            paint(root, graphics, new Paint("black", "none", "black", 1, 1, 1, 1,
+                    "nonzero", "butt", "miter", "none", 0, 4));
         } finally {
             graphics.dispose();
         }
@@ -134,22 +128,43 @@ final class SvgImageDecoder {
         return image;
     }
 
-    private static void paint(Element element, Graphics2D graphics, Paint parent) {
+    private static void paint(Element element, Graphics2D parentGraphics, Paint parent) {
+        Graphics2D graphics = (Graphics2D) parentGraphics.create();
+        try {
+        SvgTransform.apply(graphics, attribute(element, "transform", "none"));
+        String display = attribute(element, "display", "inline");
+        String visibility = attribute(element, "visibility", "visible");
+        if ("none".equalsIgnoreCase(display) || "hidden".equalsIgnoreCase(visibility)
+                || "collapse".equalsIgnoreCase(visibility)
+                || switch (element.getLocalName() == null ? element.getTagName() : element.getLocalName()) {
+                    case "defs", "symbol", "clipPath", "mask", "marker", "linearGradient", "radialGradient", "pattern", "filter", "title", "desc", "metadata", "style", "script" -> true;
+                    default -> false;
+                }) return;
         Paint style = new Paint(
                 attribute(element, "fill", parent.fill),
                 attribute(element, "stroke", parent.stroke),
                 attribute(element, "color", parent.color),
                 number(attribute(element, "stroke-width", ""), parent.strokeWidth),
-                parent.opacity * number(attribute(element, "opacity", ""), 1),
-                number(attribute(element, "stroke-opacity", ""), parent.strokeOpacity),
+                parent.opacity * opacity(attribute(element, "opacity", ""), 1),
+                opacity(attribute(element, "fill-opacity", ""), parent.fillOpacity),
+                opacity(attribute(element, "stroke-opacity", ""), parent.strokeOpacity),
+                attribute(element, "fill-rule", parent.fillRule),
                 attribute(element, "stroke-linecap", parent.linecap),
-                attribute(element, "stroke-linejoin", parent.linejoin));
+                attribute(element, "stroke-linejoin", parent.linejoin),
+                attribute(element, "stroke-dasharray", parent.dashArray),
+                number(attribute(element, "stroke-dashoffset", ""), parent.dashOffset),
+                number(attribute(element, "stroke-miterlimit", ""), parent.miterLimit));
         String name = element.getLocalName() == null ? element.getTagName() : element.getLocalName();
         Shape shape = switch (name) {
-            case "path" -> new CanvasPath2D(element.getAttribute("d")).asShape();
-            case "rect" ->
-                    new Rectangle2D.Double(number(element.getAttribute("x"), 0), number(element.getAttribute("y"), 0),
-                            number(element.getAttribute("width"), 0), number(element.getAttribute("height"), 0));
+            case "path" -> {
+                CanvasPath2D path = new CanvasPath2D(element.getAttribute("d"));
+                if ("evenodd".equalsIgnoreCase(style.fillRule)) path.setWindingRule(Path2D.WIND_EVEN_ODD);
+                yield path.asShape();
+            }
+            case "rect" -> rect(element);
+            case "line" -> new java.awt.geom.Line2D.Double(number(element.getAttribute("x1"), 0),
+                    number(element.getAttribute("y1"), 0), number(element.getAttribute("x2"), 0), number(element.getAttribute("y2"), 0));
+            case "polyline", "polygon" -> points(element, "polygon".equals(name));
             case "circle" ->
                     circle(number(element.getAttribute("cx"), 0), number(element.getAttribute("cy"), 0), number(element.getAttribute("r"), 0));
             case "ellipse" -> ellipse(number(element.getAttribute("cx"), 0), number(element.getAttribute("cy"), 0),
@@ -157,7 +172,7 @@ final class SvgImageDecoder {
             default -> null;
         };
         if (shape != null) {
-            Color fill = color(style.fill, style.color, style.opacity);
+            Color fill = color(style.fill, style.color, style.opacity * style.fillOpacity);
             if (fill != null) {
                 graphics.setColor(fill);
                 graphics.fill(shape);
@@ -165,9 +180,11 @@ final class SvgImageDecoder {
             Color stroke = color(style.stroke, style.color, style.opacity * style.strokeOpacity);
             if (stroke != null && style.strokeWidth > 0) {
                 graphics.setColor(stroke);
+                float[] dash = dashArray(style.dashArray);
                 graphics.setStroke(new BasicStroke((float) style.strokeWidth,
                         "round".equals(style.linecap) ? BasicStroke.CAP_ROUND : "square".equals(style.linecap) ? BasicStroke.CAP_SQUARE : BasicStroke.CAP_BUTT,
-                        "round".equals(style.linejoin) ? BasicStroke.JOIN_ROUND : "bevel".equals(style.linejoin) ? BasicStroke.JOIN_BEVEL : BasicStroke.JOIN_MITER));
+                        "round".equals(style.linejoin) ? BasicStroke.JOIN_ROUND : "bevel".equals(style.linejoin) ? BasicStroke.JOIN_BEVEL : BasicStroke.JOIN_MITER,
+                        (float) Math.max(1, style.miterLimit), dash, dash == null ? 0 : dashPhase(style.dashOffset, dash)));
                 graphics.draw(shape);
             }
         }
@@ -175,6 +192,9 @@ final class SvgImageDecoder {
         for (int i = 0; i < children.getLength(); i++) {
             Node child = children.item(i);
             if (child instanceof Element childElement) paint(childElement, graphics, style);
+        }
+        } finally {
+            graphics.dispose();
         }
     }
 
@@ -190,15 +210,90 @@ final class SvgImageDecoder {
         return raw.isEmpty() ? fallback : raw;
     }
 
-    private static double number(String value, double fallback) {
+    private static float[] dashArray(String raw) {
+        if (raw == null || raw.isBlank() || "none".equalsIgnoreCase(raw.trim())) return null;
+        String[] tokens = raw.trim().split("[,\\s]+");
+        if (tokens.length == 0 || tokens.length > 128) return null;
+        float[] result = new float[tokens.length % 2 == 0 ? tokens.length : tokens.length * 2];
+        double sum = 0;
+        for (int i = 0; i < result.length; i++) {
+            double value = number(tokens[i % tokens.length], Double.NaN);
+            if (!Double.isFinite(value) || value < 0 || value > Float.MAX_VALUE) return null;
+            result[i] = (float) value;
+            sum += value;
+        }
+        return sum > 0 && Double.isFinite(sum) ? result : null;
+    }
+
+    private static float dashPhase(double offset, float[] dash) {
+        double sum = 0;
+        for (float value : dash) sum += value;
+        return (float) (((offset % sum) + sum) % sum);
+    }
+
+    private static double opacity(String value, double fallback) {
         if (value == null || value.isBlank()) return fallback;
-        String trimmed = value.trim().toLowerCase(Locale.ROOT);
-        if (trimmed.endsWith("px")) trimmed = trimmed.substring(0, trimmed.length() - 2);
+        String raw = value.trim();
+        boolean percent = raw.endsWith("%");
+        if (percent) raw = raw.substring(0, raw.length() - 1).trim();
         try {
-            return Double.parseDouble(trimmed);
+            double parsed = Double.parseDouble(raw) / (percent ? 100 : 1);
+            return Double.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : fallback;
         } catch (NumberFormatException ignored) {
             return fallback;
         }
+    }
+
+    private static double number(String value, double fallback) {
+        if (value == null || value.isBlank()) return fallback;
+        String raw = value.trim().toLowerCase(Locale.ROOT);
+        double factor = 1;
+        if (raw.endsWith("px")) raw = raw.substring(0, raw.length() - 2);
+        else if (raw.endsWith("pt")) { factor = 96d / 72; raw = raw.substring(0, raw.length() - 2); }
+        else if (raw.endsWith("pc")) { factor = 16; raw = raw.substring(0, raw.length() - 2); }
+        else if (raw.endsWith("mm")) { factor = 96d / 25.4; raw = raw.substring(0, raw.length() - 2); }
+        else if (raw.endsWith("cm")) { factor = 96d / 2.54; raw = raw.substring(0, raw.length() - 2); }
+        else if (raw.endsWith("in")) { factor = 96; raw = raw.substring(0, raw.length() - 2); }
+        try {
+            double parsed = Double.parseDouble(raw) * factor;
+            return Double.isFinite(parsed) ? parsed : fallback;
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    private static Shape rect(Element element) {
+        double x = number(element.getAttribute("x"), 0);
+        double y = number(element.getAttribute("y"), 0);
+        double width = number(element.getAttribute("width"), 0);
+        double height = number(element.getAttribute("height"), 0);
+        if (width <= 0 || height <= 0) return null;
+        double rx = number(element.getAttribute("rx"), Double.NaN);
+        double ry = number(element.getAttribute("ry"), Double.NaN);
+        if (Double.isNaN(rx)) rx = Double.isNaN(ry) ? 0 : ry;
+        if (Double.isNaN(ry)) ry = rx;
+        rx = Math.min(Math.max(0, rx), width / 2);
+        ry = Math.min(Math.max(0, ry), height / 2);
+        if (rx == 0 || ry == 0) return new Rectangle2D.Double(x, y, width, height);
+        return new java.awt.geom.RoundRectangle2D.Double(x, y, width, height, rx * 2, ry * 2);
+    }
+
+    private static Shape points(Element element, boolean close) {
+        String raw = element.getAttribute("points");
+        if (raw == null || raw.isBlank()) return null;
+        raw = raw.trim().replaceAll("(?<=[0-9.])(?=[+-])", " ");
+        String[] values = raw.split("[,\\s]+");
+        if (values.length < 4 || values.length % 2 != 0) return null;
+        java.awt.geom.Path2D.Double path = new java.awt.geom.Path2D.Double();
+        for (int i = 0; i < values.length; i += 2) {
+            double x = number(values[i], Double.NaN);
+            double y = number(values[i + 1], Double.NaN);
+            if (!Double.isFinite(x) || !Double.isFinite(y)) return null;
+            if (i == 0) path.moveTo(x, y);
+            else path.lineTo(x, y);
+        }
+        if (close) path.closePath();
+        return path;
     }
 
     private static Shape circle(double cx, double cy, double r) {
@@ -211,20 +306,16 @@ final class SvgImageDecoder {
 
     private static Color color(String value, String currentColor, double opacity) {
         if (value == null || "none".equalsIgnoreCase(value)) return null;
-        if ("currentColor".equalsIgnoreCase(value)) value = currentColor;
-        if ("white".equalsIgnoreCase(value)) value = "#ffffff";
-        if ("black".equalsIgnoreCase(value)) value = "#000000";
-        if (!value.startsWith("#")) return null;
-        try {
-            Color rgb = Color.decode(value);
-            return new Color(rgb.getRed(), rgb.getGreen(), rgb.getBlue(),
-                    (int) Math.round(255 * Math.max(0, Math.min(1, opacity))));
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
+        int argb = com.sighs.apricityui.parser.Color.parse(value,
+                com.sighs.apricityui.parser.Color.resolveCurrentColor(currentColor,
+                        com.sighs.apricityui.parser.Color.DEFAULT_CURRENT_COLOR));
+        int alpha = argb >>> 24;
+        alpha = (int) Math.round(alpha * Math.max(0, Math.min(1, opacity)));
+        return new Color(argb >> 16 & 0xff, argb >> 8 & 0xff, argb & 0xff, alpha);
     }
 
     private record Paint(String fill, String stroke, String color, double strokeWidth, double opacity,
-                         double strokeOpacity, String linecap, String linejoin) {
+                         double fillOpacity, double strokeOpacity, String fillRule, String linecap, String linejoin,
+                         String dashArray, double dashOffset, double miterLimit) {
     }
 }

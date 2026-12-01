@@ -157,10 +157,15 @@ final class CanvasSvgPathParser {
                             x += currentX;
                             y += currentY;
                         }
-                        if (i == 0) path.moveTo(x, y);
-                        else path.lineTo(x, y);
-                        currentX = subPathX = x;
-                        currentY = subPathY = y;
+                        if (i == 0) {
+                            path.moveTo(x, y);
+                            subPathX = x;
+                            subPathY = y;
+                        } else {
+                            path.lineTo(x, y);
+                        }
+                        currentX = x;
+                        currentY = y;
                     }
                     previousCommand = command;
                 }
@@ -312,6 +317,7 @@ final class CanvasSvgPathParser {
                         Double yValue = readNumber();
                         if (rxValue == null || ryValue == null || angleValue == null
                                 || largeArcFlag == null || sweepFlag == null || xValue == null || yValue == null) {
+                            index = source.length();
                             break;
                         }
                         double rx = rxValue;
@@ -350,7 +356,10 @@ final class CanvasSvgPathParser {
             char ch = source.charAt(index);
             if (isCommand(ch)) break;
             Double value = readNumber();
-            if (value == null) break;
+            if (value == null) {
+                index = source.length();
+                break;
+            }
             values.add(value);
         }
         return values;
@@ -395,8 +404,7 @@ final class CanvasSvgPathParser {
             index++;
             return ch - '0';
         }
-        Double value = readNumber();
-        return value == null ? null : (value == 0 ? 0 : 1);
+        return null;
     }
 
     private void skipSeparators() {

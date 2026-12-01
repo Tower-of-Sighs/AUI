@@ -31,7 +31,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
             "white-space", "word-break", "cursor", "visibility", "accent-color", "text-stroke",
             "dynamic-range-limit", "image-rendering",
             "fill", "fill-opacity", "fill-rule", "stroke", "stroke-opacity", "stroke-width",
-            "stroke-linecap", "stroke-linejoin"
+            "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset", "stroke-miterlimit"
     );
     static final Field[] STYLE_FIELDS;
     static final String[] STYLE_FIELD_CSS_NAMES;
@@ -195,6 +195,9 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
     public String strokeOpacity = "unset";
     public String strokeLinecap = "unset";
     public String strokeLinejoin = "unset";
+    public String strokeDasharray = "unset";
+    public String strokeDashoffset = "unset";
+    public String strokeMiterlimit = "unset";
     public String selectionColor = "unset";
     public String accentColor = "unset";
     public String fontSize = "unset";

@@ -72,6 +72,39 @@ class SvgImageDecodeTest {
     }
 
     @Test
+    void viewBoxAspectRatioIsSharedWithInlineSvgRules() throws Exception {
+        byte[] defaultMeet = "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 20 20'><rect width='20' height='20' fill='#ff0000'/></svg>".getBytes(StandardCharsets.UTF_8);
+        var meet = SvgImageDecoder.rasterize(defaultMeet);
+        assertEquals(0, meet.getRGB(5, 10) >>> 24);
+        assertEquals(0xffff0000, meet.getRGB(20, 10));
+
+        byte[] nonUniform = "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 20 20' preserveAspectRatio='none'><rect width='20' height='20' fill='#0000ff'/></svg>".getBytes(StandardCharsets.UTF_8);
+        var none = SvgImageDecoder.rasterize(nonUniform);
+        assertEquals(0xff0000ff, none.getRGB(5, 10));
+    }
+
+    @Test
+    void physicalViewportUnitsUseCssPixelsAtNinetySixPerInch() throws Exception {
+        byte[] bytes = "<svg xmlns='http://www.w3.org/2000/svg' width='1in' height='72pt'><rect width='96' height='96' fill='#00ff00'/></svg>".getBytes(StandardCharsets.UTF_8);
+        var raster = SvgImageDecoder.rasterize(bytes);
+        assertEquals(96, raster.getWidth());
+        assertEquals(96, raster.getHeight());
+        assertEquals(0xff00ff00, raster.getRGB(48, 48));
+    }
+
+    @Test
+    void imageSvgSupportsTransformsAndBasicShapes() throws Exception {
+        byte[] bytes = "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'><defs><rect x='0' y='0' width='20' height='10' fill='#ffff00'/></defs><g transform='translate(5 0)'><rect x='0' y='0' width='4' height='4' rx='2' fill='#0f0'/></g><rect x='14' y='0' width='4' height='4' fill='currentColor' color='#ff00ff'/><line x1='0' y1='8' x2='20' y2='8' stroke='#0000ff' stroke-width='1' stroke-dasharray='2 2'/></svg>".getBytes(StandardCharsets.UTF_8);
+        var raster = SvgImageDecoder.rasterize(bytes);
+        assertTrue((raster.getRGB(5, 0) >>> 24) < 255, "rounded image rect corner is antialiased");
+        assertEquals(0xff00ff00, raster.getRGB(7, 2));
+        assertEquals(0xffff00ff, raster.getRGB(16, 2), "currentColor resolves from the element color");
+        assertTrue((raster.getRGB(1, 8) >>> 24) > 0, "SVG image line is stroked");
+        assertEquals(0, raster.getRGB(3, 8) >>> 24, "SVG image stroke dash leaves a gap");
+        assertEquals(0, raster.getRGB(1, 1) >>> 24, "content in defs is not painted");
+    }
+
+    @Test
     void malformedSvgFailsWithoutRendering() {
         assertNull(Image.decode("broken.svg", "<svg><path".getBytes(StandardCharsets.UTF_8)));
     }
