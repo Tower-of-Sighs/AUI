@@ -187,9 +187,13 @@ public class Box {
     public static SideBorder parseSideBorder(String string, int currentColor) {
         String[] res = splitWhitespace(string, 3);
         if (res.length != 3) return SideBorder.getDefault();
+        String type = res[1].toLowerCase(Locale.ROOT);
+        if ("none".equals(type) || "hidden".equals(type)) {
+            return new SideBorder(0, type, new Color(Color.parse(res[2], currentColor)));
+        }
         Double width = Size.parseNumber(res[0]);
         if (width == null) return SideBorder.getDefault();
-        return new SideBorder(Math.max(0, width), res[1], new Color(Color.parse(res[2], currentColor)));
+        return new SideBorder(Math.max(0, width), type, new Color(Color.parse(res[2], currentColor)));
     }
 
     /**
@@ -323,11 +327,8 @@ public class Box {
         String[] sections = mainPart.split("/");
         if (sections.length > 0 && !sections[0].isBlank()) {
             String sliceStr = sections[0].trim();
-            if (sliceStr.contains("fill")) {
-                bi.fill = true;
-                sliceStr = sliceStr.replace("fill", "").trim();
-            }
-            if (!sliceStr.isEmpty()) bi.slice = parse4Values(sliceStr);
+            bi.fill = Layout.splitTopLevelWhitespace(sliceStr).stream().anyMatch("fill"::equalsIgnoreCase);
+            bi.slice = parse4Values(sliceStr);
         }
         if (sections.length > 1 && !sections[1].isBlank()) {
             bi.width = parse4Values(sections[1].trim());
@@ -336,7 +337,10 @@ public class Box {
             bi.outset = parse4Values(sections[2].trim());
         }
 
-        if (valid(style.borderImageSlice)) bi.slice = parse4Values(style.borderImageSlice);
+        if (valid(style.borderImageSlice)) {
+            bi.fill = Layout.splitTopLevelWhitespace(style.borderImageSlice).stream().anyMatch("fill"::equalsIgnoreCase);
+            bi.slice = parse4Values(style.borderImageSlice);
+        }
         if (valid(style.borderImageWidth)) bi.width = parse4Values(style.borderImageWidth);
         if (valid(style.borderImageOutset)) bi.outset = parse4Values(style.borderImageOutset);
         if (valid(style.borderImageRepeat)) bi.repeat = style.borderImageRepeat;
@@ -378,7 +382,7 @@ public class Box {
         try {
             List<Integer> vals = new ArrayList<>();
             for (String p : Layout.splitTopLevelWhitespace(input)) {
-                if (p.equals("fill") || p.isEmpty()) continue;
+                if (p.equalsIgnoreCase("fill") || p.isEmpty()) continue;
                 int v = Size.parse(p);
                 vals.add(v == -1 ? 0 : v);
             }

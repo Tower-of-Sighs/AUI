@@ -82,6 +82,7 @@ public final class ComputedStyleResolver {
             Map.entry("border-left", "0px solid #000000"),
             Map.entry("border-right", "0px solid #000000"),
             Map.entry("border-width", "0px"),
+            Map.entry("border-style", "none"),
             Map.entry("border-color", "#000000"),
             Map.entry("border-radius", "0px"),
             Map.entry("border-image", "none"),
