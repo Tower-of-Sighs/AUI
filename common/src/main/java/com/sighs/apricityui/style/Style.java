@@ -43,12 +43,12 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
     private static final Set<String> TEXT_PROPS = Set.of(
             "color", "font-size", "font-family", "font-weight", "font-style", "text-stroke", "text-decoration", "line-height",
             "direction", "letter-spacing", "text-align", "vertical-align", "text-indent", "text-transform", "white-space", "word-break", "text-overflow",
-            "line-clamp"
+            "line-clamp", "text-shadow"
     );
     private static final Set<String> TEXT_PROPS_WITHOUT_COLOR = Set.of(
             "font-size", "font-family", "font-weight", "font-style", "text-stroke", "text-decoration", "line-height",
             "direction", "letter-spacing", "text-align", "vertical-align", "text-indent", "text-transform", "white-space", "word-break", "text-overflow",
-            "line-clamp"
+            "line-clamp", "text-shadow"
     );
     /**
      * Shorthand properties that {@link #update} expands into several longhands.

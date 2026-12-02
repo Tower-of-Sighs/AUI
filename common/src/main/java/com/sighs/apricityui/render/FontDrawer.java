@@ -186,8 +186,9 @@ public class FontDrawer {
         if (nativeFont) Base.commitDraws();
         try {
             List<Text.Shadow> shadows = text.shadows;
+            int minimumAlpha = nativeFont && !shadows.isEmpty() ? AuiServices.client().minimumDefaultFontAlpha() : 1;
             for (int index = shadows.size() - 1; index >= 0; index--) {
-                drawTextShadow(poseStack, text, content, position, baselineOffset, shadows.get(index));
+                drawTextShadow(poseStack, text, content, position, baselineOffset, shadows.get(index), minimumAlpha);
             }
             drawContent(poseStack, text, content, position, baselineOffset);
         } finally {
@@ -196,9 +197,9 @@ public class FontDrawer {
     }
 
     private static void drawTextShadow(PoseStack poseStack, Text text, String content, Position position,
-                                       double baselineOffset, Text.Shadow shadow) {
+                                       double baselineOffset, Text.Shadow shadow, int minimumAlpha) {
         int color = shadow.color().getValue();
-        if (((color >>> 24) & 0xFF) == 0) return;
+        if ((color >>> 24) < minimumAlpha) return;
 
         Color previousColor = text.color;
         Color previousStrokeColor = text.strokeColor;
@@ -215,7 +216,7 @@ public class FontDrawer {
 
             for (TextShadowBlur.Tap tap : TextShadowBlur.taps()) {
                 int tapColor = TextShadowBlur.colorForTap(color, tap.weight());
-                if (((tapColor >>> 24) & 0xFF) == 0) continue;
+                if ((tapColor >>> 24) < minimumAlpha) continue;
                 shadowColor.set(tapColor);
                 double x = position.x + shadow.offsetX() + tap.xScale() * shadow.blurRadius();
                 double y = position.y + shadow.offsetY() + tap.yScale() * shadow.blurRadius();

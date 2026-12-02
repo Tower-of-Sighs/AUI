@@ -63,11 +63,39 @@ class NativeFontDrawBoundaryTest {
                     "queue:first", "queue:second", "flush"), trace.events);
             assertEquals(List.of("background", "text:first", "text:second", "text:first", "text:second"), trace.painted);
             assertEquals(List.of(shadow.getValue(), shadow.getValue(), original.getValue(), original.getValue()),
-                    trace.colors.stream().map(Color::getValue).toList());
+                    trace.colors);
             assertEquals(List.of(3.0, 43.0, 0.0, 40.0), trace.lineYs);
             assertSame(original, text.color);
             assertTrue(trace.pending.isEmpty());
             assertNull(Base.getMesh());
+        }
+    }
+
+    @Test
+    void nativeFontDropsOnlySamplesThatWouldBecomeOpaqueAndKeepsBatchBoundaries() {
+        for (int minimumAlpha : new int[]{1, 4}) {
+            try (Trace trace = new Trace()) {
+                trace.minimumAlpha = minimumAlpha;
+                Text text = text("unset", "label");
+                text.shadows = List.of(
+                        new Text.Shadow(0, 0, 0, new Color(0x03010203)),
+                        new Text.Shadow(0, 0, 0, new Color(0x04010203)),
+                        new Text.Shadow(0, 0, 12, new Color(0x80000000)));
+                draw(text);
+
+                var expectedColors = new ArrayList<Integer>();
+                for (TextShadowBlur.Tap tap : TextShadowBlur.taps()) {
+                    int color = TextShadowBlur.colorForTap(0x80000000, tap.weight());
+                    if ((color >>> 24) >= minimumAlpha) expectedColors.add(color);
+                }
+                expectedColors.add(0x04010203);
+                if (minimumAlpha == 1) expectedColors.add(0x03010203);
+                expectedColors.add(text.color.getValue());
+                assertEquals(minimumAlpha == 4 ? 11 : 16, expectedColors.size());
+                assertEquals(expectedColors, trace.colors);
+                assertEquals(2, trace.events.stream().filter("flush"::equals).count());
+                assertTrue(trace.pending.isEmpty());
+            }
         }
     }
 
@@ -149,11 +177,12 @@ class NativeFontDrawBoundaryTest {
         final List<String> pending = new ArrayList<>();
         final List<String> painted = new ArrayList<>();
         final List<String> submittedShaders = new ArrayList<>();
-        final List<Color> colors = new ArrayList<>();
+        final List<Integer> colors = new ArrayList<>();
         final List<Double> lineYs = new ArrayList<>();
         final IllegalStateException failure = new IllegalStateException("native font failed");
         String shader;
         int failOn;
+        int minimumAlpha = 1;
         final AuiRenderService render = (AuiRenderService) Proxy.newProxyInstance(
                 AuiRenderService.class.getClassLoader(), new Class<?>[]{AuiRenderService.class},
                 (proxy, method, args) -> {
@@ -182,11 +211,12 @@ class NativeFontDrawBoundaryTest {
             AuiServices.setClient((AuiClientService) Proxy.newProxyInstance(
                     AuiClientService.class.getClassLoader(), new Class<?>[]{AuiClientService.class},
                     (proxy, method, args) -> {
+                        if (method.getName().equals("minimumDefaultFontAlpha")) return minimumAlpha;
                         if (method.getName().equals("drawDefaultFont")) {
                             String line = (String) args[2];
                             events.add("queue:" + line);
                             pending.add("text:" + line);
-                            colors.add(((Text) args[1]).color);
+                            colors.add(((Text) args[1]).color.getValue());
                             lineYs.add(((Position) args[3]).y);
                             // Some loaders change shaders immediately; others do so on shared-buffer flush.
                             shader = "native-font";

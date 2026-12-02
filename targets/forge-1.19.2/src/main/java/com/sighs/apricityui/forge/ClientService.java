@@ -120,6 +120,12 @@ public final class ClientService implements AuiClientService {
     }
 
     @Override
+    public int minimumDefaultFontAlpha() {
+        // Font.adjustColor treats ARGB with alpha 0 through 3 as an opaque RGB color.
+        return 4;
+    }
+
+    @Override
     public boolean isKeyPressed(String keyName) {
         try {
             return Client.isKeyPressed(keyName);

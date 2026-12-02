@@ -840,27 +840,58 @@ class CssCompatibilityTest {
         Document document = TestDocumentFactory.createDocument();
         Element parent = new Element(document, "div");
         parent.setAttribute("style", "color: #135790; font-size: 20px; "
-                + "text-shadow: 0.5em 1em 2px currentColor, -1px 0 3px rgba(255, 0, 0, 0.5);");
+                + "text-shadow: 0.5em 1em 0.1em currentColor, -1px 0 3px rgba(255, 0, 0, 0.5), 0 0;");
         Element child = new Element(document, "span");
+        child.setAttribute("style", "color: #2468ac; font-size: 40px; text-shadow: inherit;");
         document.body.appendChild(parent);
         parent.appendChild(child);
 
         assertEquals(parent.getComputedStyle().textShadow, child.getComputedStyle().textShadow);
         Text text = Text.of(child);
-        assertEquals(2, text.shadows.size());
+        assertEquals(3, text.shadows.size());
         assertEquals(10d, text.shadows.get(0).offsetX(), 0.000001d);
         assertEquals(20d, text.shadows.get(0).offsetY(), 0.000001d);
         assertEquals(2d, text.shadows.get(0).blurRadius(), 0.000001d);
-        assertEquals(0xFF135790, text.shadows.get(0).color().getValue());
+        assertEquals(0xFF2468AC, text.shadows.get(0).color().getValue());
         assertEquals(-1d, text.shadows.get(1).offsetX(), 0.000001d);
         assertEquals(0d, text.shadows.get(1).offsetY(), 0.000001d);
         assertEquals(3d, text.shadows.get(1).blurRadius(), 0.000001d);
         assertEquals(0x80FF0000, text.shadows.get(1).color().getValue());
+        assertEquals(0xFF2468AC, text.shadows.get(2).color().getValue());
 
         Element noShadow = new Element(document, "span");
         noShadow.setAttribute("style", "text-shadow: none;");
         parent.appendChild(noShadow);
         assertTrue(Text.of(noShadow).shadows.isEmpty(), "none must cancel an inherited shadow list");
+    }
+
+    @Test
+    void changingDeclaredShadowUpdatesCachedDescendantRuns() {
+        Document document = TestDocumentFactory.createDocument();
+        Element parent = document.createElement("div");
+        Element child = document.createElement("span");
+        child.setAttribute("style", "font-size:40px;");
+        child.setTextContent("Hello");
+        parent.setAttribute("style", "font-size:20px; text-shadow:1em 0 red;");
+        parent.appendChild(child);
+        document.body.appendChild(parent);
+        document.commitStyleRecalc();
+        document.commitRenderState();
+        assertEquals(20d, Text.of(child).shadows.get(0).offsetX());
+        assertEquals(20d, com.sighs.apricityui.layout.NormalFlow.computeTextRuns(parent).get(0)
+                .text().shadows.get(0).offsetX());
+
+        parent.setAttribute("style", "font-size:20px; text-shadow:2em 0 blue;");
+        document.commitStyleRecalc();
+        document.commitRenderState();
+        assertEquals("40.0px 0 blue", parent.getComputedStyle().textShadow);
+        assertEquals(parent.getComputedStyle().textShadow, child.getComputedStyle().textShadow);
+        var shadow = Text.of(child).shadows.get(0);
+        assertEquals(40d, shadow.offsetX());
+        assertEquals(0xFF0000FF, shadow.color().getValue());
+        var runShadow = com.sighs.apricityui.layout.NormalFlow.computeTextRuns(parent).get(0).text().shadows.get(0);
+        assertEquals(40d, runShadow.offsetX());
+        assertEquals(0xFF0000FF, runShadow.color().getValue());
     }
 
     @Test

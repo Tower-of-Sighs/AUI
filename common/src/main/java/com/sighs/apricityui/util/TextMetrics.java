@@ -20,6 +20,7 @@ public final class TextMetrics {
         out.strokeColor = base.strokeColor;
         out.color = base.color;
         out.textDecoration = base.textDecoration;
+        out.shadows = base.shadows;
         out.fontFamily = base.fontFamily;
         out.lineHeight = base.lineHeight;
         out.direction = base.direction;

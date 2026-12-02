@@ -89,7 +89,6 @@ public class Text {
     public Color strokeColor = null;
     public Color color = null;
     public String textDecoration = "none";
-    public String textShadow = "unset";
     /** Parsed CSS text-shadow layers, kept in source order (frontmost layer first). */
     public List<Shadow> shadows = List.of();
     public String fontFamily = "unset";
@@ -367,7 +366,6 @@ public class Text {
             unresolved |= resolveFontWeight(text, style);
             unresolved |= resolveFontStyle(text, style, state);
             unresolved |= resolveTextStroke(text, style, state);
-            unresolved |= resolveTextShadow(text, style);
             unresolved |= resolveColor(text, style);
             unresolved |= resolveLineHeight(state, style);
             unresolved |= resolveTextDecoration(text, style, state);
@@ -384,8 +382,7 @@ public class Text {
         if (text.fontWeight == -1) text.fontWeight = 400;
         if (text.color == null) text.color = Color.BLACK;
         if (text.strokeColor == null) text.strokeColor = Color.BLACK;
-        text.shadows = parseTextShadows(text.textShadow,
-                text.color == null ? Color.DEFAULT_CURRENT_COLOR : text.color.getValue(), text.fontSize);
+        text.shadows = parseTextShadows(element.getComputedStyle().textShadow, text.color.getValue(), element.document);
         if (!state.whiteSpace) {
             if (element.tagName.equals("PRE")) text.whiteSpace = "pre";
             else if (element.tagName.equals("TEXTAREA")) text.whiteSpace = "pre-wrap";
@@ -459,27 +456,41 @@ public class Text {
         return true;
     }
 
-    /**
-     * text-shadow 与 color 一样是可继承属性：沿 route（自身 → 祖先）取最近一次声明。
-     * {@code none} 也是一次声明，用来取消祖先继承下来的阴影。
-     */
-    private static boolean resolveTextShadow(Text text, Style style) {
-        if (!"unset".equals(text.textShadow)) return false;
-        String raw = style.textShadow;
-        if (raw == null || raw.isBlank() || "unset".equals(raw)) return true;
-        text.textShadow = raw;
-        return false;
-    }
-
     /** One CSS text-shadow layer. The renderer approximates blur with a small Gaussian tap kernel. */
     public record Shadow(double offsetX, double offsetY, double blurRadius, Color color) {
+    }
+
+    /** Freeze lengths that depend on the declaring element; leave currentColor for the painted element. */
+    static String computeTextShadowLengths(Style style, Element element) {
+        String raw = style.textShadow;
+        if (!raw.toLowerCase(Locale.ROOT).contains("em")) return raw;
+
+        List<String> layers = new ArrayList<>();
+        Double fontSize = null;
+        for (String layer : splitTopLevel(raw, ',')) {
+            List<String> tokens = splitTopLevelWhitespace(layer);
+            for (int index = 0; index < tokens.size(); index++) {
+                String token = tokens.get(index).toLowerCase(Locale.ROOT);
+                if (!token.endsWith("em") || token.endsWith("rem")) continue;
+                Double length = parseTextShadowNumber(token.substring(0, token.length() - 2));
+                if (length == null) continue;
+                if (fontSize == null) {
+                    Double resolved = Size.tryResolveLength(style.fontSize, DEFAULT_FONT_SIZE,
+                            Size.getRootFontSize(element == null ? null : element.document));
+                    fontSize = resolved == null ? DEFAULT_FONT_SIZE : resolved;
+                }
+                tokens.set(index, (length * fontSize) + "px");
+            }
+            layers.add(String.join(" ", tokens));
+        }
+        return fontSize == null ? raw : String.join(", ", layers);
     }
 
     /**
      * Parses the comma-separated text-shadow list. Lengths support px/em/rem/vw/vh and unitless zero;
      * omitted colors resolve to the element's current color. Invalid lists are discarded as a whole.
      */
-    static List<Shadow> parseTextShadows(String raw, int currentColor, double emBasis) {
+    private static List<Shadow> parseTextShadows(String raw, int currentColor, Document document) {
         if (raw == null || raw.isBlank()) return List.of();
         String value = raw.trim();
         if ("none".equalsIgnoreCase(value) || "unset".equalsIgnoreCase(value)
@@ -495,7 +506,7 @@ public class Text {
             int lengthCount = 0;
             Color color = null;
             for (String token : tokens) {
-                Double length = parseTextShadowLength(token, emBasis);
+                Double length = parseTextShadowLength(token, document);
                 if (length != null) {
                     if (lengthCount == lengths.length) return List.of();
                     lengths[lengthCount++] = length;
@@ -515,28 +526,31 @@ public class Text {
         return List.copyOf(shadows);
     }
 
-    private static Double parseTextShadowLength(String token, double emBasis) {
+    private static Double parseTextShadowLength(String token, Document document) {
         String value = token.trim().toLowerCase(Locale.ROOT);
         String unit;
         if (value.endsWith("rem")) unit = "rem";
         else if (value.endsWith("px")) unit = "px";
-        else if (value.endsWith("em")) unit = "em";
         else if (value.endsWith("vw")) unit = "vw";
         else if (value.endsWith("vh")) unit = "vh";
         else unit = "";
 
         String number = unit.isEmpty() ? value : value.substring(0, value.length() - unit.length());
+        Double parsed = parseTextShadowNumber(number);
+        if (parsed == null || (unit.isEmpty() && parsed != 0)) return null;
+        double resolved = switch (unit) {
+            case "rem" -> parsed * Size.getRootFontSize(document);
+            case "vw" -> parsed * Size.getWindowWidth() / 100d;
+            case "vh" -> parsed * Size.getWindowHeight() / 100d;
+            default -> parsed;
+        };
+        return Double.isFinite(resolved) ? resolved : null;
+    }
+
+    private static Double parseTextShadowNumber(String number) {
         try {
             double parsed = Double.parseDouble(number);
-            if (!Double.isFinite(parsed) || (unit.isEmpty() && parsed != 0)) return null;
-            double resolved = switch (unit) {
-                case "em" -> parsed * emBasis;
-                case "rem" -> parsed * Size.getRootFontSize();
-                case "vw" -> parsed * Size.getWindowWidth() / 100d;
-                case "vh" -> parsed * Size.getWindowHeight() / 100d;
-                default -> parsed;
-            };
-            return Double.isFinite(resolved) ? resolved : null;
+            return Double.isFinite(parsed) ? parsed : null;
         } catch (NumberFormatException ignored) {
             return null;
         }

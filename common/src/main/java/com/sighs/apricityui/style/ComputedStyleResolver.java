@@ -205,6 +205,7 @@ public final class ComputedStyleResolver {
 
     public static void finalize(Style style, Element context) {
         Style parentStyle = context == null || context.parentElement == null ? null : context.parentElement.getComputedStyle();
+        boolean declaresTextShadow = style.textShadow != null && cssWideKeyword(style.textShadow) == 0;
         for (Property property : Metadata.PROPERTIES) {
             Field field = property.field;
             try {
@@ -225,6 +226,7 @@ public final class ComputedStyleResolver {
             } catch (IllegalAccessException ignored) {
             }
         }
+        if (declaresTextShadow) style.textShadow = Text.computeTextShadowLengths(style, context);
         var overflowX = style.overflowX();
         var overflowY = style.overflowY();
         if (ScrollbarStyle.scrollable(overflowY)) style.overflowX = normalizeOverflowAxis(overflowX);
