@@ -47,6 +47,7 @@ public class Cursor {
     private static boolean initialized = false;
     /** Per-frame cursor request; {@code null} means "leave the cursor to vanilla". */
     private static volatile CursorType pending = null;
+    private static volatile boolean pointerOverLayer;
     private static boolean systemCursorHidden = false;
     private static CursorUrlSpec pseudoCursorSpec = null;
 
@@ -110,8 +111,13 @@ public class Cursor {
         return pending;
     }
 
+    public static boolean isPointerOverLayer() {
+        return pointerOverLayer;
+    }
+
     public static void resetToDefault() {
-        applyCssCursor("default");
+        pending = null;
+        disablePseudoCursor();
     }
 
     public static void refreshFromDocuments() {
@@ -119,22 +125,32 @@ public class Cursor {
     }
 
     public static void refreshFromDocuments(Position mousePosition) {
+        pointerOverLayer = false;
         if (mousePosition == null) {
             resetToDefault();
             return;
         }
 
+        boolean covered = false;
         List<Document> documents = DocumentLayerOrder.frontToBack(Document.getAll());
         for (Document document : documents) {
             if (document.inWorld || document.isManuallyRendered()) continue;
 
-            Element target = document.hitTestIfComplete(document.screenToDocumentPosition(mousePosition));
-            if (target == null || target == document.body) continue;
+            Position documentPosition = document.screenToDocumentPosition(mousePosition);
+            Element target = document.hitTestIfComplete(documentPosition);
+            if (target == null) continue;
+            covered = true;
+            if (target == document.body) continue;
 
-            applyCssCursor(document.getPath(), resolveCssCursor(target, document.screenToDocumentPosition(mousePosition)));
+            pointerOverLayer = true;
+            applyCssCursor(document.getPath(), resolveCssCursor(target, documentPosition));
             return;
         }
-        resetToDefault();
+        if (covered) {
+            applyCssCursor(null, "default");
+        } else {
+            resetToDefault();
+        }
     }
 
     private static String resolveCssCursor(Element target, Position mousePosition) {

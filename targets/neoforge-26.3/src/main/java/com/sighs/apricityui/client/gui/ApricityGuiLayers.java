@@ -3,8 +3,10 @@ package com.sighs.apricityui.client.gui;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.client.gui.pip.ApricityUiPipRenderState;
 import com.sighs.apricityui.client.gui.pip.ApricityUiPipRenderer;
+import com.sighs.apricityui.screen.AuiLinkedScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
@@ -83,9 +85,14 @@ public final class ApricityGuiLayers {
         int h = mc.getWindow().getGuiScaledHeight();
         // 26.3 applies the cursor per frame from the extractor (last request
         // wins); a plain Window cursor call would be reset by Gui.applyCursor.
+        Screen screen = mc.gui.screen();
         com.mojang.blaze3d.platform.cursor.CursorType cursorType =
                 com.sighs.apricityui.style.Cursor.pendingType();
-        if (cursorType != null) guiGraphics.requestCursor(cursorType);
+        if (cursorType != null
+                && (screen instanceof AuiLinkedScreen
+                || com.sighs.apricityui.style.Cursor.isPointerOverLayer())) {
+            guiGraphics.requestCursor(cursorType);
+        }
         guiGraphics.submitPictureInPictureRenderState(
                 ApricityUiPipRenderState.cursor(0, 0, w, h, guiGraphics.peekScissorStack()));
     }
