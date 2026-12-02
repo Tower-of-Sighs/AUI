@@ -110,8 +110,13 @@ public class Cursor {
         return pending;
     }
 
+    /**
+     * Withdraws AUI's cursor request so the frame keeps whatever vanilla asked for.
+     * Requesting {@code ARROW} here would also override vanilla widgets: one cursor per frame, last write wins.
+     */
     public static void resetToDefault() {
-        applyCssCursor("default");
+        pending = null;
+        disablePseudoCursor();
     }
 
     public static void refreshFromDocuments() {
@@ -124,17 +129,28 @@ public class Cursor {
             return;
         }
 
+        boolean covered = false;
         List<Document> documents = DocumentLayerOrder.frontToBack(Document.getAll());
         for (Document document : documents) {
             if (document.inWorld || document.isManuallyRendered()) continue;
 
-            Element target = document.hitTestIfComplete(document.screenToDocumentPosition(mousePosition));
-            if (target == null || target == document.body) continue;
+            Position documentPosition = document.screenToDocumentPosition(mousePosition);
+            Element target = document.hitTestIfComplete(documentPosition);
+            if (target == null) continue;
+            covered = true;
+            // 空白处不决定光标，继续找下面一层真正压在光标上的元素
+            if (target == document.body) continue;
 
-            applyCssCursor(document.getPath(), resolveCssCursor(target, document.screenToDocumentPosition(mousePosition)));
+            applyCssCursor(document.getPath(), resolveCssCursor(target, documentPosition));
             return;
         }
-        resetToDefault();
+        if (covered) {
+            // AUI 覆盖了这颗像素但没有元素认领：CSS 默认光标是箭头，与浏览器一致
+            applyCssCursor(null, "default");
+        } else {
+            // 光标下没有任何 AUI 文档：不表态，把光标交还原版
+            resetToDefault();
+        }
     }
 
     private static String resolveCssCursor(Element target, Position mousePosition) {
