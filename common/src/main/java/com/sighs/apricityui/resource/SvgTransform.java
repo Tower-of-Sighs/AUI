@@ -28,10 +28,18 @@ public final class SvgTransform {
             String body = matcher.group(2).trim();
             String[] tokens = body.isEmpty() ? new String[0]
                     : body.replaceAll("(?<=[0-9.])(?=[+-])", " ").split("[,\\s]+");
+            String name = matcher.group(1).toLowerCase(Locale.ROOT);
             double[] values = new double[tokens.length];
             try {
                 for (int i = 0; i < tokens.length; i++) {
-                    values[i] = Double.parseDouble(tokens[i]);
+                    String value = tokens[i].toLowerCase(Locale.ROOT);
+                    // Inline CSS can supply the same 2D functions with CSS length/angle units.
+                    if (value.endsWith("px") && (name.startsWith("translate") || ("rotate".equals(name) && i > 0))) {
+                        value = value.substring(0, value.length() - 2);
+                    } else if (i == 0 && value.endsWith("deg") && ("rotate".equals(name) || name.startsWith("skew"))) {
+                        value = value.substring(0, value.length() - 3);
+                    }
+                    values[i] = Double.parseDouble(value);
                     if (!Double.isFinite(values[i])) return null;
                 }
             } catch (NumberFormatException ignored) {
@@ -39,7 +47,7 @@ public final class SvgTransform {
             }
 
             AffineTransform operation;
-            switch (matcher.group(1).toLowerCase(Locale.ROOT)) {
+            switch (name) {
                 case "matrix" -> {
                     if (values.length != 6) return null;
                     operation = new AffineTransform(values);
@@ -47,6 +55,11 @@ public final class SvgTransform {
                 case "translate" -> {
                     if (values.length < 1 || values.length > 2) return null;
                     operation = AffineTransform.getTranslateInstance(values[0], values.length == 2 ? values[1] : 0);
+                }
+                case "translatex", "translatey" -> {
+                    if (values.length != 1) return null;
+                    operation = "translatex".equals(name) ? AffineTransform.getTranslateInstance(values[0], 0)
+                            : AffineTransform.getTranslateInstance(0, values[0]);
                 }
                 case "scale" -> {
                     if (values.length < 1 || values.length > 2) return null;

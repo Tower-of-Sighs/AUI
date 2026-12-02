@@ -252,6 +252,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
     public String transitionTimingFunction = "ease";
     public String transform = "none";
     public String transformOrigin = "50% 50%";
+    private transient boolean useSvgViewportTransform;
     public String rotate = "none";
     public String clipPath = "none";
     public String filter = "none";
@@ -711,6 +712,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
         if ("visibility".equals(styleName)) {
             value = Interaction.normalizeVisibility(value);
         }
+        if ("transform".equals(styleName)) useSvgViewportTransform = false;
         Field field = FIELD_CACHE.get(styleName);
         if (field == null) {
             if (UNSUPPORTED_PROPERTIES.add(styleName)) {
@@ -727,6 +729,15 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
         } catch (IllegalAccessException exception) {
             ApricityUI.LOGGER.error("[AUI CSS] failed to apply property={} value={}", name, value, exception);
         }
+    }
+
+    /** A root SVG presentation transform acts on the content viewport unless author CSS overrides it. */
+    public void useSvgViewportTransform() {
+        useSvgViewportTransform = true;
+    }
+
+    public boolean usesSvgViewportTransform() {
+        return useSvgViewportTransform && "none".equals(transform);
     }
 
     public void applyUserAgentDefaults(Element element) {
@@ -1120,6 +1131,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
         }
         customProperties.clear();
         customProperties.putAll(other.customProperties);
+        useSvgViewportTransform = other.useSvgViewportTransform;
         pendingShorthands = other.pendingShorthands == null ? null : new HashMap<>(other.pendingShorthands);
         // 动画/过渡每帧复用同一缓冲 copyFrom(base) 后再原地改写字段：必须清 memo，
         // 否则本帧会读到上一帧编译出来的几何。

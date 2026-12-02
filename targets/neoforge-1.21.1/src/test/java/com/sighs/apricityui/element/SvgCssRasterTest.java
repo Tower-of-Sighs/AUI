@@ -3,6 +3,7 @@ package com.sighs.apricityui.element;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.parser.HTML;
+import com.sighs.apricityui.render.Base;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -204,6 +205,117 @@ class SvgCssRasterTest {
             BufferedImage image = rasterize((Svg) document.getElementById("image"));
             assertEquals(0xffff0000, image.getRGB(16, 40));
             assertEquals(0, image.getRGB(40, 40) >>> 24);
+        } finally {
+            document.remove();
+        }
+    }
+
+    @Test
+    void rootCssTransformIsAppliedOnlyByThePageRendererAndOverridesTheAttribute() {
+        String source = "test://svg-root-css-transform";
+        HTML.putTemple(source, """
+                <html><head><style>
+                  #css { transform: scale(2); transform-origin: 0 0; }
+                  #group { transform: none; }
+                </style></head><body>
+                  <svg id="css" width="20" height="20" viewBox="0 0 20 20">
+                    <g id="group" transform="translate(9 0)"><rect width="4" height="4" fill="red" /></g>
+                  </svg>
+                  <svg id="none" width="20" height="20" transform="translate(9 0)" style="transform: none">
+                    <rect width="4" height="4" fill="blue" />
+                  </svg>
+                </body></html>
+                """);
+        Document document = new Document(source, false);
+        try {
+            document.refresh();
+            Svg css = (Svg) document.getElementById("css");
+            BufferedImage image = rasterize(css);
+            assertEquals(0xffff0000, image.getRGB(8, 8));
+            assertEquals(0, image.getRGB(24, 8), "the texture remains unscaled");
+            assertEquals(2f, Base.prepareWorldTransform(css).m00(), 0.0001f);
+            css.setAttribute("transform", "translate(9 0)");
+            document.flushPendingStyleUpdates();
+            assertEquals(0xffff0000, rasterize(css).getRGB(8, 8), "the stylesheet overrides the attribute");
+            assertEquals(0, rasterize(css).getRGB(40, 8));
+            assertEquals(0xff0000ff, rasterize((Svg) document.getElementById("none")).getRGB(8, 8));
+            assertEquals(0, rasterize((Svg) document.getElementById("none")).getRGB(40, 8));
+        } finally {
+            document.remove();
+        }
+    }
+
+    @Test
+    void rootPresentationTransformIsNotMultipliedByTheViewBoxScale() {
+        String source = "test://svg-root-transform-viewport";
+        HTML.putTemple(source, """
+                <html><body>
+                  <svg id="image" width="40" height="20" viewBox="0 0 20 10" transform="translate(5 0)">
+                    <rect width="4" height="4" fill="red" />
+                  </svg>
+                </body></html>
+                """);
+        Document document = new Document(source, false);
+        try {
+            document.refresh();
+            BufferedImage image = rasterize((Svg) document.getElementById("image"));
+            assertEquals(0, image.getRGB(19, 8));
+            assertEquals(0xffff0000, image.getRGB(20, 8));
+            assertEquals(0, image.getRGB(52, 8));
+        } finally {
+            document.remove();
+        }
+    }
+
+    @Test
+    void visibleDescendantsCanPaintThroughHiddenGroupsButNotDisplayNone() {
+        String source = "test://svg-visibility-overrides";
+        HTML.putTemple(source, """
+                <html><head><style>#reveal { visibility: visible; }</style></head><body>
+                  <svg id="image" width="32" height="8" viewBox="0 0 32 8" visibility="hidden">
+                    <g transform="translate(8 0)" fill="red" visibility="hidden">
+                      <rect x="-8" width="8" height="8" />
+                      <rect width="8" height="8" visibility="visible" />
+                      <rect id="reveal" x="8" width="8" height="8" visibility="hidden" />
+                    </g>
+                    <g style="display: none"><rect x="24" width="8" height="8" visibility="visible" /></g>
+                  </svg>
+                </body></html>
+                """);
+        Document document = new Document(source, false);
+        try {
+            document.refresh();
+            BufferedImage image = rasterize((Svg) document.getElementById("image"));
+            assertEquals(0, image.getRGB(16, 16));
+            assertEquals(0xffff0000, image.getRGB(48, 16));
+            assertEquals(0xffff0000, image.getRGB(80, 16));
+            assertEquals(0, image.getRGB(112, 16));
+        } finally {
+            document.remove();
+        }
+    }
+
+    @Test
+    void changingToAZeroViewBoxClearsTheOldRasterButInvalidViewBoxesFallBack() {
+        String source = "test://svg-degenerate-viewbox";
+        HTML.putTemple(source, """
+                <html><body>
+                  <svg id="image" width="20" height="20">
+                    <path d="M2 5 H18" fill="none" stroke="red" stroke-width="2" stroke-dasharray="1e-50 1e-50" />
+                  </svg>
+                </body></html>
+                """);
+        Document document = new Document(source, false);
+        try {
+            document.refresh();
+            Svg svg = (Svg) document.getElementById("image");
+            assertEquals(0xffff0000, rasterize(svg).getRGB(40, 20));
+            for (String value : new String[]{"0 0 20 0", "0 0 0 20"}) {
+                svg.setAttribute("viewBox", value);
+                assertEquals(0, rasterize(svg).getRGB(40, 20));
+            }
+            svg.setAttribute("viewBox", "0 0 -20 20");
+            assertEquals(0xffff0000, rasterize(svg).getRGB(40, 20));
         } finally {
             document.remove();
         }

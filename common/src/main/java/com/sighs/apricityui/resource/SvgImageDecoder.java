@@ -1,6 +1,7 @@
 package com.sighs.apricityui.resource;
 
 import com.sighs.apricityui.canvas.CanvasPath2D;
+import com.sighs.apricityui.style.InlineStyleDeclaration;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
@@ -19,6 +20,7 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Rasterizes self-contained SVG paths and basic shapes used by CSS image and mask URLs.
@@ -55,10 +57,10 @@ final class SvgImageDecoder {
         if (!"svg".equals(root.getLocalName()) && !"svg".equals(root.getTagName())) {
             throw new IllegalArgumentException("Not an SVG image");
         }
-        String viewBoxAttribute = root.getAttribute("viewBox");
-        double[] intrinsicViewBox = SvgViewport.parseViewBox(viewBoxAttribute, 300, 150);
-        double width = number(root.getAttribute("width"), viewBoxAttribute.isBlank() ? 300 : intrinsicViewBox[2]);
-        double height = number(root.getAttribute("height"), viewBoxAttribute.isBlank() ? 150 : intrinsicViewBox[3]);
+        SvgViewport.ViewBox viewBox = SvgViewport.parseViewBox(root.getAttribute("viewBox"));
+        boolean hasIntrinsicViewBox = viewBox != null && !viewBox.disablesRendering();
+        double width = number(root.getAttribute("width"), hasIntrinsicViewBox ? viewBox.width() : 300);
+        double height = number(root.getAttribute("height"), hasIntrinsicViewBox ? viewBox.height() : 150);
         if (!Double.isFinite(width) || !Double.isFinite(height)
                 || width <= 0 || height <= 0
                 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
@@ -66,16 +68,20 @@ final class SvgImageDecoder {
         }
         int pixelWidth = Math.max(1, (int) Math.ceil(width));
         int pixelHeight = Math.max(1, (int) Math.ceil(height));
+        if (viewBox != null && viewBox.disablesRendering()) {
+            return new BufferedImage(pixelWidth, pixelHeight, BufferedImage.TYPE_INT_ARGB);
+        }
         int factor = supersampleFactor(pixelWidth, pixelHeight);
         BufferedImage sample = new BufferedImage(pixelWidth * factor, pixelHeight * factor, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = sample.createGraphics();
         try {
             graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            double[] viewBox = SvgViewport.parseViewBox(viewBoxAttribute, pixelWidth, pixelHeight);
-            SvgViewport.apply(graphics, pixelWidth * (double) factor, pixelHeight * (double) factor,
-                    viewBox[0], viewBox[1], viewBox[2], viewBox[3], root.getAttribute("preserveAspectRatio"));
-            paint(root, graphics, new Paint("black", "none", "black", 1, 1, 1, 1,
-                    "nonzero", "butt", "miter", "none", 0, 4));
+            Presentation presentation = new Presentation(root);
+            if (SvgViewport.install(graphics, sample.getWidth(), sample.getHeight(), width, height,
+                    viewBox, root.getAttribute("preserveAspectRatio"), presentation.get("transform", "none"))) {
+                paint(presentation, graphics, new Paint("black", "none", "black", 1, 1, 1, 1,
+                        "nonzero", "butt", "miter", "none", 0, 4, true), null);
+            }
         } finally {
             graphics.dispose();
         }
@@ -128,33 +134,50 @@ final class SvgImageDecoder {
         return image;
     }
 
-    private static void paint(Element element, Graphics2D parentGraphics, Paint parent) {
+    private static void paint(Presentation presentation, Graphics2D parentGraphics, Paint parent, String transform) {
+        Element element = presentation.element();
+        String name = element.getLocalName() == null ? element.getTagName() : element.getLocalName();
+        if ("none".equalsIgnoreCase(presentation.get("display", "inline")) || switch (name) {
+            case "defs", "symbol", "clipPath", "mask", "marker", "linearGradient", "radialGradient", "pattern", "filter", "title", "desc", "metadata", "style", "script" -> true;
+            default -> false;
+        }) return;
         Graphics2D graphics = (Graphics2D) parentGraphics.create();
         try {
-        SvgTransform.apply(graphics, attribute(element, "transform", "none"));
-        String display = attribute(element, "display", "inline");
-        String visibility = attribute(element, "visibility", "visible");
-        if ("none".equalsIgnoreCase(display) || "hidden".equalsIgnoreCase(visibility)
-                || "collapse".equalsIgnoreCase(visibility)
-                || switch (element.getLocalName() == null ? element.getTagName() : element.getLocalName()) {
-                    case "defs", "symbol", "clipPath", "mask", "marker", "linearGradient", "radialGradient", "pattern", "filter", "title", "desc", "metadata", "style", "script" -> true;
-                    default -> false;
-                }) return;
-        Paint style = new Paint(
-                attribute(element, "fill", parent.fill),
-                attribute(element, "stroke", parent.stroke),
-                attribute(element, "color", parent.color),
-                number(attribute(element, "stroke-width", ""), parent.strokeWidth),
-                parent.opacity * opacity(attribute(element, "opacity", ""), 1),
-                opacity(attribute(element, "fill-opacity", ""), parent.fillOpacity),
-                opacity(attribute(element, "stroke-opacity", ""), parent.strokeOpacity),
-                attribute(element, "fill-rule", parent.fillRule),
-                attribute(element, "stroke-linecap", parent.linecap),
-                attribute(element, "stroke-linejoin", parent.linejoin),
-                attribute(element, "stroke-dasharray", parent.dashArray),
-                number(attribute(element, "stroke-dashoffset", ""), parent.dashOffset),
-                number(attribute(element, "stroke-miterlimit", ""), parent.miterLimit));
-        String name = element.getLocalName() == null ? element.getTagName() : element.getLocalName();
+            SvgTransform.apply(graphics, transform);
+            Paint style = new Paint(
+                    presentation.get("fill", parent.fill),
+                    presentation.get("stroke", parent.stroke),
+                    presentation.get("color", parent.color),
+                    number(presentation.get("stroke-width", ""), parent.strokeWidth),
+                    parent.opacity * opacity(presentation.get("opacity", ""), 1),
+                    opacity(presentation.get("fill-opacity", ""), parent.fillOpacity),
+                    opacity(presentation.get("stroke-opacity", ""), parent.strokeOpacity),
+                    presentation.get("fill-rule", parent.fillRule),
+                    presentation.get("stroke-linecap", parent.linecap),
+                    presentation.get("stroke-linejoin", parent.linejoin),
+                    presentation.get("stroke-dasharray", parent.dashArray),
+                    number(presentation.get("stroke-dashoffset", ""), parent.dashOffset),
+                    number(presentation.get("stroke-miterlimit", ""), parent.miterLimit),
+                    switch (presentation.get("visibility", "").toLowerCase(Locale.ROOT)) {
+                        case "hidden", "collapse" -> false;
+                        case "visible", "initial" -> true;
+                        default -> parent.visible;
+                    });
+            if (style.visible) paintShape(graphics, element, name, style);
+            NodeList children = element.getChildNodes();
+            for (int i = 0; i < children.getLength(); i++) {
+                Node child = children.item(i);
+                if (child instanceof Element childElement) {
+                    Presentation childPresentation = new Presentation(childElement);
+                    paint(childPresentation, graphics, style, childPresentation.get("transform", "none"));
+                }
+            }
+        } finally {
+            graphics.dispose();
+        }
+    }
+
+    private static void paintShape(Graphics2D graphics, Element element, String name, Paint style) {
         Shape shape = switch (name) {
             case "path" -> {
                 CanvasPath2D path = new CanvasPath2D(element.getAttribute("d"));
@@ -180,55 +203,27 @@ final class SvgImageDecoder {
             Color stroke = color(style.stroke, style.color, style.opacity * style.strokeOpacity);
             if (stroke != null && style.strokeWidth > 0) {
                 graphics.setColor(stroke);
-                float[] dash = dashArray(style.dashArray);
+                float[] dash = SvgStrokeDash.parse(style.dashArray, value -> number(value, Double.NaN));
                 graphics.setStroke(new BasicStroke((float) style.strokeWidth,
                         "round".equals(style.linecap) ? BasicStroke.CAP_ROUND : "square".equals(style.linecap) ? BasicStroke.CAP_SQUARE : BasicStroke.CAP_BUTT,
                         "round".equals(style.linejoin) ? BasicStroke.JOIN_ROUND : "bevel".equals(style.linejoin) ? BasicStroke.JOIN_BEVEL : BasicStroke.JOIN_MITER,
-                        (float) Math.max(1, style.miterLimit), dash, dash == null ? 0 : dashPhase(style.dashOffset, dash)));
+                        (float) Math.max(1, style.miterLimit), dash, SvgStrokeDash.phase(style.dashOffset, dash)));
                 graphics.draw(shape);
             }
         }
-        NodeList children = element.getChildNodes();
-        for (int i = 0; i < children.getLength(); i++) {
-            Node child = children.item(i);
-            if (child instanceof Element childElement) paint(childElement, graphics, style);
-        }
-        } finally {
-            graphics.dispose();
-        }
     }
 
-    private static String attribute(Element element, String key, String fallback) {
-        String raw = element.getAttribute(key);
-        if (raw.isEmpty()) {
-            String style = element.getAttribute("style");
-            for (String declaration : style.split(";")) {
-                String[] pair = declaration.split(":", 2);
-                if (pair.length == 2 && key.equals(pair[0].trim())) raw = pair[1].trim();
-            }
+    private record Presentation(Element element, Map<String, String> inlineStyle) {
+        Presentation(Element element) {
+            this(element, InlineStyleDeclaration.parse(element.getAttribute("style")));
         }
-        return raw.isEmpty() ? fallback : raw;
-    }
 
-    private static float[] dashArray(String raw) {
-        if (raw == null || raw.isBlank() || "none".equalsIgnoreCase(raw.trim())) return null;
-        String[] tokens = raw.trim().split("[,\\s]+");
-        if (tokens.length == 0 || tokens.length > 128) return null;
-        float[] result = new float[tokens.length % 2 == 0 ? tokens.length : tokens.length * 2];
-        double sum = 0;
-        for (int i = 0; i < result.length; i++) {
-            double value = number(tokens[i % tokens.length], Double.NaN);
-            if (!Double.isFinite(value) || value < 0 || value > Float.MAX_VALUE) return null;
-            result[i] = (float) value;
-            sum += value;
+        String get(String key, String fallback) {
+            String value = inlineStyle.get(key);
+            if (value != null) return InlineStyleDeclaration.valueWithoutPriority(value);
+            String attribute = element.getAttribute(key).trim();
+            return attribute.isEmpty() ? fallback : attribute;
         }
-        return sum > 0 && Double.isFinite(sum) ? result : null;
-    }
-
-    private static float dashPhase(double offset, float[] dash) {
-        double sum = 0;
-        for (float value : dash) sum += value;
-        return (float) (((offset % sum) + sum) % sum);
     }
 
     private static double opacity(String value, double fallback) {
@@ -316,6 +311,6 @@ final class SvgImageDecoder {
 
     private record Paint(String fill, String stroke, String color, double strokeWidth, double opacity,
                          double fillOpacity, double strokeOpacity, String fillRule, String linecap, String linejoin,
-                         String dashArray, double dashOffset, double miterLimit) {
+                         String dashArray, double dashOffset, double miterLimit, boolean visible) {
     }
 }

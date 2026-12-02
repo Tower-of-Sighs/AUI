@@ -8,30 +8,47 @@ public final class SvgViewport {
     private SvgViewport() {
     }
 
-    /** Parses a viewBox, falling back to the viewport-sized user coordinate system when invalid or absent. */
-    public static double[] parseViewBox(String raw, double fallbackWidth, double fallbackHeight) {
-        if (raw == null || raw.isBlank()) return new double[]{0, 0, fallbackWidth, fallbackHeight};
+    public record ViewBox(double x, double y, double width, double height) {
+        public boolean disablesRendering() {
+            return width == 0 || height == 0;
+        }
+    }
+
+    /** Absent or invalid values have no viewBox. A valid zero extent disables rendering instead. */
+    public static ViewBox parseViewBox(String raw) {
+        if (raw == null || raw.isBlank()) return null;
         String[] values = raw.trim().split("[,\\s]+");
-        if (values.length != 4) return new double[]{0, 0, fallbackWidth, fallbackHeight};
+        if (values.length != 4) return null;
         try {
             double x = Double.parseDouble(values[0]);
             double y = Double.parseDouble(values[1]);
             double width = Double.parseDouble(values[2]);
             double height = Double.parseDouble(values[3]);
             if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(width) || !Double.isFinite(height)
-                    || width <= 0 || height <= 0) {
-                return new double[]{0, 0, fallbackWidth, fallbackHeight};
+                    || width < 0 || height < 0) {
+                return null;
             }
-            return new double[]{x, y, width, height};
+            return new ViewBox(x, y, width, height);
         } catch (NumberFormatException ignored) {
-            return new double[]{0, 0, fallbackWidth, fallbackHeight};
+            return null;
         }
     }
 
-    /** Applies the SVG 2 equivalent viewBox transform, including the default xMidYMid meet behavior. */
-    public static void apply(Graphics2D graphics, double viewportWidth, double viewportHeight,
-                             double viewX, double viewY, double viewWidth, double viewHeight,
-                             String preserveAspectRatio) {
+    /** The root transform operates in viewport coordinates, outside the viewBox mapping. */
+    public static boolean install(Graphics2D graphics, double rasterWidth, double rasterHeight,
+                                  double viewportWidth, double viewportHeight, ViewBox viewBox,
+                                  String preserveAspectRatio, String rootTransform) {
+        if (viewBox != null && viewBox.disablesRendering()) return false;
+        graphics.scale(rasterWidth / viewportWidth, rasterHeight / viewportHeight);
+        SvgTransform.apply(graphics, rootTransform);
+        if (viewBox != null) applyViewBox(graphics, viewportWidth, viewportHeight, viewBox, preserveAspectRatio);
+        return true;
+    }
+
+    private static void applyViewBox(Graphics2D graphics, double viewportWidth, double viewportHeight,
+                                     ViewBox viewBox, String preserveAspectRatio) {
+        double viewWidth = viewBox.width();
+        double viewHeight = viewBox.height();
         double scaleX = viewportWidth / viewWidth;
         double scaleY = viewportHeight / viewHeight;
         String align = "xMidYMid";
@@ -45,7 +62,7 @@ public final class SvgViewport {
 
         if ("none".equalsIgnoreCase(align)) {
             graphics.scale(scaleX, scaleY);
-            graphics.translate(-viewX, -viewY);
+            graphics.translate(-viewBox.x(), -viewBox.y());
             return;
         }
 
@@ -56,6 +73,6 @@ public final class SvgViewport {
         double alignY = align.contains("YMin") ? 0 : align.contains("YMax") ? 1 : 0.5;
         graphics.translate(extraX * alignX, extraY * alignY);
         graphics.scale(scale, scale);
-        graphics.translate(-viewX, -viewY);
+        graphics.translate(-viewBox.x(), -viewBox.y());
     }
 }
