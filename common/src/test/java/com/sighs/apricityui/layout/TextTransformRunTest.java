@@ -27,6 +27,19 @@ class TextTransformRunTest {
     }
 
     @Test
+    void normalFlowPreservesShadowsOnNativeAndCustomFontRuns() {
+        for (String fontStyle : new String[]{"", "font-family: sans-serif;"}) {
+            Element element = element(fontStyle + "text-shadow:4px 2px 3px red, 8px 4px blue;", "Hello");
+            var run = NormalFlow.computeTextRuns(element).get(0);
+            assertEquals("Hello", run.text().content);
+            assertEquals(2, run.text().shadows.size());
+            assertEquals(3d, run.text().shadows.get(0).blurRadius());
+            assertEquals(0xFFFF0000, run.text().shadows.get(0).color().getValue());
+            assertEquals(0xFF0000FF, run.text().shadows.get(1).color().getValue());
+        }
+    }
+
+    @Test
     void flexAnonymousItemTransformsBeforeMeasurement() {
         Element element = element("display:flex;text-transform:uppercase;", "button primary");
         var run = Flex.computeDirectTextLayouts(element).get(0);

@@ -64,6 +64,11 @@ public interface AuiClientService {
 
     void drawDefaultFont(PoseStack poseStack, Text text, String content, Position position);
 
+    /** Lowest nonzero alpha the native font API accepts without making the color opaque. */
+    default int minimumDefaultFontAlpha() {
+        return 1;
+    }
+
     boolean isKeyPressed(String keyName);
 
     /**

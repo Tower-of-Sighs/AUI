@@ -63,6 +63,12 @@ public final class FabricClientService implements AuiClientService {
         Client.drawDefaultFont(poseStack, text, content, position);
     }
 
+    @Override
+    public int minimumDefaultFontAlpha() {
+        // Font.adjustColor treats ARGB with alpha 0 through 3 as an opaque RGB color.
+        return 4;
+    }
+
     public boolean isKeyPressed(String keyName) {
         return Client.isKeyPressed(keyName);
     }

@@ -83,9 +83,9 @@ AUI 是自研的 HTML/CSS 引擎，不是内嵌浏览器。这篇回答一个问
 
 **盒模型**：
 
-- ✅ margin/padding（含 auto 居中）、margin 折叠、border 简写、border-radius（含椭圆双半径）、border-image 九宫格、box-shadow（多重、inset）、box-sizing、宽高 min/max、aspect-ratio、px/%/em/rem/vw/vh、min()/max()/clamp()；
+- ✅ margin/padding（含 auto 居中）；负 margin 支持普通块流、相邻块折叠、Flex/Grid 项和 absolute 定位，负 padding 钳成 0；margin 折叠、border 简写、border-radius（含椭圆双半径）、border-image 九宫格、box-shadow（多重、inset）、box-sizing、宽高 min/max、aspect-ratio、px/%/em/rem/vw/vh、min()/max()/clamp()；
 - ✅ `outline` 全家（`outline` 简写 + `outline-width`/`outline-style`/`outline-color`/`outline-offset`）：画在边框盒外侧、不占布局也不影响盒模型，`outline-offset` 支持负值（焦点框内缩）；线型与 border 一样只画实线，`none`/`hidden` 不画；`outline-color` 的 `auto`/`currentColor` 取元素自身 `color`（其余属性的 currentColor 仍是黑），宽度关键字 thin/medium/thick 按 1/3/5px；不在 transition 白名单里（切换时直接跳变）；
-- 🟡 **负 margin 被钳成 0**；calc() **只支持加减**，不能乘除嵌套；
+- 🟡 负 margin 的父子/空块折叠、浮动、表格等少见组合未保证浏览器一致；calc() **只支持加减**，不能乘除嵌套；
 - ❌ border-style（全部画成实线）、border-width 关键字（thin/medium/thick）、fit-content/min-content/max-content、vmin/vmax/ch/ex、物理单位。
 
 **定位**：static/relative/fixed/absolute ✅（absolute 包含块规则正常；已知偏差：双侧 auto 锚定包含块原点而非静态位置，transform/filter 祖先不形成包含块）；z-index ✅。
@@ -150,8 +150,8 @@ AUI 是自研的 HTML/CSS 引擎，不是内嵌浏览器。这篇回答一个问
 ## 文本
 
 - ✅ font-family（@font-face + 回退链）、font-size、line-height、text-indent、letter-spacing、white-space 六值、**word-break（normal/break-all/keep-all，含基础 CJK 检测）**、text-overflow:ellipsis、line-clamp、direction、text-transform（uppercase/lowercase/capitalize）；
-- 🟡 font-weight（bolder/lighter 固定映射 700/300，不按父权重算）；**font-style 只认 oblique，italic 不触发斜体**；text-align 的 **justify 等同 start**；text-decoration 只有 underline/line-through；
-- ❌ font 简写、text-shadow、overflow-wrap、word-spacing；
+- 🟡 font-weight（bolder/lighter 固定映射 700/300，不按父权重算）；**font-style 只认 oblique，italic 不触发斜体**；text-align 的 **justify 等同 start**；text-decoration 只有 underline/line-through；text-stroke 支持简写、px 宽度（含小数）和颜色；text-shadow 支持多层、颜色/currentColor、px/em/rem/vw/vh 长度及模糊，模糊通过 13 点高斯采样近似，非像素级浏览器一致；
+- ❌ font 简写、overflow-wrap、word-spacing；
 - 非标准扩展：`selection-color`（选区颜色）、`text-stroke`（描边）；
 - 默认字号固定 **16px**（web 语义：font-size 即实际渲染像素，em/rem 基准同为 16px）。
 
@@ -178,4 +178,4 @@ AUI 是自研的 HTML/CSS 引擎，不是内嵌浏览器。这篇回答一个问
 
 ## 关于像素级一致性
 
-框架内部用 WPT 几何快照对比验证布局（机制见 [wpt.md](wpt)）。现状是和 Chromium 像素级一致的页面极少，差异几乎全部来自上面列出的缺口（无 UA 样式、负 margin、vertical-align 等）。这不影响它的目标场景——手写 UI——但意味着**别指望任意第三方网页搬过来能看**。
+框架内部用 WPT 几何快照对比验证布局（机制见 [wpt.md](wpt)）。现状是和 Chromium 像素级一致的页面极少，差异几乎全部来自上面列出的缺口（无 UA 样式、vertical-align 等）。常见 UI 布局中的负 margin 已支持；这不影响它的目标场景——手写 UI——但意味着**别指望任意第三方网页搬过来能看**。

@@ -89,9 +89,8 @@ public class Text {
     public Color strokeColor = null;
     public Color color = null;
     public String textDecoration = "none";
-    public String textShadow = "unset";
-    /** Parsed {@link #textShadow} of the first layer; {@code null} when there is none. */
-    public Shadow shadow = null;
+    /** Parsed CSS text-shadow layers, kept in source order (frontmost layer first). */
+    public List<Shadow> shadows = List.of();
     public String fontFamily = "unset";
     public String content = "";
     public double lineHeight = -1;
@@ -192,21 +191,34 @@ public class Text {
         if (lower.equals("unset") || lower.equals("none")) return Style.TextStroke.NONE;
 
         double width = 0;
-        String colorPart = value;
-
-        int pxIndex = lower.indexOf("px");
-        if (pxIndex > 0) {
-            int start = pxIndex - 1;
-            while (start >= 0 && Character.isDigit(lower.charAt(start))) start--;
-            String number = lower.substring(start + 1, pxIndex).trim();
-            Double parsed = Size.parseNumber(number);
-            if (parsed != null) width = Math.max(0, parsed);
-            colorPart = (value.substring(0, Math.max(0, start + 1)) + " " + value.substring(pxIndex + 2)).trim();
+        boolean widthFound = false;
+        StringBuilder colorPart = new StringBuilder();
+        for (String token : splitTopLevelWhitespace(value)) {
+            Double parsed = parsePixelWidth(token);
+            if (parsed != null && !widthFound) {
+                width = Math.max(0, parsed);
+                widthFound = true;
+            } else {
+                if (!colorPart.isEmpty()) colorPart.append(' ');
+                colorPart.append(token);
+            }
         }
 
-        int color = Color.parse(colorPart.isBlank() ? "#000" : colorPart);
+        if (!widthFound) return Style.TextStroke.NONE;
+        int color = Color.parse(colorPart.isEmpty() ? "#000" : colorPart.toString());
         if (width <= 0) return Style.TextStroke.NONE;
         return new Style.TextStroke(width, color);
+    }
+
+    private static Double parsePixelWidth(String token) {
+        String value = token.trim();
+        if (value.length() <= 2 || !value.regionMatches(true, value.length() - 2, "px", 0, 2)) return null;
+        try {
+            double parsed = Double.parseDouble(value.substring(0, value.length() - 2));
+            return Double.isFinite(parsed) ? parsed : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     public static Style.TextStroke getTextStroke(Element element) {
@@ -354,7 +366,6 @@ public class Text {
             unresolved |= resolveFontWeight(text, style);
             unresolved |= resolveFontStyle(text, style, state);
             unresolved |= resolveTextStroke(text, style, state);
-            unresolved |= resolveTextShadow(text, style);
             unresolved |= resolveColor(text, style);
             unresolved |= resolveLineHeight(state, style);
             unresolved |= resolveTextDecoration(text, style, state);
@@ -371,7 +382,7 @@ public class Text {
         if (text.fontWeight == -1) text.fontWeight = 400;
         if (text.color == null) text.color = Color.BLACK;
         if (text.strokeColor == null) text.strokeColor = Color.BLACK;
-        text.shadow = parseTextShadow(text.textShadow);
+        text.shadows = parseTextShadows(element.getComputedStyle().textShadow, text.color.getValue(), element.document);
         if (!state.whiteSpace) {
             if (element.tagName.equals("PRE")) text.whiteSpace = "pre";
             else if (element.tagName.equals("TEXTAREA")) text.whiteSpace = "pre-wrap";
@@ -445,57 +456,143 @@ public class Text {
         return true;
     }
 
-    /**
-     * text-shadow 与 color 一样是可继承属性：沿 route（自身 → 祖先）取最近一次声明。
-     * {@code none} 也是一次声明，用来取消祖先继承下来的阴影。
-     */
-    private static boolean resolveTextShadow(Text text, Style style) {
-        if (!"unset".equals(text.textShadow)) return false;
+    /** One CSS text-shadow layer. The renderer approximates blur with a small Gaussian tap kernel. */
+    public record Shadow(double offsetX, double offsetY, double blurRadius, Color color) {
+    }
+
+    /** Freeze lengths that depend on the declaring element; leave currentColor for the painted element. */
+    static String computeTextShadowLengths(Style style, Element element) {
         String raw = style.textShadow;
-        if (raw == null || raw.isBlank() || "unset".equals(raw)) return true;
-        text.textShadow = raw;
-        return false;
-    }
+        if (!raw.toLowerCase(Locale.ROOT).contains("em")) return raw;
 
-    /** 一层 text-shadow：偏移与颜色；模糊半径按硬阴影处理（当前渲染路径不描模糊）。 */
-    public record Shadow(double offsetX, double offsetY, Color color) {
+        List<String> layers = new ArrayList<>();
+        Double fontSize = null;
+        for (String layer : splitTopLevel(raw, ',')) {
+            List<String> tokens = splitTopLevelWhitespace(layer);
+            for (int index = 0; index < tokens.size(); index++) {
+                String token = tokens.get(index).toLowerCase(Locale.ROOT);
+                if (!token.endsWith("em") || token.endsWith("rem")) continue;
+                Double length = parseTextShadowNumber(token.substring(0, token.length() - 2));
+                if (length == null) continue;
+                if (fontSize == null) {
+                    Double resolved = Size.tryResolveLength(style.fontSize, DEFAULT_FONT_SIZE,
+                            Size.getRootFontSize(element == null ? null : element.document));
+                    fontSize = resolved == null ? DEFAULT_FONT_SIZE : resolved;
+                }
+                tokens.set(index, (length * fontSize) + "px");
+            }
+            layers.add(String.join(" ", tokens));
+        }
+        return fontSize == null ? raw : String.join(", ", layers);
     }
 
     /**
-     * 解析 {@code text-shadow} 的第一层。薄实现：只取偏移与颜色，忽略模糊半径；
-     * 长度用 {@link Size#tryResolveLength} 识别，颜色交给 {@link Color} 解析，
-     * 解析失败时退回半透明黑，保证任何写法都不会让文字画不出来。
+     * Parses the comma-separated text-shadow list. Lengths support px/em/rem/vw/vh and unitless zero;
+     * omitted colors resolve to the element's current color. Invalid lists are discarded as a whole.
      */
-    static Shadow parseTextShadow(String raw) {
-        if (raw == null || raw.isBlank()) return null;
+    private static List<Shadow> parseTextShadows(String raw, int currentColor, Document document) {
+        if (raw == null || raw.isBlank()) return List.of();
         String value = raw.trim();
-        if ("none".equalsIgnoreCase(value) || "unset".equals(value) || "initial".equals(value)) return null;
+        if ("none".equalsIgnoreCase(value) || "unset".equalsIgnoreCase(value)
+                || "initial".equalsIgnoreCase(value)) return List.of();
 
-        List<String> tokens = splitShadowTokens(value);
-        if (tokens.isEmpty()) return null;
+        List<String> layers = splitTopLevel(value, ',');
+        List<Shadow> shadows = new ArrayList<>(layers.size());
+        for (String layer : layers) {
+            List<String> tokens = splitTopLevelWhitespace(layer);
+            if (tokens.isEmpty()) return List.of();
 
-        double offsetX = 0;
-        double offsetY = 0;
-        int lengths = 0;
-        Color color = null;
-        for (String part : tokens) {
-            // CSS Text Decoration §3：<offset-x> <offset-y> [<blur-radius>] <color>，颜色也可写在前面。
-            // 第三个长度是模糊半径：本渲染路径不描模糊，但必须把它识别成长度，否则会被当成颜色。
-            Double length = lengths < 3 ? Size.tryResolveLength(part, DEFAULT_FONT_SIZE) : null;
-            if (length != null) {
-                if (lengths == 0) offsetX = length;
-                else if (lengths == 1) offsetY = length;
-                lengths++;
-                continue;
+            double[] lengths = new double[3];
+            int lengthCount = 0;
+            Color color = null;
+            for (String token : tokens) {
+                Double length = parseTextShadowLength(token, document);
+                if (length != null) {
+                    if (lengthCount == lengths.length) return List.of();
+                    lengths[lengthCount++] = length;
+                    continue;
+                }
+                if (color != null) return List.of();
+                color = tryParseShadowColor(token, currentColor);
+                if (color == null) return List.of();
             }
-            if (color == null) color = tryParseColor(part);
+
+            if (lengthCount < 2) return List.of();
+            double blurRadius = lengthCount == 3 ? lengths[2] : 0;
+            if (blurRadius < 0) return List.of();
+            if (color == null) color = new Color(currentColor);
+            shadows.add(new Shadow(lengths[0], lengths[1], blurRadius, color));
         }
-        if (color == null) color = tryParseColor("rgba(0, 0, 0, 0.5)");
-        return new Shadow(offsetX, offsetY, color);
+        return List.copyOf(shadows);
     }
 
-    /** 按"顶层空白"切词，逗号在括号外时只保留第一层阴影。 */
-    private static List<String> splitShadowTokens(String value) {
+    private static Double parseTextShadowLength(String token, Document document) {
+        String value = token.trim().toLowerCase(Locale.ROOT);
+        String unit;
+        if (value.endsWith("rem")) unit = "rem";
+        else if (value.endsWith("px")) unit = "px";
+        else if (value.endsWith("vw")) unit = "vw";
+        else if (value.endsWith("vh")) unit = "vh";
+        else unit = "";
+
+        String number = unit.isEmpty() ? value : value.substring(0, value.length() - unit.length());
+        Double parsed = parseTextShadowNumber(number);
+        if (parsed == null || (unit.isEmpty() && parsed != 0)) return null;
+        double resolved = switch (unit) {
+            case "rem" -> parsed * Size.getRootFontSize(document);
+            case "vw" -> parsed * Size.getWindowWidth() / 100d;
+            case "vh" -> parsed * Size.getWindowHeight() / 100d;
+            default -> parsed;
+        };
+        return Double.isFinite(resolved) ? resolved : null;
+    }
+
+    private static Double parseTextShadowNumber(String number) {
+        try {
+            double parsed = Double.parseDouble(number);
+            return Double.isFinite(parsed) ? parsed : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private static Color tryParseShadowColor(String token, int currentColor) {
+        String value = token.trim();
+        String lower = value.toLowerCase(Locale.ROOT);
+        boolean recognized = Color.isCurrentColor(value)
+                || Color.isColorKeyword(value)
+                || lower.startsWith("#")
+                || lower.startsWith("rgb")
+                || lower.startsWith("hsl(")
+                || lower.startsWith("color(");
+        if (!recognized) return null;
+        try {
+            return new Color(Color.parse(value, currentColor));
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static List<String> splitTopLevel(String value, char delimiter) {
+        List<String> parts = new ArrayList<>();
+        StringBuilder token = new StringBuilder();
+        int depth = 0;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '(') depth++;
+            else if (c == ')') depth = Math.max(0, depth - 1);
+            if (depth == 0 && c == delimiter) {
+                parts.add(token.toString().trim());
+                token.setLength(0);
+            } else {
+                token.append(c);
+            }
+        }
+        parts.add(token.toString().trim());
+        return parts;
+    }
+
+    private static List<String> splitTopLevelWhitespace(String value) {
         List<String> tokens = new ArrayList<>();
         StringBuilder token = new StringBuilder();
         int depth = 0;
@@ -503,27 +600,17 @@ public class Text {
             char c = value.charAt(i);
             if (c == '(') depth++;
             else if (c == ')') depth = Math.max(0, depth - 1);
-            if (depth == 0 && c == ',') break;
             if (Character.isWhitespace(c) && depth == 0) {
                 if (!token.isEmpty()) {
                     tokens.add(token.toString());
                     token.setLength(0);
                 }
-                continue;
+            } else {
+                token.append(c);
             }
-            token.append(c);
         }
         if (!token.isEmpty()) tokens.add(token.toString());
         return tokens;
-    }
-
-    private static Color tryParseColor(String token) {
-        if (token == null || token.isBlank()) return null;
-        try {
-            return new Color(token);
-        } catch (RuntimeException ignored) {
-            return null;
-        }
     }
 
     private static boolean resolveTextDecoration(Text text, Style style, ResolveState state) {

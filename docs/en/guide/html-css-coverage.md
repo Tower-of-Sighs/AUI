@@ -79,9 +79,9 @@ For extension tags such as texture, sprite, and translation, see the [Extension 
 
 **Box model**:
 
-- ✅ margin/padding (including auto centering), margin collapsing, border shorthand, border-radius (including elliptical dual radii), border-image nine-slice, box-shadow (multiple, inset), box-sizing, width/height min/max, aspect-ratio, px/%/em/rem/vw/vh, min()/max()/clamp();
+- ✅ Margin/padding (including auto centering); negative margins work in normal block flow, adjacent-block collapsing, Flex/Grid items, and absolute positioning, while negative padding is clamped to 0; margin collapsing, border shorthand, border-radius (including elliptical dual radii), border-image nine-slice, box-shadow (multiple, inset), box-sizing, width/height min/max, aspect-ratio, px/%/em/rem/vw/vh, min()/max()/clamp();
 - ✅ the whole `outline` family (the `outline` shorthand plus `outline-width`/`outline-style`/`outline-color`/`outline-offset`): drawn outside the border box — it takes no space and does not touch the box model, and `outline-offset` accepts negative values (an inset focus ring); the line style follows border and always draws solid, `none`/`hidden` draw nothing; `outline-color`'s `auto`/`currentColor` takes the element's own `color` (currentColor stays black everywhere else) and the width keywords thin/medium/thick map to 1/3/5px; not on the transition whitelist (it jumps instantly);
-- 🟡 **Negative margins are clamped to 0**; calc() **only supports addition and subtraction** — no multiplication/division or nesting;
+- 🟡 Parent/child and empty-block negative margin collapsing, floats, tables, and other less-common combinations are not guaranteed to match browsers; calc() **only supports addition and subtraction** — no multiplication/division or nesting;
 - ❌ border-style (everything draws as solid), border-width keywords (thin/medium/thick), fit-content/min-content/max-content, vmin/vmax/ch/ex, physical units.
 
 **Positioning**: static/relative/fixed/absolute ✅ (absolute containing block rules are normal; known deviations: both-sides-auto anchors to the containing block origin instead of the static position, and transform/filter ancestors don't establish a containing block); z-index ✅.
@@ -146,9 +146,9 @@ This subset uses zero cell spacing and separate borders. `border-spacing:0` can 
 ## Text
 
 - ✅ font-family (@font-face + fallback chain), font-size, line-height, text-indent, letter-spacing, the six white-space values, **word-break (normal/break-all/keep-all, with basic CJK detection)**, text-overflow:ellipsis, line-clamp, direction;
-- 🟡 font-weight (bolder/lighter map fixed to 700/300, not computed from the parent's weight); **font-style only honors oblique — italic does not trigger italics**; text-align's **justify is equivalent to start**; text-decoration only has underline/line-through;
-- ❌ font shorthand, text-shadow, text-transform, overflow-wrap, word-spacing;
-- Non-standard extensions: `selection-color` (selection color), `text-stroke` (text outline);
+- 🟡 font-weight (bolder/lighter map fixed to 700/300, not computed from the parent's weight); **font-style only honors oblique — italic does not trigger italics**; text-align's **justify is equivalent to start**; text-decoration only has underline/line-through; text-stroke supports the shorthand, px widths (including fractions), and color; text-shadow supports multiple layers, color/currentColor, px/em/rem/vw/vh lengths, and blur, with blur approximated by a 13-tap Gaussian kernel rather than pixel-identical browser rendering;
+- ❌ font shorthand, text-transform, overflow-wrap, word-spacing;
+- Non-standard extensions: `selection-color` (selection color);
 - The default font size is fixed at **16px** (web semantics: font-size equals the rendered pixel size, and em/rem are based on 16px as well).
 
 ## Color, Interaction, Animation
@@ -174,4 +174,4 @@ This subset uses zero cell spacing and separate borders. `border-spacing:0` can 
 
 ## About Pixel-Level Parity
 
-Internally the framework validates layout with WPT geometry snapshot comparison (mechanism in [wpt.md](wpt)). Currently very few pages are pixel-identical to Chromium, and the differences come almost entirely from the gaps listed above (no UA styles, negative margins, vertical-align, etc.). This doesn't affect its target scenario — hand-written UI — but it does mean **don't expect arbitrary third-party web pages to be presentable when moved over**.
+Internally the framework validates layout with WPT geometry snapshot comparison (mechanism in [wpt.md](wpt)). Currently very few pages are pixel-identical to Chromium, and the differences come almost entirely from the gaps listed above (no UA styles, vertical-align, etc.). Common negative margins used in UI layouts are supported; this doesn't affect its target scenario — hand-written UI — but it does mean **don't expect arbitrary third-party web pages to be presentable when moved over**.
