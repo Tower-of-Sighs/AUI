@@ -3,8 +3,9 @@ package com.sighs.apricityui.screen;
 import com.sighs.apricityui.container.PlayerInventorySlotOrder;
 import com.sighs.apricityui.container.SlotLayout;
 import com.sighs.apricityui.container.bind.ContainerBindType;
-import com.sighs.apricityui.container.filter.FilterUtil;
 import com.sighs.apricityui.container.datasource.ContainerDataSource;
+import com.sighs.apricityui.container.datasource.MenuFilteredResourceHandlerSlot;
+import com.sighs.apricityui.container.filter.FilterUtil;
 import com.sighs.apricityui.registry.ApricityMenus;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,8 +14,13 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 
 import javax.annotation.Nonnull;
 import java.util.*;
@@ -243,6 +249,19 @@ public class ApricityContainerMenu extends AbstractContainerMenu {
     }
 
     @Override
+    public void clicked(int slotIndex, int buttonNum, @Nonnull ContainerInput input, @Nonnull Player player) {
+        if (input == ContainerInput.SWAP
+                && (Inventory.isHotbarSlot(buttonNum) || buttonNum == Inventory.SLOT_OFFHAND)
+                && slotIndex >= 0 && slotIndex < slots.size()
+                && slots.get(slotIndex) instanceof MenuFilteredResourceHandlerSlot target
+                && !target.canSwapWithHotbar(player.getInventory().getItem(buttonNum))) {
+            return;
+        }
+        super.clicked(slotIndex, buttonNum, input, player);
+    }
+
+
+    @Override
     public @Nonnull ItemStack quickMoveStack(@Nonnull Player player, int slotIndex) {
         if (slotIndex < 0 || slotIndex >= slots.size()) return ItemStack.EMPTY;
 
@@ -250,6 +269,9 @@ public class ApricityContainerMenu extends AbstractContainerMenu {
         if (sourceSlot == null || !sourceSlot.hasItem()) return ItemStack.EMPTY;
 
         ItemStack sourceStack = sourceSlot.getItem();
+        if (sourceSlot instanceof MenuFilteredResourceHandlerSlot filtered && !filtered.supportsDirectSet()) {
+            return quickMoveFromHandler(filtered, sourceStack, player);
+        }
         ItemStack copied = sourceStack.copy();
 
         SlotLayout.ContainerEntry primaryEntry = layout.findContainer(layout.primaryContainerId());
@@ -290,6 +312,51 @@ public class ApricityContainerMenu extends AbstractContainerMenu {
         sourceSlot.onTake(player, sourceStack);
         return copied;
     }
+
+    private ItemStack quickMoveFromHandler(MenuFilteredResourceHandlerSlot source, ItemStack original, Player player) {
+        if (!hasPlayerPool()) return ItemStack.EMPTY;
+
+        PlayerInventoryWrapper inventory = PlayerInventoryWrapper.of(playerInventory);
+        ItemResource resource = ItemResource.of(original);
+        try (Transaction transaction = Transaction.openRoot()) {
+            int space;
+            try (Transaction check = Transaction.open(transaction)) {
+                space = insertIntoPlayerPool(inventory, original, resource, original.getCount(), check);
+            }
+            if (space == 0) return ItemStack.EMPTY;
+
+            int moved = source.getResourceHandler().extract(source.getSlotIndex(), resource, space, transaction);
+            if (moved == 0 || insertIntoPlayerPool(inventory, original, resource, moved, transaction) != moved) {
+                return ItemStack.EMPTY;
+            }
+            transaction.commit();
+        }
+        source.onTake(player, source.getItem());
+        return original;
+    }
+
+    private int insertIntoPlayerPool(PlayerInventoryWrapper inventory, ItemStack stack, ItemResource resource,
+                                     int amount, TransactionContext transaction) {
+        int inserted = 0;
+        // 和原版一样从末槽开始，先合并同种堆叠，再使用一个允许放入的空槽。
+        if (stack.isStackable()) {
+            for (int index = playerSlotEnd - 1; index >= playerSlotStart && inserted < amount; index--) {
+                Slot slot = slots.get(index);
+                ItemStack existing = slot.getItem();
+                if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, stack)) {
+                    inserted += inventory.insert(slot.getContainerSlot(), resource, amount - inserted, transaction);
+                }
+            }
+        }
+        for (int index = playerSlotEnd - 1; index >= playerSlotStart && inserted < amount; index--) {
+            Slot slot = slots.get(index);
+            if (!slot.hasItem() && slot.mayPlace(stack)) {
+                return inserted + inventory.insert(slot.getContainerSlot(), resource, amount - inserted, transaction);
+            }
+        }
+        return inserted;
+    }
+
 
     private boolean isPlayerSlot(int slotIndex) {
         return hasPlayerPool() && slotIndex >= playerSlotStart && slotIndex < playerSlotEnd;
