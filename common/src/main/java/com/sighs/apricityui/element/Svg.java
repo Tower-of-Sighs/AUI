@@ -11,16 +11,19 @@ import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.render.ImageDrawer;
 import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.layout.Box;
+import com.sighs.apricityui.resource.SvgStrokeDash;
+import com.sighs.apricityui.resource.SvgTransform;
+import com.sighs.apricityui.resource.SvgViewport;
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.style.Style;
 
 import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
-import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -33,9 +36,10 @@ import java.util.Set;
 public class Svg extends Canvas {
     public static final String TAG_NAME = "SVG";
     private static final int RASTER_SCALE = 4;
-    private static final Set<String> PAINT_PROPERTIES = Set.of(
+    private static final Set<String> PRESENTATION_PROPERTIES = Set.of(
             "color", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
-            "fill-opacity", "stroke-opacity", "fill-rule"
+            "fill-opacity", "stroke-opacity", "fill-rule", "stroke-dasharray",
+            "stroke-dashoffset", "stroke-miterlimit", "transform", "visibility", "display"
     );
     private double rasterLayoutWidth = -1;
     private double rasterLayoutHeight = -1;
@@ -54,15 +58,19 @@ public class Svg extends Canvas {
     public static void applyPresentationAttributes(Element element, Style style) {
         for (var entry : element.getAttributes().entrySet()) {
             String value = entry.getValue();
-            if (value != null && !value.isBlank() && PAINT_PROPERTIES.contains(entry.getKey())) {
+            if (value != null && !value.isBlank() && PRESENTATION_PROPERTIES.contains(entry.getKey())) {
                 if (rasterOwner(element) == null) return;
-                style.update(entry.getKey(), value);
+                if (element instanceof Svg && "transform".equals(entry.getKey())) {
+                    style.useSvgViewportTransform();
+                } else {
+                    style.update(entry.getKey(), value);
+                }
             }
         }
     }
 
     public static void presentationAttributeChanged(Element element, String name) {
-        if (PAINT_PROPERTIES.contains(name)) invalidatePaint(element);
+        if (PRESENTATION_PROPERTIES.contains(name)) invalidatePaint(element);
     }
 
     public static void invalidatePaintIfChanged(Element element, Style previous, Style current) {
@@ -74,7 +82,14 @@ public class Svg extends Canvas {
                 || !Objects.equals(previous.strokeLinejoin, current.strokeLinejoin)
                 || !Objects.equals(previous.fillOpacity, current.fillOpacity)
                 || !Objects.equals(previous.strokeOpacity, current.strokeOpacity)
-                || !Objects.equals(previous.fillRule, current.fillRule)) {
+                || !Objects.equals(previous.fillRule, current.fillRule)
+                || !Objects.equals(previous.strokeDasharray, current.strokeDasharray)
+                || !Objects.equals(previous.strokeDashoffset, current.strokeDashoffset)
+                || !Objects.equals(previous.strokeMiterlimit, current.strokeMiterlimit)
+                || !Objects.equals(previous.display, current.display)
+                || !Objects.equals(previous.visibility, current.visibility)
+                || previous.usesSvgViewportTransform() != current.usesSvgViewportTransform()
+                || !Objects.equals(previous.transform, current.transform)) {
             invalidatePaint(element);
         }
     }
@@ -95,8 +110,17 @@ public class Svg extends Canvas {
 
     private static double parseSvgNumber(String raw, double fallback) {
         if (raw == null || raw.isBlank()) return fallback;
+        String value = raw.trim().toLowerCase(Locale.ROOT);
+        double factor = 1;
+        if (value.endsWith("px")) value = value.substring(0, value.length() - 2);
+        else if (value.endsWith("pt")) { factor = 96d / 72; value = value.substring(0, value.length() - 2); }
+        else if (value.endsWith("pc")) { factor = 16; value = value.substring(0, value.length() - 2); }
+        else if (value.endsWith("mm")) { factor = 96d / 25.4; value = value.substring(0, value.length() - 2); }
+        else if (value.endsWith("cm")) { factor = 96d / 2.54; value = value.substring(0, value.length() - 2); }
+        else if (value.endsWith("in")) { factor = 96; value = value.substring(0, value.length() - 2); }
         try {
-            return Double.parseDouble(raw.trim());
+            double parsed = Double.parseDouble(value) * factor;
+            return Double.isFinite(parsed) ? parsed : fallback;
         } catch (NumberFormatException ignored) {
             return fallback;
         }
@@ -120,8 +144,12 @@ public class Svg extends Canvas {
 
     private static double parseOpacity(String raw, double fallback) {
         if (raw == null || raw.isBlank()) return fallback;
+        String value = raw.trim();
+        boolean percent = value.endsWith("%");
+        if (percent) value = value.substring(0, value.length() - 1).trim();
         try {
-            return clampOpacity(Double.parseDouble(raw.trim()));
+            double opacity = Double.parseDouble(value);
+            return clampOpacity(percent ? opacity / 100 : opacity);
         } catch (NumberFormatException ignored) {
             return fallback;
         }
@@ -160,7 +188,7 @@ public class Svg extends Canvas {
         switch (phase) {
             case SHADOW -> rectRenderer.drawShadow(poseStack);
             case BODY -> {
-                rectRenderer.drawBody(poseStack);
+                if (isVisible) rectRenderer.drawBody(poseStack);
                 renderVectorSurface();
                 drawCanvas(poseStack, rectRenderer);
             }
@@ -169,9 +197,9 @@ public class Svg extends Canvas {
     }
 
     private void syncViewportAttributes() {
-        double[] viewBox = parseViewBox();
-        int width = parseDimension(getAttribute("width"), (int) Math.round(Math.max(1d, viewBox[2])));
-        int height = parseDimension(getAttribute("height"), (int) Math.round(Math.max(1d, viewBox[3])));
+        SvgViewport.ViewBox viewBox = parseViewBox();
+        int width = parseDimension(getAttribute("width"), viewBox == null ? 1 : (int) Math.round(viewBox.width()));
+        int height = parseDimension(getAttribute("height"), viewBox == null ? 1 : (int) Math.round(viewBox.height()));
         intrinsicViewportWidth = width;
         intrinsicViewportHeight = height;
         resizeRasterSurface(width, height);
@@ -202,14 +230,16 @@ public class Svg extends Canvas {
             graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
             graphics.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            double[] viewBox = parseViewBox();
-            double vbWidth = Math.max(1d, viewBox[2]);
-            double vbHeight = Math.max(1d, viewBox[3]);
-            AffineTransform original = graphics.getTransform();
-            graphics.translate(-viewBox[0], -viewBox[1]);
-            graphics.scale(surfaceWidth / vbWidth, surfaceHeight / vbHeight);
-            drawSvgChildren(graphics, this, parseOpacity(getAttribute("opacity"), 1.0));
-            graphics.setTransform(original);
+            Style style = getComputedStyle();
+            if (style.isDisplayNone()) return;
+            double viewportWidth = rasterLayoutWidth > 0 ? rasterLayoutWidth : intrinsicViewportWidth;
+            double viewportHeight = rasterLayoutHeight > 0 ? rasterLayoutHeight : intrinsicViewportHeight;
+            // RenderNode applies root CSS transforms to the entire element after rasterization.
+            String rootTransform = style.usesSvgViewportTransform() ? getAttribute("transform") : null;
+            if (SvgViewport.install(graphics, surfaceWidth, surfaceHeight, viewportWidth, viewportHeight,
+                    parseViewBox(), getAttribute("preserveAspectRatio"), rootTransform)) {
+                drawSvgChildren(graphics, this, parseOpacity(getAttribute("opacity"), 1.0));
+            }
         });
         rasterSubtreeMutationVersion = subtreeMutationVersion;
         rasterSurfaceWidth = getBitmapWidth();
@@ -256,17 +286,29 @@ public class Svg extends Canvas {
         for (Node child : parent.getChildNodes()) {
             if (!(child instanceof Element childElement)) continue;
             String tag = childElement.tagName == null ? "" : childElement.tagName.toUpperCase(Locale.ROOT);
+            if (switch (tag) {
+                case "DEFS", "SYMBOL", "CLIPPATH", "MASK", "MARKER", "LINEARGRADIENT", "RADIALGRADIENT", "PATTERN", "FILTER", "TITLE", "DESC", "METADATA", "STYLE", "SCRIPT" -> true;
+                default -> false;
+            }) continue;
+            Style computedStyle = childElement.getComputedStyle();
+            if (computedStyle.isDisplayNone()) continue;
             double opacity = inheritedOpacity * parseOpacity(childElement.getAttribute("opacity"), 1.0);
-            if (Path.TAG_NAME.equals(tag)) {
-                drawPath(graphics, childElement, SvgPaint.fromElement(childElement, opacity));
-                continue;
+            Graphics2D elementGraphics = (Graphics2D) graphics.create();
+            try {
+                SvgTransform.apply(elementGraphics, computedStyle.usesSvgViewportTransform()
+                        ? childElement.getAttribute("transform") : computedStyle.transform);
+                if (Interaction.isVisible(childElement)) {
+                    if (Path.TAG_NAME.equals(tag)) {
+                        drawPath(elementGraphics, childElement, SvgPaint.fromElement(childElement, opacity));
+                    } else {
+                        Shape shape = shapeForElement(childElement, tag);
+                        if (shape != null) drawShape(elementGraphics, shape, SvgPaint.fromElement(childElement, opacity));
+                    }
+                }
+                drawSvgChildren(elementGraphics, childElement, opacity);
+            } finally {
+                elementGraphics.dispose();
             }
-            Shape shape = shapeForElement(childElement, tag);
-            if (shape != null) {
-                drawShape(graphics, shape, SvgPaint.fromElement(childElement, opacity));
-                continue;
-            }
-            drawSvgChildren(graphics, childElement, opacity);
         }
     }
 
@@ -278,7 +320,7 @@ public class Svg extends Canvas {
             canvasPath.setWindingRule(Path2D.WIND_EVEN_ODD);
         }
         Shape shape = canvasPath.asShape();
-        if (shape == null || shape.getBounds2D().isEmpty()) return;
+        if (shape == null) return;
         drawShape(graphics, shape, paint);
     }
 
@@ -317,7 +359,14 @@ public class Svg extends Canvas {
         if (width <= 0 || height <= 0) return null;
         double x = parseSvgNumber(element.getAttribute("x"), 0);
         double y = parseSvgNumber(element.getAttribute("y"), 0);
-        return new Rectangle2D.Double(x, y, width, height);
+        double rx = parseSvgNumber(element.getAttribute("rx"), Double.NaN);
+        double ry = parseSvgNumber(element.getAttribute("ry"), Double.NaN);
+        if (Double.isNaN(rx)) rx = Double.isNaN(ry) ? 0 : ry;
+        if (Double.isNaN(ry)) ry = rx;
+        rx = Math.min(Math.max(0, rx), width / 2);
+        ry = Math.min(Math.max(0, ry), height / 2);
+        if (rx == 0 || ry == 0) return new Rectangle2D.Double(x, y, width, height);
+        return new java.awt.geom.RoundRectangle2D.Double(x, y, width, height, rx * 2, ry * 2);
     }
 
     private Shape lineShape(Element element) {
@@ -348,10 +397,11 @@ public class Svg extends Canvas {
             graphics.fill(shape);
         }
 
-        if (!"none".equalsIgnoreCase(paint.stroke)) {
+        if (!"none".equalsIgnoreCase(paint.stroke) && paint.strokeWidth > 0 && paint.strokeOpacity > 0) {
             graphics.setColor(toAwtColor(Color.parse(paint.stroke, paint.currentColor), paint.opacity * paint.strokeOpacity));
+            float[] dash = SvgStrokeDash.parse(paint.dashArray, value -> parsePaintLength(value, Double.NaN));
             graphics.setStroke(new BasicStroke(
-                    (float) Math.max(0.1d, paint.strokeWidth),
+                    (float) paint.strokeWidth,
                     switch (paint.lineCap) {
                         case "round" -> BasicStroke.CAP_ROUND;
                         case "square" -> BasicStroke.CAP_SQUARE;
@@ -361,7 +411,10 @@ public class Svg extends Canvas {
                         case "round" -> BasicStroke.JOIN_ROUND;
                         case "bevel" -> BasicStroke.JOIN_BEVEL;
                         default -> BasicStroke.JOIN_MITER;
-                    }
+                    },
+                    (float) paint.miterLimit,
+                    dash,
+                    SvgStrokeDash.phase(paint.dashOffset, dash)
             ));
             graphics.draw(shape);
         }
@@ -376,31 +429,20 @@ public class Svg extends Canvas {
         return new java.awt.Color(r, g, b, a);
     }
 
-    private double[] parseViewBox() {
+    private SvgViewport.ViewBox parseViewBox() {
         String raw = firstNonBlank(getAttribute("viewBox"), getAttribute("viewbox"));
-        if (raw == null || raw.isBlank()) {
-            return new double[]{0, 0, Math.max(1, getBitmapWidth()), Math.max(1, getBitmapHeight())};
-        }
-        String[] parts = raw.trim().split("[,\\s]+");
-        if (parts.length < 4) {
-            return new double[]{0, 0, Math.max(1, getBitmapWidth()), Math.max(1, getBitmapHeight())};
-        }
-        return new double[]{
-                parseSvgNumber(parts[0], 0),
-                parseSvgNumber(parts[1], 0),
-                Math.max(1d, parseSvgNumber(parts[2], Math.max(1, getBitmapWidth()))),
-                Math.max(1d, parseSvgNumber(parts[3], Math.max(1, getBitmapHeight())))
-        };
+        return SvgViewport.parseViewBox(raw);
     }
 
     private record SvgPaint(int currentColor, String fill, String stroke, double strokeWidth, String lineCap,
-                           String lineJoin, String fillRule,
+                           String lineJoin, String fillRule, String dashArray, double dashOffset, double miterLimit,
                            double opacity, double fillOpacity, double strokeOpacity) {
         static SvgPaint fromElement(Element element, double opacity) {
             Style style = element.getComputedStyle();
             return new SvgPaint(Color.parse(style.color), style.fill.trim(), style.stroke.trim(),
                     parsePaintLength(style.strokeWidth, 1.0), style.strokeLinecap.trim().toLowerCase(Locale.ROOT),
-                    style.strokeLinejoin.trim().toLowerCase(Locale.ROOT), style.fillRule.trim(),
+                    style.strokeLinejoin.trim().toLowerCase(Locale.ROOT), style.fillRule.trim(), style.strokeDasharray.trim(),
+                    parsePaintLength(style.strokeDashoffset, 0), Math.max(1, parsePaintLength(style.strokeMiterlimit, 4)),
                     opacity, parseOpacity(style.fillOpacity, 1.0), parseOpacity(style.strokeOpacity, 1.0));
         }
     }

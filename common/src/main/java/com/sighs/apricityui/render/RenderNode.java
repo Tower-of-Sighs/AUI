@@ -3,6 +3,7 @@ package com.sighs.apricityui.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.element.Model;
+import com.sighs.apricityui.element.Svg;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.spi.AuiItemRenderRequest;
 import com.sighs.apricityui.spi.AuiModelRenderRequest;
@@ -37,8 +38,12 @@ public interface RenderNode {
     }
 
     static boolean shouldSkip(Element target) {
+        return shouldSkip(target, false);
+    }
+
+    private static boolean shouldSkip(Element target, boolean allowHidden) {
         return target == null || !target.isConnected()
-                || !Interaction.isDisplayed(target) || !target.isVisible;
+                || !Interaction.isDisplayed(target) || (!allowHidden && !target.isVisible);
     }
 
     /**
@@ -253,7 +258,10 @@ public interface RenderNode {
         @Override
         public void render(PoseStack poseStack) {
             if (phase == Base.RenderPhase.SHADOW && !WorldWindowRenderContext.shouldRenderEffects()) return;
-            if (shouldSkip(target)) return;
+            // Inline SVG descendants share the root's raster, and can override its visibility.
+            boolean paintsSvgContent = phase == Base.RenderPhase.BODY && target instanceof Svg
+                    && WorldWindowRenderContext.shouldRenderContent();
+            if (shouldSkip(target, paintsSvgContent)) return;
             AABB currentClip = Mask.getCurrentClip();
             Rect rect = Rect.of(target);
             // outline 阶段绝大多数元素无事可做：先看解析结果，省掉一次剔除/取矩阵。

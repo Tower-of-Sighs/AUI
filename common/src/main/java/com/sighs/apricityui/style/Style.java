@@ -31,7 +31,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
             "white-space", "word-break", "cursor", "visibility", "accent-color", "text-stroke", "text-shadow",
             "dynamic-range-limit", "image-rendering",
             "fill", "fill-opacity", "fill-rule", "stroke", "stroke-opacity", "stroke-width",
-            "stroke-linecap", "stroke-linejoin"
+            "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset", "stroke-miterlimit"
     );
     static final Field[] STYLE_FIELDS;
     static final String[] STYLE_FIELD_CSS_NAMES;
@@ -195,6 +195,9 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
     public String strokeOpacity = "unset";
     public String strokeLinecap = "unset";
     public String strokeLinejoin = "unset";
+    public String strokeDasharray = "unset";
+    public String strokeDashoffset = "unset";
+    public String strokeMiterlimit = "unset";
     public String selectionColor = "unset";
     public String accentColor = "unset";
     public String fontSize = "unset";
@@ -249,6 +252,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
     public String transitionTimingFunction = "ease";
     public String transform = "none";
     public String transformOrigin = "50% 50%";
+    private transient boolean useSvgViewportTransform;
     public String rotate = "none";
     public String clipPath = "none";
     public String filter = "none";
@@ -708,6 +712,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
         if ("visibility".equals(styleName)) {
             value = Interaction.normalizeVisibility(value);
         }
+        if ("transform".equals(styleName)) useSvgViewportTransform = false;
         Field field = FIELD_CACHE.get(styleName);
         if (field == null) {
             if (UNSUPPORTED_PROPERTIES.add(styleName)) {
@@ -724,6 +729,15 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
         } catch (IllegalAccessException exception) {
             ApricityUI.LOGGER.error("[AUI CSS] failed to apply property={} value={}", name, value, exception);
         }
+    }
+
+    /** A root SVG presentation transform acts on the content viewport unless author CSS overrides it. */
+    public void useSvgViewportTransform() {
+        useSvgViewportTransform = true;
+    }
+
+    public boolean usesSvgViewportTransform() {
+        return useSvgViewportTransform && "none".equals(transform);
     }
 
     public void applyUserAgentDefaults(Element element) {
@@ -1117,6 +1131,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
         }
         customProperties.clear();
         customProperties.putAll(other.customProperties);
+        useSvgViewportTransform = other.useSvgViewportTransform;
         pendingShorthands = other.pendingShorthands == null ? null : new HashMap<>(other.pendingShorthands);
         // 动画/过渡每帧复用同一缓冲 copyFrom(base) 后再原地改写字段：必须清 memo，
         // 否则本帧会读到上一帧编译出来的几何。
