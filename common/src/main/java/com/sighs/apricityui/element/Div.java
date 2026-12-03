@@ -14,6 +14,10 @@ public class Div extends Element {
         super(document, TAG_NAME);
     }
 
+    protected Div(Document document, String tagName) {
+        super(document, tagName);
+    }
+
     @Override
     public void drawPhase(PoseStack poseStack, Base.RenderPhase phase) {
         super.drawPhase(poseStack, phase);

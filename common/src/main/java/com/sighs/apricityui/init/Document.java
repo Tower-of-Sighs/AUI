@@ -1319,7 +1319,14 @@ public class Document {
     }
 
     public Element createElement(String tagName) {
-        return new Element(this, tagName);
+        String normalized = tagName == null ? "" : tagName.trim().toUpperCase(Locale.ROOT);
+        return switch (normalized) {
+            case "IMG" -> new com.sighs.apricityui.element.Img(this);
+            case "CANVAS" -> new com.sighs.apricityui.element.Canvas(this);
+            case "SVG" -> new com.sighs.apricityui.element.Svg(this);
+            case "AUDIO" -> new com.sighs.apricityui.element.Audio(this);
+            default -> Element.createDetached(this, normalized);
+        };
     }
 
     public TextNode createTextNode(String text) {

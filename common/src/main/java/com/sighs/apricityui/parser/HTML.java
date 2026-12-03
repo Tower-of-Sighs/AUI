@@ -442,7 +442,7 @@ public class HTML {
             tokenIndex++;
             switch (token.type) {
                 case START_TAG -> {
-                    Element el = document.createElement(token.tagName);
+                    Element el = new Element(document, token.tagName);
                     applyAttributesFast(el, token.attributes);
 
                     if (token.selfClosing) {
@@ -488,7 +488,8 @@ public class HTML {
                         );
                     }
                     while (!stack.isEmpty()) {
-                        Element finished = Element.init(stack.pop());
+                        Element raw = stack.pop();
+                        Element finished = Element.init(raw);
                         if (!stack.isEmpty()) {
                             attachChildFast(stack.peek(), finished);
                         } else if (parsedRoot == null) {
@@ -496,7 +497,7 @@ public class HTML {
                         } else {
                             attachChildFast(parsedRoot, finished);
                         }
-                        if (isTag(finished, token.tagName)) break;
+                        if (isTag(finished, token.tagName) || isTag(raw, token.tagName)) break;
                     }
                 }
                 case TEXT -> {

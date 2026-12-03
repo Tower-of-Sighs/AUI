@@ -435,8 +435,15 @@ public class ImageDrawer {
         drawNineSlice(poseStack, path, x, y, w, h, bi, null);
     }
 
-    public static void drawNineSlice(PoseStack poseStack, String path, int x, int y, int w, int h, Box.BorderImage bi, Element requester) {
-        ReadyTexture readyTexture = requestReadyTexture(path, poseStack, x, y, w, h);
+    public static void drawNineSlice(PoseStack poseStack, String path, int x, int y, int w, int h,
+                                      Box.BorderImage bi, Element requester) {
+        drawNineSlice(poseStack, path, x, y, w, h, bi, requester, true, true);
+    }
+
+    static void drawNineSlice(PoseStack poseStack, String path, int x, int y, int w, int h,
+                              Box.BorderImage bi, Element requester, boolean drawFrame, boolean drawCenter) {
+        if (!drawFrame && (!drawCenter || !bi.fill)) return;
+        ReadyTexture readyTexture = requestReadyTexture(path, poseStack, x, y, w, h, requester);
         if (readyTexture == null) return;
         int texW = readyTexture.width();
         int texH = readyTexture.height();
@@ -459,23 +466,25 @@ public class ImageDrawer {
         String repeatH = bi.repeat;
         String repeatV = bi.repeat;
 
-        // 4 corners
-        if (bL > 0 && bT > 0) innerBlit(poseStack, loc, finalX, finalY, bL, bT, 0, 0, sL, sT, texW, texH, smooth, true);
-        if (bR > 0 && bT > 0)
-            innerBlit(poseStack, loc, finalX + finalW - bR, finalY, bR, bT, texW - sR, 0, sR, sT, texW, texH, smooth, true);
-        if (bL > 0 && bB > 0)
-            innerBlit(poseStack, loc, finalX, finalY + finalH - bB, bL, bB, 0, texH - sB, sL, sB, texW, texH, smooth, true);
-        if (bR > 0 && bB > 0)
-            innerBlit(poseStack, loc, finalX + finalW - bR, finalY + finalH - bB, bR, bB, texW - sR, texH - sB, sR, sB, texW, texH, smooth, true);
+        if (drawFrame) {
+            // 4 corners
+            if (bL > 0 && bT > 0) innerBlit(poseStack, loc, finalX, finalY, bL, bT, 0, 0, sL, sT, texW, texH, smooth, true);
+            if (bR > 0 && bT > 0)
+                innerBlit(poseStack, loc, finalX + finalW - bR, finalY, bR, bT, texW - sR, 0, sR, sT, texW, texH, smooth, true);
+            if (bL > 0 && bB > 0)
+                innerBlit(poseStack, loc, finalX, finalY + finalH - bB, bL, bB, 0, texH - sB, sL, sB, texW, texH, smooth, true);
+            if (bR > 0 && bB > 0)
+                innerBlit(poseStack, loc, finalX + finalW - bR, finalY + finalH - bB, bR, bB, texW - sR, texH - sB, sR, sB, texW, texH, smooth, true);
 
-        // 4 edges
-        drawTiledPart(poseStack, loc, finalX + bL, finalY, destCW, bT, sL, 0, srcCW, sT, texW, texH, repeatH, "stretch", smooth);
-        drawTiledPart(poseStack, loc, finalX + bL, finalY + finalH - bB, destCW, bB, sL, texH - sB, srcCW, sB, texW, texH, repeatH, "stretch", smooth);
-        drawTiledPart(poseStack, loc, finalX, finalY + bT, bL, destCH, 0, sT, sL, srcCH, texW, texH, "stretch", repeatV, smooth);
-        drawTiledPart(poseStack, loc, finalX + finalW - bR, finalY + bT, bR, destCH, texW - sR, sT, sR, srcCH, texW, texH, "stretch", repeatV, smooth);
+            // 4 edges
+            drawTiledPart(poseStack, loc, finalX + bL, finalY, destCW, bT, sL, 0, srcCW, sT, texW, texH, repeatH, "stretch", smooth);
+            drawTiledPart(poseStack, loc, finalX + bL, finalY + finalH - bB, destCW, bB, sL, texH - sB, srcCW, sB, texW, texH, repeatH, "stretch", smooth);
+            drawTiledPart(poseStack, loc, finalX, finalY + bT, bL, destCH, 0, sT, sL, srcCH, texW, texH, "stretch", repeatV, smooth);
+            drawTiledPart(poseStack, loc, finalX + finalW - bR, finalY + bT, bR, destCH, texW - sR, sT, sR, srcCH, texW, texH, "stretch", repeatV, smooth);
+        }
 
         // center
-        if (bi.fill && destCW > 0 && destCH > 0) {
+        if (drawCenter && bi.fill && destCW > 0 && destCH > 0) {
             drawTiledPart(poseStack, loc, finalX + bL, finalY + bT, destCW, destCH, sL, sT, srcCW, srcCH, texW, texH, repeatH, repeatV, smooth);
         }
     }
