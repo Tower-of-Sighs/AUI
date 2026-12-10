@@ -605,7 +605,7 @@ public final class StyleAsyncHandler extends AbstractAsyncHandler<StyleAsyncHand
             if (claim.owner()) {
                 submitWorker(() -> {
                     try {
-                        claim.future().complete(Font.decodeBaseFont(fetchBytes(source.path)));
+                        claim.future().complete(Font.decodeBaseFont(fetchBytes(source.path, NetworkAsyncHandler.ResourceKind.FONT)));
                     } catch (Throwable failure) {
                         claim.future().completeExceptionally(failure);
                     }
@@ -808,7 +808,7 @@ public final class StyleAsyncHandler extends AbstractAsyncHandler<StyleAsyncHand
             return "";
         }
 
-        byte[] bytes = fetchBytes(normalized);
+        byte[] bytes = fetchBytes(normalized, NetworkAsyncHandler.ResourceKind.STYLESHEET);
         String css = new String(bytes, StandardCharsets.UTF_8);
         List<String> imports = extractImports(css);
         String cssWithoutImports = stripImports(css);
@@ -836,9 +836,9 @@ public final class StyleAsyncHandler extends AbstractAsyncHandler<StyleAsyncHand
         return merged.toString();
     }
 
-    private byte[] fetchBytes(String path) throws IOException {
+    private byte[] fetchBytes(String path, NetworkAsyncHandler.ResourceKind resourceKind) throws IOException {
         if (Loader.isRemotePath(path)) {
-            return NetworkAsyncHandler.INSTANCE.fetchBytes(path);
+            return NetworkAsyncHandler.INSTANCE.fetchBytes(path, resourceKind);
         }
         try (InputStream stream = ClientLoader.getResourceStream(path)) {
             if (stream == null) {
