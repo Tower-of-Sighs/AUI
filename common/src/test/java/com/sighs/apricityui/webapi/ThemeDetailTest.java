@@ -16,7 +16,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ThemeDetailTest {
-    private static final String[] THEMES = {"t10-neobrutalist", "t11-hand-drawn-doodle"};
+    private static final String[] THEMES = {"t10-neobrutalist", "t11-hand-drawn-doodle", "t17-compixel-dark", "t18-compixel-light"};
 
     private Document themedDocument(String theme) throws Exception {
         Path css = Path.of("../../common/src/main/resources/assets/apricityui/apricity/apricityui/theme/"

@@ -14,7 +14,8 @@ class ThemeTableLayoutTest {
     @TestFactory Stream<DynamicTest> themesUseSharedColumns() {
         return Stream.of("ore", "t01-ore", "t03-claude-square", "t04-claude-round", "t05-curseforge",
                 "t06-modrinth-light", "t07-modrinth-dark", "t08-arwes", "t10-neobrutalist",
-                "t11-hand-drawn-doodle", "t12-retro-vintage", "t13-vaporwave", "t14-impressionist-oil", "t15-mecha")
+                "t11-hand-drawn-doodle", "t12-retro-vintage", "t13-vaporwave", "t14-impressionist-oil", "t15-mecha",
+                "t17-compixel-dark", "t18-compixel-light")
                 .map(name -> DynamicTest.dynamicTest(name, () -> {
                     Path path = Path.of("../../common/src/main/resources/assets/apricityui/apricity/apricityui/theme", name, name + ".css");
                     String key = "apricityui/theme/" + name + "/table-test.html";

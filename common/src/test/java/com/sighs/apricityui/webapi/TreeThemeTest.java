@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TreeThemeTest {
     @Test
     void emptyTreeToggleDrawsChevronAndTracksExpansion() throws Exception {
-        for (String theme : new String[]{"t10-neobrutalist", "t11-hand-drawn-doodle"}) {
+        for (String theme : new String[]{"t10-neobrutalist", "t11-hand-drawn-doodle", "t17-compixel-dark", "t18-compixel-light"}) {
             Path css = Path.of("../../common/src/main/resources/assets/apricityui/apricity/apricityui/theme/"
                     + theme + "/" + theme + ".css");
             Map<String, Map<String, CSS.Declaration>> cache = new HashMap<>();
