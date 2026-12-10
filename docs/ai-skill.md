@@ -79,7 +79,7 @@ if (docs.length > 0) {
 
 按正常 web 方式写，注意这几个模组特有的点：
 
-**没有浏览器默认样式**：`h1` 和 `div` 长得一样，`button` 没有按钮外观。要么全显式写样式，要么引 Ore 主题（推荐，见下）。
+**没有浏览器默认样式**：`h1` 和 `div` 长得一样，`button` 没有按钮外观。不要从零重画通用组件，优先引 Ore 或 Compixel 主题（见下），业务 CSS 只补布局和页面差异。
 
 **初始化挂 DOMContentLoaded**：refresh 会重建页面，旧引用全部失效。初始化代码包进函数挂上去，每次重建重新执行：
 
@@ -107,28 +107,151 @@ document.addEventListener("DOMContentLoaded", init);
 
 **Markdown**：需要把 Markdown 显示成页面时，直接用 `ApricityUI.renderMarkdown(md)` 渲染成 HTML 再赋给 `innerHTML`（Java 侧是 `com.sighs.apricityui.util.Markdown.render`），不要自己接第三方解析器。不可信内容用 `renderMarkdownSafe`，但它只转义少数容器标签，不是消毒器。AUI 没有标题/列表的默认样式，记得补 CSS。
 
-**Ore 主题**：内置 MC 风格 CSS 主题（像素边框、深色表面、绿紫金强调色），引一行就有成套组件样式，**别从零写样式**：
+### 主题引导：优先 Ore 或 Compixel
+
+AUI 没有浏览器默认样式。**新页面不要从零画按钮、输入框、表格和弹窗，先选一套内置主题，再补业务布局。**主题只负责外观；Tab 切换、Modal 开关、提交、选中状态管理等行为仍由页面 JS/Java 实现。
+
+#### 1. 先选主题
+
+| 需求 | 推荐主题 | 作用域类 | 特点 |
+| --- | --- | --- | --- |
+| 新的深色游戏界面，默认选择 | `t17-compixel-dark` | `.t17-compixel-dark-theme` | CompixelUI 蓝灰深色、蓝色主操作、完整核心组件 |
+| 新的浅色游戏界面，默认选择 | `t18-compixel-light` | `.t18-compixel-light-theme` | CompixelUI 浅灰表面、绿色主操作、完整核心组件 |
+| 经典 MC 深色、绿紫金强调，或维护已有 Ore 页面 | `ore` | `.ore-theme` | 稳定 Ore 组件体系、独立 `--ore-*` token、自带 Ore 字体 |
+| 需要经典 Ore 外观并参与编号主题切换 | `t01-ore` | `.t01-ore-theme` | 核心 token 契约版 Ore；使用前先读其实际源码 |
+
+Compixel 两套是平级基主题，不是互相 import 的变体。**它们不打包外部字体，正文、标题、表单和代码统一优先使用系统微软雅黑**，以 Noto Sans SC / PingFang SC 回退；不要重新引入 Compixel.ttf。Ore 经典主题则保留自己的 Ore 字体与许可证，两者不要混淆。
+
+如果页面要求以后在 dark/light 或其他编号主题间一键换肤，优先使用 Compixel 或其他符合核心契约的 `t*` 主题，并只写核心类与通用 `--*` token。经典 `ore` 使用另一套 `--ore-*` token，且不参与内置编号主题清单，不应假设它与 Compixel 可以只靠换类无损互换。
+
+#### 2. 使用前读取真实资料
+
+不要只凭类名猜 DOM、token 或状态。先读本地完整文件；不在 AUI 仓库时，再读在线完整文件。读取失败就使用已经确认的最小模板，不要发明类名。
+
+**Ore 经典主题：**
+
+- 文档：`docs/guide/ore-theme.md`
+- 源码：`common/src/main/resources/assets/apricityui/apricity/apricityui/theme/ore/ore.css`
+- 完整示例：`common/src/main/resources/assets/apricityui/apricity/apricityui/theme/ore/example.html`
+- 在线文档：[ore-theme.md](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/refs/heads/snow/docs/guide/ore-theme.md)
+- 在线源码：[ore.css](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/refs/heads/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/ore/ore.css)
+- 在线示例：[example.html](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/refs/heads/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/ore/example.html)
+
+**Compixel dark / light：**
+
+- 本地目录：`common/src/main/resources/assets/apricityui/apricity/apricityui/theme/t17-compixel-dark/` 和 `t18-compixel-light/`
+- 每套必须读：对应的 `<主题名>.css` 与 `SKILL.md`
+- 共用组件示例：`common/src/main/resources/assets/apricityui/apricity/apricityui/theme/t00-example.html`
+- 核心契约：`common/src/main/resources/assets/apricityui/apricity/apricityui/theme/theme-spec.md`
+- 在线文件按同一仓库路径读取，例如 [dark CSS](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/refs/heads/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/t17-compixel-dark/t17-compixel-dark.css)、[dark SKILL](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/refs/heads/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/t17-compixel-dark/SKILL.md)、[light CSS](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/refs/heads/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/t18-compixel-light/t18-compixel-light.css)、[light SKILL](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/refs/heads/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/t18-compixel-light/SKILL.md)。
+
+读取重点是：根作用域、背景是否由主题绘制、token 前缀、组件最小 DOM、状态钩子、禁用优先级、焦点、响应式和引擎不支持的 CSS。业务样式表在主题之后引入，只覆写确有必要的页面差异。
+
+#### 3. 最小接入模板
+
+**Ore 经典：**
 
 ```html
-<link rel="stylesheet" href="/apricityui/theme/ore/ore.css">
-<body class="ore-theme">
+<link rel="stylesheet" data-theme-css href="/apricityui/theme/ore/ore.css">
+<body class="ore-theme" style="background-color: var(--ore-canvas)">
 ```
 
-**使用 Ore 前必须读取完整资料，不要只根据下面的类名速查自行猜样式。**按以下顺序获取：
+**Compixel dark：**
 
-1. 如果当前工作区是 AUI 仓库，直接完整读取本地源文件：
-   - 文档：`docs/guide/ore-theme.md`
-   - 完整主题源码：`common/src/main/resources/assets/apricityui/apricity/apricityui/theme/ore/ore.css`
-   - 完整组件示例：`common/src/main/resources/assets/apricityui/apricity/apricityui/theme/ore/example.html`
-2. 如果本地没有这些文件，尝试在线完整读取（不要只读取截断片段）：
-   - 文档：[ore-theme.md](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/refs/heads/snow/docs/guide/ore-theme.md)
-   - `ore.css`：[完整主题源码](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/refs/heads/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/ore/ore.css)
-   - `example.html`：[完整组件示例](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/refs/heads/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/ore/example.html)
-3. 只有本地和在线资源都无法获取时，才使用本段速查作为降级依据；此时不要发明未记录的类名、token 或组件行为。
+```html
+<link rel="stylesheet" data-theme-css href="/apricityui/theme/t17-compixel-dark/t17-compixel-dark.css">
+<body class="t17-compixel-dark-theme" style="background-color: var(--canvas)">
+```
 
-读取时重点确认 `.ore-theme` 根规则、`--ore-*` token、组件完整 DOM 结构、状态/变体类、默认尺寸与背景、响应式规则和浏览器支持限制。业务 CSS 应优先使用 token，只补布局与业务差异；不要重新绘制 `.card`、`.progress` 等已有组件。Overlay 还要特别检查主题根规则是否会绘制整页背景。
+**Compixel light：**
 
-类名速查：`.button button-primary/-secondary/-tertiary/-danger`、`.card` + `.card-header/-body/-footer`、`.form-group/.form-label/.form-input`、`.table`（固定四列，列数不同覆写 `tr` 的 `grid-template-columns`）、`.badge`、`.alert`、`.progress` > `.progress-bar`、`.container`、`.stack`/`.cluster`、`.text-center/.text-muted`、`.mt-1..4` 等。Ore 只有样式没有行为——tab 切换、modal 开关自己写 JS。全部组件的运行时演示在游戏内资源管理器中打开 `apricityui/theme/ore/example.html`。
+```html
+<link rel="stylesheet" data-theme-css href="/apricityui/theme/t18-compixel-light/t18-compixel-light.css">
+<body class="t18-compixel-light-theme" style="background-color: var(--canvas)">
+```
+
+`data-theme-css` 是换肤器识别和替换样式表的约定，建议保留。路径开头的 `/` 是 AUI 逻辑资源根，不是磁盘根。一个文档默认只启用一套主题；不要把 dark、light、Ore 的样式表同时挂着碰运气。
+
+#### 4. 背景与四种宿主
+
+- **Screen / 容器 Screen**：显式铺主题画布。Compixel 用 `background-color: var(--canvas)`，Ore 用 `var(--ore-canvas)`；需要满屏时页面另写 `min-height:100vh`。
+- **WorldWindow**：同样按需铺底，并且必须配置 `mode=fixed` 视口。
+- **透明 Overlay / HUD**：不要给页面铺画布。Compixel 根块不画背景，可直接只挂作用域类；经典 Ore 根规则会画深色背景，必须先检查并针对宿主处理，不能原样套用后声称透明。
+- 主题作用域挂在 `body` 或明确的根容器上。作用域之外的元素不受主题保护，不要在 `body` 外再混用一套全局组件样式。
+
+#### 5. 组件与 token 的正确用法
+
+通用类名包括 `.button`、`.card`、`.form-input`、`.table`、`.badge`、`.alert`、`.tabs`、`.modal`、`.dropdown` 等，但**类名相同不代表不同主题的最小 DOM 完全相同**。以所选主题源码为准。
+
+Ore 经典使用 `--ore-*`，例如 `--ore-green`、`--ore-surface`、`--ore-space-3`；Compixel 与核心契约主题使用无前缀通用 token，例如 `--primary` / `--green`、`--surface`、`--space-3`。业务 CSS 必须引用当前体系的 token，不要把 `--ore-*` 写进 Compixel 页面，也不要写死主题色。
+
+Ore 经典的进度条是 `.progress > .progress-bar`，滑杆有实际子元素；Compixel 使用 `--value` 驱动自绘填充和滑块：
+
+```html
+<div class="slider" style="--value:40%"></div>
+<div class="progress" style="--value:82%">
+  <span class="progress-label">82%</span>
+</div>
+```
+
+Compixel 的表格使用真实 `<table>`，列数由 `th/td` 决定，保留 `.table-wrap` 横向滚动；不要再用行级 Flex/Grid 模拟表格，也不要给旧 Ore 页面套一个“固定四列”的假设。原生 `.choice input` 保留原生交互，只由主题设置尺寸和 `accent-color`；需要完整像素外观时使用 `.checkbox`、`.radio`、`.slider`、`.dropdown` 组件。
+
+常用组件速查仅作为索引：`.button button-primary/-secondary/-tertiary/-danger`、`.card` + `.card-header/-body/-footer`、`.form-group/.form-label/.form-input`、`.table-wrap > .table`、`.badge`、`.alert`、`.container`、`.stack/.cluster`、`.text-center/.text-muted`、`.mt-1..4`。具体变体、尺寸和子元素仍查源码。
+
+#### 6. 状态和行为
+
+核心主题统一支持属性态与类名态：选中用 `.on` / `.active` / `.selected` 或对应 `aria-*` / `data-state`，展开用 `.open` / `.show` / `[data-state="open"]` / `[aria-expanded="true"]`，禁用用 `[disabled]` / `.disabled` / `[aria-disabled="true"]`，加载按钮用 `[data-state="loading"]`。具体组件支持哪些组合以源码为准。
+
+- 状态变化要同步更新真实属性或类，不能只改文字颜色。
+- 禁用应压过 hover/active；自定义覆写不能只改默认态。
+- 键盘焦点使用主题 `outline`，不要写 `outline:none`。
+- 主题不会自动实现 Tab、Modal、Dropdown 的业务逻辑。自己写事件，刷新后重新初始化。
+- 动态设置滑杆/进度时，Compixel 更新 `--value`；Ore 经典按其实际子元素更新宽度或位置。
+
+#### 7. 运行时换肤
+
+页面需要用户换主题时加入成对标签：
+
+```html
+<theme-switcher></theme-switcher>
+```
+
+切换器扫描 `/apricityui/theme/` 下 `t` 开头且存在 `<id>/<id>.css` 的目录；经典 `ore` 不在该编号清单中。换肤会替换 `data-theme-css` 样式表及旧作用域类，完成后派发冒泡事件：
+
+```javascript
+document.addEventListener("aui-theme-change", function (event) {
+    console.log("theme: " + event.detail);
+});
+```
+
+换肤不重建业务 DOM，但页面自己的状态同步、持久化和依赖特定主题的扩展样式仍要自己处理。只使用核心类和 token 的页面最适合跨主题切换；主题私有类不保证兼容。不要假设换肤会替你重新执行初始化或保存用户选择。
+
+#### 8. 定制现有主题或新增主题
+
+**只调整当前页面**：新增页面 CSS，在主题后加载；覆写作用域内的 token 或布局，不直接改内置主题文件。需要改组件默认色时，同时检查 hover、active、focus、disabled 和内部伪元素。
+
+**做可复用的新主题**：完整阅读 `theme/theme-spec.md`，遵循：
+
+1. 目录与入口为 `apricityui/theme/<name>/<name>.css`；需要被切换器自动发现时，名称用 `t` 开头的合法小写 kebab-case。
+2. 每条选择器以 `.<name>-theme` 为作用域，`@media` 内也一样。
+3. 主题根块不铺页面背景；由页面使用 `var(--canvas)`。透明 HUD 不能被强制铺底。
+4. 实现核心 token、组件最小 DOM 和等价状态钩子；新 token 使用通用语义名，不加主题前缀。
+5. 先 token 化再换色，不按 hex 全局替换。深色、浅色、语义容器和容器文字必须成组设计。
+6. 禁用不是简单 opacity；焦点、箭头、勾、加载标记、长列表滚动和窄屏布局都要覆盖。
+7. 普通资源目录扫描不需要 Java 注册。仓库内置主题还需按现有模式补 `t00-example.html`、扫描失败兜底清单和相关测试；不要给平级主题乱加 `baseScope`。
+
+#### 9. 主题验收与排障
+
+至少在游戏内打开真实页面，检查 1440 / 390 / 320 或对应窗口尺寸；有自动截图就逐张看，有 MCP 就实际操作。覆盖按钮、输入、开关、复选、滑杆、进度、表格、下拉、Tooltip、Modal、Toast、树与槽位，确认 focus、disabled、active、open 状态不是只写了默认外观。
+
+- **完全没样式**：检查 link 逻辑路径、根作用域类、资源重载和 `[AUI CSS]` 日志。
+- **有颜色但字体不对**：Compixel 当前应使用微软雅黑，不需要字体文件；Ore 经典则检查其自带字体资源与日志，不要混用排查方法。
+- **切换后串色/旧皮肤残留**：确认只保留当前主题作用域，样式表带 `data-theme-css`，业务 CSS 没有裸全局组件选择器。
+- **按钮点了没反应、Modal 不关闭**：这是页面行为未实现，不是换主题能解决的问题。
+- **Overlay 把游戏画面盖住**：移除页面画布背景，并检查经典 Ore 等主题根规则是否自行铺底。
+- **表格错位或窄屏溢出**：恢复真实 table 布局，保留 `.table-wrap` 滚动，不强行固定列数。
+
+仓库内可用 `apricityui/theme/t00-example.html` 检查核心组件，用 Ore 自己的 `example.html` 检查经典主题；交付业务页面前仍必须打开业务页面本身验证。
 
 ## 第六步：容器页面（真实物品）
 
@@ -216,6 +339,8 @@ aiAutoScreenshot = true   # 每秒自动截图
 1. 三个 meta 配了？有交互的页面 `intercept` 了？WorldWindow 页面是 `mode=fixed`？
 2. 路径全是逻辑路径？texture 的 src 是 ResourceLocation？
 3. 初始化挂在 `DOMContentLoaded`？没写 `ctrlKey`？没给事件坐标乘缩放？
-4. 样式套了 Ore 而不是从零写？
-5. 容器页面：固定 id 和服务端绑定对得上？真实容器走服务端打开？
-6. 实际跑过、看过渲染结果了吗（autoReload + 自动截图，有 MCP 就做交互验证，别只交付代码）？
+4. 使用了 Ore 或 Compixel 而不是从零重画组件？link、作用域类、token 前缀和组件 DOM 是否属于同一套主题？
+5. Screen 铺了正确的画布 token？透明 Overlay 没被主题根背景遮住？Compixel 没有重新引入大字体？
+6. 换肤页面只依赖核心类/通用 token，`data-theme-css` 和 `aui-theme-change` 处理正确？Tab、Modal、Dropdown 等行为是否已由页面实现？
+7. 容器页面：固定 id 和服务端绑定对得上？真实容器走服务端打开？
+8. 实际跑过、看过渲染结果了吗（autoReload + 自动截图，有 MCP 就做交互验证，别只交付代码）？

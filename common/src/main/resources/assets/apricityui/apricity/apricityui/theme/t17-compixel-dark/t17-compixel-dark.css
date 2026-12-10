@@ -1,19 +1,12 @@
 /*
  * t17-compixel-dark — CompixelUI OreUI dark, rebuilt for ApricityUI.
  * Visual reference: CompixelUI 0.3.0 (commit 923b0e6), OreUI dark scheme.
- * The bundled Compixel.ttf is the original upstream font (Monocraft 4.2 +
- * GNU Unifont 17.0.01, OFL 1.1); see licenses/ beside this file.
+ * Typography uses the host's Microsoft YaHei font without bundled font assets.
  * No upstream SVG, screenshot crop, or PNG is shipped. Geometry follows the
  * upstream 1dp ≈ 2 CSS px rule: 40px keycap buttons, 32px wells, 22px checks,
  * 28px switch thumb, 36px slot pitch, 12px rails, and 4px hard ledges.
  * The document owns its canvas background; the scope root only sets text.
  */
-@font-face {
-  font-family: Compixel;
-  src: url("fonts/Compixel.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-}
 
 .t17-compixel-dark-theme {
   --ink: #ECEEF5;
@@ -121,9 +114,9 @@
   --font-md: 18px;
   --font-lg: 22px;
   --font-xl: 28px;
-  --font-body: Compixel, "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
-  --font-display: Compixel, "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
-  --font-mono: Compixel, "Cascadia Mono", Consolas, "Microsoft YaHei", monospace;
+  --font-body: "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
+  --font-display: "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
+  --font-mono: "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
   --color-foreground: var(--ink);
   --color-muted: var(--ink-muted);
   --color-background: var(--canvas);

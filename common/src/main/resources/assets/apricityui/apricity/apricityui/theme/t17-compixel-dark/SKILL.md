@@ -5,7 +5,7 @@
 - 蓝灰画布、深色凹槽、灰色凸起面板，主操作使用低饱和蓝；
 - 永久 UI 全部直角，依靠黑色外壳、实色高光和底部压边表达层级；
 - 不使用贴图堆砌质感，控件由 CSS 实色矩形、硬边和像素几何组成；
-- 使用原版 Compixel 字体，兼顾 Monocraft 拉丁像素字与 GNU Unifont 中文字形；
+- 使用微软雅黑，不打包字体资源，以降低主题体积；
 - 交互必须短促、明确，按钮按下会真实下沉，禁用不会被悬停或按下状态击穿。
 
 主题 ID：`t17-compixel-dark`，作用域类：`.t17-compixel-dark-theme`，入口：
@@ -13,7 +13,7 @@
 
 参考来源为 CompixelUI `0.3.0` 分支的固定提交
 `923b0e682939663f75b6c4cc87184ae16913f641`，以及本地 dark 组件预览。
-字体与许可证位于本目录的 `fonts/` 和 `licenses/`。
+本主题只保留上游项目 MIT 许可证，位于本目录的 `licenses/`；字体使用宿主 Microsoft YaHei。
 
 ---
 
@@ -60,7 +60,7 @@ Java 内置切换器会扫描 `theme/` 下所有 `t` 开头且包含同名 CSS �
 6. **键帽必须有结构**。标准按钮是 2px 黑外壳、2px 实色内沿、4px 底部压边，不是“蓝底加边框”。
 7. **按下必须下沉**。键帽内容向下移动，压边减弱；保持外盒尺寸和总 padding 不变，不得推动周围布局。
 8. **输入是凹槽，不是凸起按钮**。使用 `--field`、顶部暗线和底部亮线；focus/error 使用闭合环。
-9. **Compixel 字体不可随意替换**。正文、标题和表单统一 `--font-body` / `--font-display`，代码使用 `--font-mono`。
+9. **字体统一使用微软雅黑**。正文、标题、表单和代码统一使用微软雅黑字体栈，不引入外部字体文件。
 10. **主操作蓝对应 `--primary`，同时映射到 AUI 契约色 `--green`**。不要因为变量名叫 green 就改成绿色。
 11. **焦点必须用 `outline`**。键帽控件用白色外环，平面控件和输入用 `--focus` 蓝环；不要 `outline: none`。
 12. **禁用态必须赢过 hover/active**。同时覆盖 `[disabled]`、`.disabled`、`[aria-disabled="true"]` 及其交互状态，包括伪元素。
@@ -163,15 +163,15 @@ Outlined / Ghost 的选中态使用 `--primary-container: #23334A` 和
 ### 5.2 字体
 
 ```css
---font-body: Compixel, "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
---font-display: Compixel, "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
---font-mono: Compixel, "Cascadia Mono", Consolas, "Microsoft YaHei", monospace;
+--font-body: "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
+--font-display: "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
+--font-mono: "Microsoft YaHei", "Noto Sans SC", "PingFang SC", sans-serif;
 ```
 
 - 正文默认 18px，小字 14px，标题 22–34px；窄屏正文可降为 16px。
 - 标题使用正常字重，不用现代网页式超粗标题、大字距或全大写 eyebrow。
 - 主操作、警告和危险按钮允许 2px 同色暗部硬文字阴影；普通按钮不加。
-- 字体来自上游 Compixel.ttf，修改或再分发时必须保留 `licenses/` 中的 OFL 声明。
+- 字体使用宿主 Microsoft YaHei；不打包、不复制字体文件，也不引入外部字体依赖。
 
 ### 5.3 动效
 
@@ -209,7 +209,7 @@ Outlined / Ghost 的选中态使用 `--primary-container: #23334A` 和
 | `.tooltip-content` | 160–240px 可读宽度，短触发器不能把气泡压窄 |
 | `.slot` | 32px 深井、内外两层像素边；hover/active 使用亮蓝闭合环 |
 | `.spinner` / `.skeleton` | 方块步进旋转或实色扫描，无圆形发光加载器 |
-| `.code-block` | `#14161F` 深底、Compixel 等宽字形、2px 黑边 |
+| `.code-block` | `#14161F` 深底、微软雅黑字形、2px 黑边 |
 | 稀有度 | common 米白、uncommon 浅绿、rare 亮蓝、epic 浅红 |
 
 典型组合：
@@ -333,7 +333,7 @@ Outlined / Ghost 的选中态使用 `--primary-container: #23334A` 和
 - [ ] 永久 UI 全部直角；只有指定临时浮层允许 4px 圆角。
 - [ ] 没有模糊阴影、外发光、玻璃拟态、装饰性渐变和截图裁片。
 - [ ] 键帽有黑框、实色内沿和底部 ledge；输入保持凹槽。
-- [ ] 全文使用 Compixel 字体，标题没有现代网页式超粗字重和大字距。
+- [ ] 全文使用微软雅黑，且没有字体资源或外部字体依赖；标题没有现代网页式超粗字重和大字距。
 
 ### 交互
 
@@ -351,7 +351,7 @@ Outlined / Ghost 的选中态使用 `--primary-container: #23334A` 和
 - [ ] 深色面上的语义正文使用 `--on-*-container`，不是低对比度填充色。
 - [ ] 颜色不是唯一状态提示，仍有勾、箭头、位置、边框或文字反馈。
 - [ ] 新选择器全部限定在 `.t17-compixel-dark-theme` 下。
-- [ ] 修改字体或引入上游资源时，许可证仍随主题一起分发。
+- [ ] 未来引入图片、字体或其他上游资源时，许可证仍随主题一起分发；当前只保留上游 MIT 许可证。
 
 ---
 
@@ -362,7 +362,5 @@ Outlined / Ghost 的选中态使用 `--primary-container: #23334A` 和
 - 颜色：`module/ui-ore/src/main/kotlin/dev/compixel/ui/ore/theme/OreColors.kt`
 - 绘制原语：`module/ui-ore/src/main/kotlin/dev/compixel/ui/ore/internal/OreFrame.kt`
 - 尺寸：`module/ui-ore/src/main/kotlin/dev/compixel/ui/ore/theme/OreMetrics.kt`
-- 字体：`module/ui-ore/src/main/xzResources/dev/compixel/ui/ore/Compixel.ttf`
 
-本主题未打包上游 SVG、PNG 或截图裁片。随附的 Compixel 字体使用 SIL OFL 1.1；
-上游项目 MIT 与字体完整许可证保存在 `licenses/`，派生和再分发时不得移除。
+本主题不打包字体、上游 SVG、PNG 或截图裁片；上游项目 MIT 许可证保存在 `licenses/`，派生和再分发时保留。
