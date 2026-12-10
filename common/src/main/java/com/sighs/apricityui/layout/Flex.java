@@ -654,8 +654,13 @@ public class Flex {
 
     static double autoContentHeightAtWidth(Element element, double width, double fallback) {
         Flex flex = of(element);
-        return flex.flexDirection.contains("row") && !flex.flexWrap.is("wrap")
-                ? computeRowCrossSizeAtMainSize(element, width) : fallback;
+        if (flex.flexDirection.contains("row") && !flex.flexWrap.is("wrap")) {
+            return computeRowCrossSizeAtMainSize(element, width);
+        }
+        if (flex.flexDirection.contains("column") && !flexWraps(flex)) {
+            return computeColumnMainSizeAtCrossSize(element, width);
+        }
+        return fallback;
     }
 
     static boolean usesContentBasedAutoWidth(Element element, boolean allowAssignment) {
@@ -910,6 +915,67 @@ public class Flex {
             crossSize = Math.max(crossSize, constrained.height() + box.getMarginVertical());
         }
         return crossSize;
+    }
+
+    public static double computeColumnMainSizeAtCrossSize(Element parent, double availableCross) {
+        if (parent == null) return 0;
+        Flex flex = Flex.of(parent);
+        if (!flex.flexDirection.contains("column")) return 0;
+        List<Element> items = getFlowItems(parent.getRenderChildren());
+        double constrainedCross = Math.max(0, availableCross);
+        // Column direct text follows resolveDirectTextWrapWidth's non-row rule (no soft wrap),
+        // while concrete child elements are measured at their resolved cross width.
+        List<FlexParticipant> participants = buildParticipants(parent, items, 0);
+        if (participants.isEmpty()) return 0;
+        double gap = resolveMainAxisGap(parent);
+        double totalHeight = 0;
+        for (FlexParticipant participant : participants) {
+            Element item = participant.element();
+            if (item == null) {
+                totalHeight += participant.size().height();
+                continue;
+            }
+            Box box = Box.of(item);
+            Size measured = measureColumnItemAtCrossWidth(parent, item, box, constrainedCross);
+            totalHeight += measured.height() + box.getMarginVertical();
+        }
+        if (participants.size() > 1) {
+            totalHeight += gap * (participants.size() - 1);
+        }
+        return totalHeight;
+    }
+
+    private static Size measureColumnItemAtCrossWidth(Element parent, Element item, Box box, double availableCross) {
+        Style style = item.getComputedStyle();
+        double horizontalBox = box.getBorderHorizontal() + box.getPaddingHorizontal();
+        double availableBorderBox = Math.max(0, availableCross - box.getMarginHorizontal());
+        CssLength widthLength = style.widthLength();
+        Double explicitWidth = widthLength.resolve(availableCross);
+        Double maxW = style.maxWidthLength().resolve(availableCross);
+        Double minW = style.minWidthLength().resolve(availableCross);
+        boolean stretched = shouldStretchCrossAxis(item, parent);
+        double targetBorderBox;
+        if (explicitWidth != null) {
+            targetBorderBox = style.isBorderBox() ? explicitWidth : explicitWidth + horizontalBox;
+        } else if (stretched) {
+            targetBorderBox = availableBorderBox;
+        } else {
+            Size natural = Size.natural(item);
+            if (maxW == null && minW == null && availableBorderBox + 0.0001d >= natural.width()) {
+                return natural;
+            }
+            targetBorderBox = Math.min(natural.width(), availableBorderBox);
+        }
+        if (maxW != null) {
+            double maxBorderBox = style.isBorderBox() ? maxW : maxW + horizontalBox;
+            targetBorderBox = Math.min(targetBorderBox, Math.max(0, maxBorderBox));
+        }
+        if (minW != null) {
+            double minBorderBox = style.isBorderBox() ? minW : minW + horizontalBox;
+            targetBorderBox = Math.max(targetBorderBox, Math.max(0, minBorderBox));
+        }
+        double targetContentWidth = Math.max(0, targetBorderBox - horizontalBox);
+        return Size.naturalAtContentWidth(item, targetContentWidth);
     }
 
     private static boolean shouldLogFlexParent(Element parent) {

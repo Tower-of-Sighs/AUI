@@ -1498,7 +1498,10 @@ public class Text {
         } else {
             String display = style.display == null ? "block" : style.display.trim().toLowerCase(Locale.ROOT);
             if ("inline".equals(display) || "inline-block".equals(display)) return 0;
-            resolved = Size.getScaleWidth(element) - box.getBorderHorizontal() - box.getPaddingHorizontal();
+            resolved = Size.getScaleWidth(element)
+                    - box.getMarginHorizontal()
+                    - box.getBorderHorizontal()
+                    - box.getPaddingHorizontal();
         }
         if (Math.abs(text.textIndent) > 1e-4) {
             resolved -= Math.abs(text.textIndent);
