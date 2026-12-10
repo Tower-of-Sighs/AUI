@@ -5,6 +5,7 @@ import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.loader.ClientLoader;
 import com.sighs.apricityui.loader.Loader;
 import com.sighs.apricityui.resource.Image;
+import com.sighs.apricityui.resource.ImageFormatSniffer;
 import com.sighs.apricityui.resource.async.network.NetworkAsyncHandler;
 import com.sighs.apricityui.style.Background;
 import com.sighs.apricityui.util.AuiLog;
@@ -154,6 +155,10 @@ public final class ImageAsyncHandler extends AbstractAsyncHandler<ImageAsyncHand
         DecodedImage decodedImage = null;
         try {
             byte[] bytes = readResourceBytes(handle.path());
+            if (ImageFormatSniffer.looksLikeHtmlOrJsonError(bytes)) {
+                handle.markFailed(new IllegalStateException("远程图片返回了 HTML/JSON 响应: " + handle.path()), System.currentTimeMillis());
+                return;
+            }
             decodedImage = Image.decode(handle.path(), bytes);
             if (decodedImage == null) {
                 handle.markFailed(new IllegalStateException("图片解码失败: " + handle.path()), System.currentTimeMillis());
@@ -180,7 +185,7 @@ public final class ImageAsyncHandler extends AbstractAsyncHandler<ImageAsyncHand
 
     private byte[] readResourceBytes(String path) throws Exception {
         if (Loader.isRemotePath(path)) {
-            return NetworkAsyncHandler.INSTANCE.fetchBytes(path);
+            return NetworkAsyncHandler.INSTANCE.fetchBytes(path, NetworkAsyncHandler.ResourceKind.IMAGE);
         }
         try (InputStream stream = ClientLoader.getResourceStream(path)) {
             if (stream == null) {

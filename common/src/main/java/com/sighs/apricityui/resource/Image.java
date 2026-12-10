@@ -26,19 +26,23 @@ public class Image {
             ApricityUI.LOGGER.warn("[AUI Image] image data is empty path={}", cacheKey);
             return null;
         }
+        if (ImageFormatSniffer.looksLikeHtmlOrJsonError(data)) {
+            ApricityUI.LOGGER.warn("[AUI Image] rejected HTML/JSON payload path={} bytes={}", cacheKey, data.length);
+            return null;
+        }
         String fileName = cacheKey == null ? "" : cacheKey.toLowerCase(java.util.Locale.ROOT).split("[?#]", 2)[0];
         DecodedImage decoded;
         String format;
-        if (fileName.endsWith(".svg")) {
+        if (fileName.endsWith(".svg") || ImageFormatSniffer.looksLikeSvg(data)) {
             format = "svg";
             decoded = loadSvgTexture(data);
-        } else if (fileName.endsWith(".gif")) {
+        } else if (fileName.endsWith(".gif") || ImageFormatSniffer.isGif(data)) {
             format = "gif";
             decoded = loadGifTexture(data);
         } else if (fileName.endsWith(".cur")) {
             format = "cur";
             decoded = loadCurTexture(data);
-        } else if (fileName.endsWith(".ani")) {
+        } else if (fileName.endsWith(".ani") || ImageFormatSniffer.isAni(data)) {
             format = "ani";
             decoded = loadAniTexture(data);
         } else {
