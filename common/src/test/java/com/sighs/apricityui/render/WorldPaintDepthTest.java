@@ -110,6 +110,29 @@ class WorldPaintDepthTest {
         assertTrue(buttonLayerBody < buttonBody, "a descendant must remain inside its parent's paint interval");
     }
 
+    @Test
+    void resolveOffsetDoesNotShiftFlatDocumentDepth() throws Exception {
+        Class<?> poseStackClass = Class.forName("com.mojang.blaze3d.vertex.PoseStack");
+        Object poseStack = poseStackClass.getDeclaredConstructor().newInstance();
+        try {
+            poseStackClass.getMethod("translate", float.class, float.class, float.class)
+                    .invoke(poseStack, 0.0f, 0.0f, 0.005f);
+        } catch (NoSuchMethodException legacySignature) {
+            poseStackClass.getMethod("translate", double.class, double.class, double.class)
+                    .invoke(poseStack, 0.0d, 0.0d, 0.005d);
+        }
+
+        Object matrixBefore = PoseMatrices.class.getMethod("of", poseStackClass).invoke(null, poseStack);
+        float zBefore = (float) matrixBefore.getClass().getMethod("m32").invoke(matrixBefore);
+
+        Base.class.getMethod("resolveOffset", poseStackClass).invoke(null, poseStack);
+
+        Object matrixAfter = PoseMatrices.class.getMethod("of", poseStackClass).invoke(null, poseStack);
+        float zAfter = (float) matrixAfter.getClass().getMethod("m32").invoke(matrixAfter);
+        assertEquals(zBefore, zAfter, 1e-6f,
+                "flat 2D renderer-internal draws must keep their enclosing RenderNode depth");
+    }
+
     private static Element element(Document document, String style) {
         Element element = new Element(document, "div");
         element.setAttribute("style", style);
