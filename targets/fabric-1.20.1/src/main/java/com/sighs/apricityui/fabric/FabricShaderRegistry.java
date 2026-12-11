@@ -14,9 +14,6 @@ public final class FabricShaderRegistry {
     private static ShaderInstance filterMaskSubtractShader;
     private static ShaderInstance filterMaskExcludeShader;
 
-    private FabricShaderRegistry() {
-    }
-
     private static ShaderInstance backgroundShader;
 
     public static ShaderInstance getBackgroundShader() {

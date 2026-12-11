@@ -8,6 +8,7 @@ import com.sighs.apricityui.screen.ApricityScreen;
 import com.sighs.apricityui.spi.AuiClientService;
 import com.sighs.apricityui.style.Text;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -23,9 +24,6 @@ import java.util.function.Predicate;
 
 public final class FabricClientService implements AuiClientService {
     public static final FabricClientService INSTANCE = new FabricClientService();
-
-    private FabricClientService() {
-    }
 
     public Size getWindowSize() {
         return Client.getWindowSize();
@@ -121,11 +119,11 @@ public final class FabricClientService implements AuiClientService {
     }
 
     public void openUri(URI uri) {
-        net.minecraft.Util.getPlatform().openUri(uri);
+        Util.getPlatform().openUri(uri);
     }
 
     public void openFile(File file) {
-        net.minecraft.Util.getPlatform().openFile(file);
+        Util.getPlatform().openFile(file);
     }
 
     public long getWindowHandle() {

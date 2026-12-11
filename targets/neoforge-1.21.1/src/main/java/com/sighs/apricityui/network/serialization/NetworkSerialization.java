@@ -24,9 +24,6 @@ public final class NetworkSerialization {
 
     private static final ConcurrentHashMap<Class<?>, StreamCodec<RegistryFriendlyByteBuf, ?>> RECORD_CODEC_CACHE = new ConcurrentHashMap<>();
 
-    private NetworkSerialization() {
-    }
-
     /**
      * Creates a JSON-based {@link StreamCodec} using the given {@link Codec}.
      * <p>

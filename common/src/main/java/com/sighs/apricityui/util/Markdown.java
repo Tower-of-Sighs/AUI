@@ -29,9 +29,6 @@ public final class Markdown {
             .enableSafeMode()
             .build();
 
-    private Markdown() {
-    }
-
     /**
      * Renders trusted Markdown to HTML. Raw HTML in the source is passed
      * through unchanged.

@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -63,7 +64,7 @@ public final class Grid {
     }
 
     private static boolean keywordEquals(KeywordValue keyword, String value) {
-        return java.util.Objects.equals(keyword.value, value);
+        return Objects.equals(keyword.value, value);
     }
 
     public static Position computeChildPosition(Element element, Element parent, List<Element> siblings) {

@@ -5,6 +5,8 @@ import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import org.junit.jupiter.api.Test;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -20,9 +22,9 @@ class EditorExampleTest {
             "assets/apricityui/apricity/tests/richtext-editor.html";
 
     private static String readResource(String path) throws Exception {
-        try (java.io.InputStream in = EditorExampleTest.class.getClassLoader().getResourceAsStream(path)) {
+        try (InputStream in = EditorExampleTest.class.getClassLoader().getResourceAsStream(path)) {
             assertNotNull(in, "resource on classpath: " + path);
-            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 

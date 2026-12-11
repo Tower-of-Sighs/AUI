@@ -3,6 +3,7 @@ package com.sighs.apricityui.element;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.container.bind.ContainerBindType;
+import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.registry.annotation.ElementRegister;
 import com.sighs.apricityui.util.common.NormalizeUtil;
 
@@ -61,8 +62,8 @@ public class Container extends MinecraftElement {
         int maxSlotIndex = -1;
         int nextImplicit = 0;
         for (Element element : document.getElements()) {
-            if (!(element instanceof Slot slot)) continue;
-            if (slot.findAncestor(Recipe.class) != null) continue;
+            if (!(element instanceof AUISlot slot)) continue;
+            if (slot.findAncestor(AUIRecipe.class) != null) continue;
             Container owner = slot.findAncestor(Container.class);
             if (owner != container) continue;
 
@@ -123,7 +124,7 @@ public class Container extends MinecraftElement {
     public int resolveSlotSizePx(int fallback) {
         int safeFallback = Math.max(1, fallback);
         String rawSlotSize = getAttribute("slot-size");
-        int parsedSize = com.sighs.apricityui.layout.Size.parse(rawSlotSize);
+        int parsedSize = Size.parse(rawSlotSize);
         return parsedSize > 0 ? parsedSize : safeFallback;
     }
 

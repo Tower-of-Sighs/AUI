@@ -13,9 +13,6 @@ import java.util.Locale;
  * 与本项目其它枚举属性一致。</p>
  */
 public final class ImageRendering {
-    private ImageRendering() {
-    }
-
     /**
      * 合法关键字的小写形式；不是合法取值时返回 {@code null}。
      *

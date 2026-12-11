@@ -1,5 +1,6 @@
 package com.sighs.apricityui.resource;
 
+import com.sighs.apricityui.resource.Font;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;

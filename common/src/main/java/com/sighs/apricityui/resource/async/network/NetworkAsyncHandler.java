@@ -1,6 +1,7 @@
 package com.sighs.apricityui.resource.async.network;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.task.AbstractAsyncHandler;
 import com.sighs.apricityui.loader.Loader;
 
@@ -11,6 +12,7 @@ import java.io.InputStream;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -230,12 +232,12 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
 
     private static Path diskCachePath(String url) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        String hash = HexFormat.of().formatHex(digest.digest(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        String hash = HexFormat.of().formatHex(digest.digest(url.getBytes(StandardCharsets.UTF_8)));
         return resolveGameDir().resolve("apricity/.cache/network/" + hash + ".bin");
     }
 
     private static Path resolveGameDir() {
-        return com.sighs.apricityui.spi.AuiServices.client().getGameDirectory();
+        return AuiServices.client().getGameDirectory();
     }
 
     private static void putCache(String url, byte[] bytes, long nowMs) {

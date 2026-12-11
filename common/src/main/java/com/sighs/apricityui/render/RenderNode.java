@@ -18,6 +18,7 @@ import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import org.lwjgl.opengl.GL11;
 
+import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleSupplier;
@@ -210,7 +211,7 @@ public interface RenderNode {
                             target.tagName,
                             target.getClassNames(),
                             clip,
-                            java.util.Arrays.toString(radii),
+                            Arrays.toString(radii),
                             Mask.getCurrentClip()
                     );
                 }
@@ -270,8 +271,8 @@ public interface RenderNode {
 
             Base.applyTransform(poseStack, target);
 
-            com.sighs.apricityui.spi.AuiServices.render().enableBlend();
-            com.sighs.apricityui.spi.AuiServices.render().setBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            AuiServices.render().enableBlend();
+            AuiServices.render().setBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
 
             if (Boolean.getBoolean("apricityui.test.logRenderPhases") && shouldLogTarget(target)) {
                 Position bodyPos = rect.getBodyRectPosition();
@@ -309,8 +310,8 @@ public interface RenderNode {
             if (isFullyCulled(rect, currentClip)) return;
 
             Base.applyTransform(poseStack, target);
-            com.sighs.apricityui.spi.AuiServices.render().enableBlend();
-            com.sighs.apricityui.spi.AuiServices.render().setBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            AuiServices.render().enableBlend();
+            AuiServices.render().setBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             target.drawBackgroundOnly(poseStack);
         }
     }
@@ -325,8 +326,8 @@ public interface RenderNode {
             if (isFullyCulled(rect, currentClip)) return;
 
             Base.applyTransform(poseStack, target);
-            com.sighs.apricityui.spi.AuiServices.render().enableBlend();
-            com.sighs.apricityui.spi.AuiServices.render().setBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            AuiServices.render().enableBlend();
+            AuiServices.render().setBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             target.drawContentOnly(poseStack);
         }
     }
@@ -620,8 +621,8 @@ public interface RenderNode {
             if (shouldSkip(target) || !target.mayRenderScrollbar()) return;
 
             Base.applyTransform(poseStack, target);
-            com.sighs.apricityui.spi.AuiServices.render().enableBlend();
-            com.sighs.apricityui.spi.AuiServices.render().setBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            AuiServices.render().enableBlend();
+            AuiServices.render().setBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             target.drawScrollbar(poseStack, Rect.of(target));
         }
     }

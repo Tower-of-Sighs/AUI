@@ -17,9 +17,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
  */
 @EventBusSubscriber(modid = ApricityUI.MODID, value = Dist.CLIENT)
 public final class WorldWindowRenderer {
-    private WorldWindowRenderer() {
-    }
-
     @SubscribeEvent
     public static void onRenderWorld(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;

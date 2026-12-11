@@ -1,8 +1,10 @@
 package com.sighs.apricityui.client.gui;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.client.Client;
 import com.sighs.apricityui.client.gui.pip.ApricityUiPipRenderState;
 import com.sighs.apricityui.client.gui.pip.ApricityUiPipRenderer;
+import com.sighs.apricityui.dev.DevTools;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
@@ -25,9 +27,6 @@ public final class ApricityGuiLayers {
     private static GuiGraphicsExtractor lastUiExtractor;
     private static GuiGraphicsExtractor lastCursorExtractor;
 
-    private ApricityGuiLayers() {
-    }
-
     public static void register(RegisterGuiLayersEvent event) {
         event.registerAboveAll(HUD_LAYER_ID, (guiGraphics, ignored) -> {
             if (Minecraft.getInstance().screen != null) return;
@@ -35,10 +34,10 @@ public final class ApricityGuiLayers {
             if (Minecraft.getInstance().options.hideGui) return;
             // Keep DevTools' world-window hover state in sync even when no
             // Minecraft Screen exists (ported from 1.21.1's RenderGuiEvent hook).
-            com.sighs.apricityui.dev.DevTools.handleInspectMouseMove(
-                    com.sighs.apricityui.client.Client.getMousePositionDirectly());
+            DevTools.handleInspectMouseMove(
+                    Client.getMousePositionDirectly());
             submitOverlay(guiGraphics);
-            com.sighs.apricityui.client.Client.drawFrameTimingHud(guiGraphics);
+            Client.drawFrameTimingHud(guiGraphics);
         });
     }
 

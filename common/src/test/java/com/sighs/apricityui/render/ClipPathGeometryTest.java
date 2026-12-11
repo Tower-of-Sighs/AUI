@@ -5,6 +5,7 @@ import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.spi.MeshBuilder;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -86,9 +87,9 @@ class ClipPathGeometryTest {
         }
     }
 
-    private static final java.lang.reflect.Method DRAW = findDraw();
+    private static final Method DRAW = findDraw();
 
-    private static java.lang.reflect.Method findDraw() {
+    private static Method findDraw() {
         try {
             return ClipPath.class.getMethod("drawToStencil",
                     Class.forName("org.joml.Matrix4f"),

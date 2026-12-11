@@ -9,9 +9,6 @@ import java.awt.geom.Rectangle2D;
 import java.util.List;
 
 final class CanvasPathSupport {
-    private CanvasPathSupport() {
-    }
-
     static void appendRoundRect(Path2D.Double path, double x, double y, double width, double height, Object radiiSpec) {
         if (width == 0 || height == 0) {
             path.append(new Rectangle2D.Double(x, y, width, height), false);

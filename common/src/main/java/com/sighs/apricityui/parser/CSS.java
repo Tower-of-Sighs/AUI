@@ -2,6 +2,7 @@ package com.sighs.apricityui.parser;
 
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.parser.Selector;
 import com.sighs.apricityui.loader.Loader;
 import com.sighs.apricityui.resource.async.style.StyleAsyncHandler;
@@ -221,7 +222,7 @@ public class CSS {
         private static boolean isStylesheetLink(String attrText) {
             String relValue = HTML.findAttrValue(attrText, "rel");
             if (relValue == null || relValue.isBlank()) return false;
-            for (String token : com.sighs.apricityui.layout.Layout.splitTopLevelWhitespace(relValue.trim())) {
+            for (String token : Layout.splitTopLevelWhitespace(relValue.trim())) {
                 if ("stylesheet".equalsIgnoreCase(token)) return true;
             }
             return false;

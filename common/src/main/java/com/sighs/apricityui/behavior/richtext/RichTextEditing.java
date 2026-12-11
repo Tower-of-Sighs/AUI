@@ -12,6 +12,8 @@ import com.sighs.apricityui.render.Drawer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 富文本统一变换层（方案 A：DOM 树即模型）。
@@ -25,18 +27,15 @@ import java.util.Locale;
  * 跨块选区删除。
  */
 public final class RichTextEditing {
-    private static final java.util.Set<String> ALLOWED_TAGS = java.util.Set.of(
+    private static final Set<String> ALLOWED_TAGS = Set.of(
             "DIV", "SPAN", "B", "STRONG", "I", "EM", "U", "S", "BR", "A", "IMG", "P",
             "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "UL", "OL", "LI");
-    private static final java.util.Set<String> DANGEROUS_TAGS = java.util.Set.of(
+    private static final Set<String> DANGEROUS_TAGS = Set.of(
             "SCRIPT", "STYLE", "LINK", "IFRAME", "OBJECT", "EMBED");
 
     // ------------------------------------------------------------------
     // 公开编辑操作
     // ------------------------------------------------------------------
-
-    private RichTextEditing() {
-    }
 
     /**
      * 在光标处插入文本（有选区先删选区）。
@@ -663,7 +662,7 @@ public final class RichTextEditing {
     }
 
     private static void filterAttributes(Element element) {
-        java.util.Map<String, String> attributes = element.getAttributes();
+        Map<String, String> attributes = element.getAttributes();
         for (String name : new ArrayList<>(attributes.keySet())) {
             String lower = name.toLowerCase(Locale.ROOT);
             boolean allowed = "style".equals(lower)

@@ -3,6 +3,7 @@ package com.sighs.apricityui.screen;
 import com.sighs.apricityui.container.PlayerInventorySlotOrder;
 import com.sighs.apricityui.container.SlotLayout;
 import com.sighs.apricityui.container.bind.ContainerBindType;
+import com.sighs.apricityui.container.datasource.FilterableSlot;
 import com.sighs.apricityui.container.filter.FilterUtil;
 import com.sighs.apricityui.container.datasource.ContainerDataSource;
 import com.sighs.apricityui.registry.ApricityMenus;
@@ -235,7 +236,7 @@ public class ApricityContainerMenu extends AbstractContainerMenu {
             Integer globalIndex = resolveGlobalSlotIndex(containerId, localIndex);
             if (globalIndex == null || globalIndex < 0 || globalIndex >= slots.size()) continue;
             Slot slot = slots.get(globalIndex);
-            if (!(slot instanceof com.sighs.apricityui.container.datasource.FilterableSlot filterableSlot)) continue;
+            if (!(slot instanceof FilterableSlot filterableSlot)) continue;
             filterableSlot.installFilter(declared);
             installed = true;
         }

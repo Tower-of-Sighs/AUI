@@ -11,6 +11,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
@@ -25,9 +26,6 @@ import java.util.function.Predicate;
 
 public final class FabricClientService implements AuiClientService {
     public static final FabricClientService INSTANCE = new FabricClientService();
-
-    private FabricClientService() {
-    }
 
     // 26.1 的 Camera 不再暴露 getPosition()/getLookVector()，位姿改由渲染状态携带。
     private static CameraRenderState cameraState() {
@@ -125,11 +123,11 @@ public final class FabricClientService implements AuiClientService {
     }
 
     public void openUri(URI uri) {
-        net.minecraft.util.Util.getPlatform().openUri(uri);
+        Util.getPlatform().openUri(uri);
     }
 
     public void openFile(File file) {
-        net.minecraft.util.Util.getPlatform().openFile(file);
+        Util.getPlatform().openFile(file);
     }
 
     public long getWindowHandle() {

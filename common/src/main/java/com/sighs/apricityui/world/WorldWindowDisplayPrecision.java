@@ -1,6 +1,7 @@
 package com.sighs.apricityui.world;
 
 import com.sighs.apricityui.init.Document;
+import java.util.Locale;
 
 /**
  * Rendering detail level for a {@link WorldWindow}.
@@ -28,7 +29,7 @@ public enum WorldWindowDisplayPrecision {
 
     public static WorldWindowDisplayPrecision parse(String value) {
         if (value == null || value.isBlank()) return AUTO;
-        String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
         try {
             return valueOf(normalized);
         } catch (IllegalArgumentException ignored) {
@@ -38,6 +39,6 @@ public enum WorldWindowDisplayPrecision {
 
     @Override
     public String toString() {
-        return name().toLowerCase(java.util.Locale.ROOT);
+        return name().toLowerCase(Locale.ROOT);
     }
 }

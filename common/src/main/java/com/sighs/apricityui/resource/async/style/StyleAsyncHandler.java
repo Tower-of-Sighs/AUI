@@ -1,6 +1,7 @@
 package com.sighs.apricityui.resource.async.style;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.parser.Selector;
 import com.sighs.apricityui.task.AbstractAsyncHandler;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.init.Document;
@@ -19,6 +20,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -489,7 +491,7 @@ public final class StyleAsyncHandler extends AbstractAsyncHandler<StyleAsyncHand
         parsedCssCache.clear();
         preparedExternalCss.clear();
         CSS.clearCompiledStylesheets();
-        com.sighs.apricityui.parser.Selector.clearCompiledCache();
+        Selector.clearCompiledCache();
     }
 
     /**
@@ -635,18 +637,18 @@ public final class StyleAsyncHandler extends AbstractAsyncHandler<StyleAsyncHand
         record Key(long generation, String path) {
         }
 
-        record Claim(java.util.concurrent.CompletableFuture<java.awt.Font> future, boolean owner) {
+        record Claim(CompletableFuture<java.awt.Font> future, boolean owner) {
         }
 
-        private final ConcurrentHashMap<Key, java.util.concurrent.CompletableFuture<java.awt.Font>> entries =
+        private final ConcurrentHashMap<Key, CompletableFuture<java.awt.Font>> entries =
                 new ConcurrentHashMap<>();
 
         Claim claim(long generation, String path) {
             Key key = new Key(generation, path);
-            java.util.concurrent.CompletableFuture<java.awt.Font> existing = entries.get(key);
+            CompletableFuture<java.awt.Font> existing = entries.get(key);
             if (existing != null) return new Claim(existing, false);
-            java.util.concurrent.CompletableFuture<java.awt.Font> created = new java.util.concurrent.CompletableFuture<>();
-            java.util.concurrent.CompletableFuture<java.awt.Font> raced = entries.putIfAbsent(key, created);
+            CompletableFuture<java.awt.Font> created = new CompletableFuture<>();
+            CompletableFuture<java.awt.Font> raced = entries.putIfAbsent(key, created);
             if (raced != null) return new Claim(raced, false);
             return new Claim(created, true);
         }

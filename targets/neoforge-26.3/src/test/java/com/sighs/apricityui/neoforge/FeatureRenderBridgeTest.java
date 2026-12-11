@@ -6,8 +6,10 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -136,13 +138,13 @@ class FeatureRenderBridgeTest {
         Object pose = Class.forName("com.mojang.blaze3d.vertex.PoseStack").getConstructor().newInstance();
         Object sequence = Class.forName("net.minecraft.util.FormattedCharSequence").getField("EMPTY").get(null);
         // SEE_THROUGH exercises a real translucent phase without SharedConstants' FML bootstrap.
-        Object mode = java.util.Arrays.stream(Class.forName("net.minecraft.client.gui.Font$DisplayMode").getEnumConstants())
+        Object mode = Arrays.stream(Class.forName("net.minecraft.client.gui.Font$DisplayMode").getEnumConstants())
                 .filter(value -> value.toString().equals("SEE_THROUGH")).findFirst().orElseThrow();
         call(storage, "submitText", pose, 0f, 0f, sequence, false, mode, 15728880, -1, 0, 0);
         Method discard = FeatureRenderBridge.class.getDeclaredMethod("discard", storage.getClass());
         discard.invoke(null, storage);
         AtomicInteger remaining = new AtomicInteger();
-        java.util.function.Consumer<Object> drain = phase -> {
+        Consumer<Object> drain = phase -> {
             try {
                 Object output = proxy("net.minecraft.client.renderer.feature.phase.FeatureRenderPhase$Output", (p, m, args) -> {
                     remaining.incrementAndGet();

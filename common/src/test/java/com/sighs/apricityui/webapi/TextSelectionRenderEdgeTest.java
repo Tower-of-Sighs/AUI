@@ -6,6 +6,7 @@ import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.spi.AuiRenderService;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -294,7 +296,7 @@ class TextSelectionRenderEdgeTest {
         String selected = "three four five six seven";
         int start = content.indexOf(selected);
         Element div = unit(document, "width: 640px; line-height: 20px; selection-color: #112233;", content);
-        document.hitTest(new com.sighs.apricityui.layout.Position(0, 0));
+        document.hitTest(new Position(0, 0));
         var selection = document.getDocumentSelection();
         selection.collapse(div, start);
         selection.extendTo(div, start + selected.length());
@@ -302,7 +304,7 @@ class TextSelectionRenderEdgeTest {
         int wideHeight = selectionHighlightHeight(div);
 
         div.getStyle().setProperty("width", "100px");
-        document.hitTest(new com.sighs.apricityui.layout.Position(0, 0));
+        document.hitTest(new Position(0, 0));
         assertEquals(selected, div.getSelectedInnerText());
         assertEquals(start, selection.getAnchorOffset());
         assertTrue(selectionHighlightHeight(div) > wideHeight, "same offsets now paint on multiple lines");
@@ -355,9 +357,9 @@ class TextSelectionRenderEdgeTest {
     }
 
     private static String leafPaintContent(Element element) {
-        return com.sighs.apricityui.layout.TextFlowGeometry.of(element).leaf().stream()
-                .map(com.sighs.apricityui.layout.TextFlowGeometry.LeafLine::content)
-                .collect(java.util.stream.Collectors.joining());
+        return TextFlowGeometry.of(element).leaf().stream()
+                .map(TextFlowGeometry.LeafLine::content)
+                .collect(Collectors.joining());
     }
 
     private static void assertFlexLeafPaint(String display, boolean legacyInnerText, String expected) {

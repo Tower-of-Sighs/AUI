@@ -36,9 +36,6 @@ public final class ApricityJS {
     private static String cachedGlobalCode;
     private static Script cachedGlobalScript;
 
-    private ApricityJS() {
-    }
-
     public static void eval(String code) {
         eval(code, null, "<global>");
     }

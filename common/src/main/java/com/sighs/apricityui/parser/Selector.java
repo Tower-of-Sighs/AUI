@@ -1,6 +1,7 @@
 package com.sighs.apricityui.parser;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.parser.CSS;
 import com.sighs.apricityui.util.AuiLog;
 
@@ -651,7 +652,7 @@ public class Selector {
             }
             return switch (operator) {
                 case "=" -> value.equals(target);
-                case "~=" -> com.sighs.apricityui.layout.Layout.splitTopLevelWhitespace(value.trim()).contains(target);
+                case "~=" -> Layout.splitTopLevelWhitespace(value.trim()).contains(target);
                 case "|=" -> value.equals(target) || value.startsWith(target + "-");
                 case "^=" -> value.startsWith(target);
                 case "$=" -> value.endsWith(target);
@@ -913,9 +914,6 @@ public class Selector {
         // 每次调用 match() 时复用的临时缓冲区（仅 tick 线程）
         private final ArrayList<IndexedRule> scratchCandidates = new ArrayList<>();
         private final IdentityHashMap<IndexedRule, Boolean> scratchSeen = new IdentityHashMap<>();
-
-        private Index() {
-        }
 
         public static Index build(Map<String, Map<String, CSS.Declaration>> cssCache) {
             Index index = new Index();

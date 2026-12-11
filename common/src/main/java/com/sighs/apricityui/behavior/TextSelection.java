@@ -3,11 +3,13 @@ package com.sighs.apricityui.behavior;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.element.Iframe;
+import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.parser.Color;
+import com.sighs.apricityui.render.CommittedGeometry;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.render.FontDrawer;
 import com.sighs.apricityui.render.Graph;
@@ -90,7 +92,7 @@ public final class TextSelection {
         if (hit == null) return null;
         Element unit = SelectionUnits.resolveUnit(hit);
         if (unit == null) return null;
-        double[] local = com.sighs.apricityui.render.CommittedGeometry.toLocalPoint(unit, x, y);
+        double[] local = CommittedGeometry.toLocalPoint(unit, x, y);
         return new SelectionUnits.UnitOffset(unit, locateOffsetInUnit(unit, local[0], local[1]));
     }
 
@@ -175,7 +177,7 @@ public final class TextSelection {
                 }
                 continue;
             }
-            if (childElement instanceof com.sighs.apricityui.element.AbstractText) continue;
+            if (childElement instanceof AbstractText) continue;
             locateObjectHitRecursive(unit, childElement, x, y, hit);
         }
     }
@@ -377,7 +379,7 @@ public final class TextSelection {
      */
     private static boolean isInsideRichTextEditor(Element element) {
         for (Element e = element; e != null; e = e.parentElement) {
-            if (e instanceof com.sighs.apricityui.element.RichText) return true;
+            if (e instanceof RichText) return true;
         }
         return false;
     }

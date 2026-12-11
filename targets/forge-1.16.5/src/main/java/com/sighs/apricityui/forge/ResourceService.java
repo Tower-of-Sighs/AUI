@@ -21,9 +21,6 @@ import java.util.Optional;
 public final class ResourceService implements AuiResourceService {
     public static final ResourceService INSTANCE = new ResourceService();
 
-    private ResourceService() {
-    }
-
     /**
      * 取资源所属资源包的标识。
      *

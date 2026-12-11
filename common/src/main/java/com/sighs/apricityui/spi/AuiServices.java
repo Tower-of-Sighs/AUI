@@ -4,16 +4,23 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.dom.DocumentExpander;
 import com.sighs.apricityui.element.ContainerDeclaration;
 import com.sighs.apricityui.event.Event;
+import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.media.DecodedAudio;
 import com.sighs.apricityui.style.Text;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
+import java.awt.Canvas;
+import java.awt.Font;
+import java.io.File;
 import java.io.InputStream;
 import java.lang.annotation.Annotation;
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -44,9 +51,6 @@ public final class AuiServices {
     private static volatile AuiAudioService audio = Defaults.AUDIO;
     private static volatile AuiWebViewService webView = Defaults.WEBVIEW;
     private static volatile boolean bootstrapped;
-
-    private AuiServices() {
-    }
 
     public static void setClient(AuiClientService implementation) {
         client = implementation == null ? Defaults.CLIENT : implementation;
@@ -212,11 +216,11 @@ public final class AuiServices {
                 // Matches the loader's headless fallback (Client.getDefaultFontWidth) so
                 // standalone common tests measure text deterministically the same way.
                 double stroke = Math.max(0, strokeWidth) * 2;
-                int fontStyle = java.awt.Font.PLAIN;
-                if (bold) fontStyle |= java.awt.Font.BOLD;
-                if (oblique) fontStyle |= java.awt.Font.ITALIC;
-                java.awt.Font fallbackFont = new java.awt.Font("Microsoft YaHei", fontStyle, 16);
-                int width = new java.awt.Canvas().getFontMetrics(fallbackFont).stringWidth(text == null ? "" : text);
+                int fontStyle = Font.PLAIN;
+                if (bold) fontStyle |= Font.BOLD;
+                if (oblique) fontStyle |= Font.ITALIC;
+                Font fallbackFont = new Font("Microsoft YaHei", fontStyle, 16);
+                int width = new Canvas().getFontMetrics(fallbackFont).stringWidth(text == null ? "" : text);
                 return (int) Math.ceil(width + stroke);
             }
 
@@ -275,11 +279,11 @@ public final class AuiServices {
             }
 
             @Override
-            public void openUri(java.net.URI uri) {
+            public void openUri(URI uri) {
             }
 
             @Override
-            public void openFile(java.io.File file) {
+            public void openFile(File file) {
             }
 
             @Override
@@ -312,13 +316,13 @@ public final class AuiServices {
 
         static final DocumentExpander EXPANDER = new DocumentExpander() {
             @Override
-            public void apply(com.sighs.apricityui.init.Document document) {
+            public void apply(Document document) {
                 // No loader implementation available; pure expansion is loader-side.
             }
 
             @Override
-            public boolean supportsInnerHtmlBatch(com.sighs.apricityui.init.Document document,
-                                                  com.sighs.apricityui.init.Node parent) {
+            public boolean supportsInnerHtmlBatch(Document document,
+                                                  Node parent) {
                 return true; // The default has no runtime hierarchy hooks.
             }
         };
@@ -565,7 +569,7 @@ public final class AuiServices {
          */
         static final AuiAudioService AUDIO = new AuiAudioService() {
             @Override
-            public AudioBufferHandle createBuffer(com.sighs.apricityui.media.DecodedAudio audio) {
+            public AudioBufferHandle createBuffer(DecodedAudio audio) {
                 if (audio == null) return null;
                 return new AudioBufferHandle() {
                     @Override

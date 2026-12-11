@@ -18,6 +18,7 @@ import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.config.ModConfigEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.server.ServerLifecycleHooks;
 
 
 /**
@@ -35,7 +36,7 @@ public class ApricityUIForge {
         AuiLogging.installFileAppender();
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         AuiServicesBootstrap.init();
-        NetworkPlatform.setCurrentServerSupplier(net.minecraftforge.server.ServerLifecycleHooks::getCurrentServer);
+        NetworkPlatform.setCurrentServerSupplier(ServerLifecycleHooks::getCurrentServer);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ClientServicesBootstrap.init(modEventBus);
         }

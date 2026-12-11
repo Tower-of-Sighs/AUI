@@ -18,9 +18,6 @@ public final class AuiServicesBootstrap {
         AuiServices.setScript(ScriptService.INSTANCE);
     }
 
-    private AuiServicesBootstrap() {
-    }
-
     /**
      * Explicit trigger from the mod entry point. Referencing this method forces
      * the static initializer above to run, registering the real services.

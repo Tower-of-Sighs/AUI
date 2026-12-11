@@ -11,9 +11,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.Map;
 
 public final class DataSourceFactory {
-    private DataSourceFactory() {
-    }
-
     public static ContainerDataSource resolve(ServerPlayer player, String containerId, ContainerBindType bindType, Map<String, String> args, int capacity) {
         if (player == null || bindType == null || bindType == ContainerBindType.PLAYER) return null;
         return switch (bindType) {

@@ -4,6 +4,7 @@ import com.sighs.apricityui.ApricityUI;
 
 import java.awt.*;
 import java.awt.font.FontRenderContext;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -83,7 +84,7 @@ public class Font {
      */
     public static java.awt.Font decodeBaseFont(byte[] bytes) throws FontFormatException, IOException {
         if (bytes == null || bytes.length == 0) throw new FontFormatException("empty font resource");
-        java.awt.Font base = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new java.io.ByteArrayInputStream(bytes));
+        java.awt.Font base = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, new ByteArrayInputStream(bytes));
         return base.deriveFont(java.awt.Font.PLAIN, BASE_FONT_SIZE);
     }
 

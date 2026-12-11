@@ -21,9 +21,6 @@ public final class ApricityMenus {
             new ExtendedMenuType<>(ApricityContainerMenu::new, SLOT_LAYOUT_CODEC)
     );
 
-    private ApricityMenus() {
-    }
-
     public static void register() {
     }
 }

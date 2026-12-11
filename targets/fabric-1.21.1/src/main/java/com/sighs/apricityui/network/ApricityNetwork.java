@@ -16,9 +16,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public final class ApricityNetwork {
     private static boolean registered;
 
-    private ApricityNetwork() {
-    }
-
     public static void register() {
         if (registered) return;
         registered = true;

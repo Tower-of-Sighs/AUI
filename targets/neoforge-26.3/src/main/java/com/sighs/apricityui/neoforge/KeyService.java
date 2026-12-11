@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.sighs.apricityui.registry.Keybindings;
 import com.sighs.apricityui.spi.AuiKeyService;
 import com.sighs.apricityui.spi.PhysicalKeyState;
+import net.minecraft.client.KeyMapping;
 
 /**
  * NeoForge implementation of {@link AuiKeyService}, backed by the loader's
@@ -17,10 +18,7 @@ import com.sighs.apricityui.spi.PhysicalKeyState;
 public final class KeyService implements AuiKeyService {
     public static final KeyService INSTANCE = new KeyService();
 
-    private KeyService() {
-    }
-
-    private static int keyCodeOrUnknown(net.minecraft.client.KeyMapping mapping) {
+    private static int keyCodeOrUnknown(KeyMapping mapping) {
         // 26.3: "unbound" is InputConstants.UNKNOWN (value 0), not GLFW's -1, and
         // KeyMapping.isUnbound() is the authoritative test.
         return mapping.isUnbound() ? -1 : mapping.getKey().getValue();

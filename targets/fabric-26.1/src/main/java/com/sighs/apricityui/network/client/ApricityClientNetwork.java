@@ -10,9 +10,6 @@ import net.minecraft.client.Minecraft;
  * Client-only network requests.
  */
 public final class ApricityClientNetwork {
-    private ApricityClientNetwork() {
-    }
-
     public static void requestOpenScreen(String path) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) return;

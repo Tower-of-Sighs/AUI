@@ -3,6 +3,7 @@ package com.sighs.apricityui.dev.perf;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.util.AuiLog;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
@@ -53,7 +54,7 @@ public final class PageOpenTiming {
     private long maxLayoutNs;
     private long maxRenderNs;
     private long lastSkippedRenderNs = -1L;
-    private final java.util.ArrayList<String> initialLayoutTimeline = new java.util.ArrayList<>();
+    private final ArrayList<String> initialLayoutTimeline = new ArrayList<>();
     private int initialLayoutCursor = -1;
 
     /** Disabled traces are represented by null, avoiding per-frame diagnostic work. */

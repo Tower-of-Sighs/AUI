@@ -18,9 +18,6 @@ import org.joml.Quaternionf;
  * 需要改 pose 的地方走 {@link #set} / {@link #setNormal} / {@link #mulPoseMatrix}。</p>
  */
 public final class PoseMatrices {
-    private PoseMatrices() {
-    }
-
     /**
      * 当前 pose 的模型矩阵；调用方只读。
      */

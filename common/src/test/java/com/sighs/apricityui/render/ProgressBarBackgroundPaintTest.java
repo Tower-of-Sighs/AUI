@@ -6,6 +6,7 @@ import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.spi.AuiRenderService;
 import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.spi.MeshBuilder;
+import com.sighs.apricityui.style.Background;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
 import org.junit.jupiter.api.Test;
 
@@ -143,7 +144,7 @@ class ProgressBarBackgroundPaintTest {
             document.commitRenderState();
             Rect rect = Rect.of(fill);
 
-            String backgroundColor = com.sighs.apricityui.style.Background.of(fill).color;
+            String backgroundColor = Background.of(fill).color;
 
             drawBody(rect, rect.getBodyRectSize());
             Graph.endBatch();

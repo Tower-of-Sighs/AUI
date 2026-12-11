@@ -8,9 +8,6 @@ import com.sighs.apricityui.init.Window;
 public final class InitEvent {
     private static int tickCounter;
 
-    private InitEvent() {
-    }
-
     public static void init() {
         Window.window.localStorage.load();
     }

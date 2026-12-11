@@ -1,6 +1,7 @@
 package com.sighs.apricityui.container.filter;
 
 import com.sighs.apricityui.registry.annotation.KJSBindings;
+import com.sighs.apricityui.spi.AuiBindingFilter;
 // 1.19.2 还没有 net.minecraft.core.registries.Registries，物品注册表的 ResourceKey
 // 挂在 Registry.ITEM_REGISTRY 上（1.19.3 起才挪到 Registries.ITEM）。
 import net.minecraft.core.Registry;
@@ -17,7 +18,7 @@ import java.util.function.Predicate;
  */
 @FunctionalInterface
 @KJSBindings(value = "FilterUtil")
-public interface FilterUtil extends ItemFilter<ItemStack>, com.sighs.apricityui.spi.AuiBindingFilter {
+public interface FilterUtil extends ItemFilter<ItemStack>, AuiBindingFilter {
     FilterUtil ANY = stack -> true;
     FilterUtil NONE = stack -> false;
     FilterUtil EMPTY = stack -> stack == null || stack.isEmpty();

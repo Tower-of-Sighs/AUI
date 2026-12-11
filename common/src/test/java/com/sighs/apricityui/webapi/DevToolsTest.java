@@ -6,6 +6,7 @@ import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.event.Event;
+import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.task.FrameTaskScheduler;
 import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.render.RenderNode;
@@ -17,6 +18,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -238,8 +241,8 @@ class DevToolsTest {
             assertFalse(tool.querySelector("#domTree").getTextContent().contains("\"Middle\""));
             toggleTreeNode(tool, strong);
             String treeText = tool.querySelectorAll("#domTree .dom-node").stream()
-                    .sorted(java.util.Comparator.comparingDouble(row -> row.getBoundingClientRect().y))
-                    .map(Element::getTextContent).collect(java.util.stream.Collectors.joining());
+                    .sorted(Comparator.comparingDouble(row -> row.getBoundingClientRect().y))
+                    .map(Element::getTextContent).collect(Collectors.joining());
             int beforeIndex = treeText.indexOf("\"Before\"");
             int strongIndex = treeText.indexOf("<strong");
             int middleIndex = treeText.indexOf("\"Middle\"");
@@ -344,7 +347,7 @@ class DevToolsTest {
             assertEquals(startInDepthView, !depthView.getClassNames().contains("hidden"));
             assertNull(treeRow(tool, targetElement));
 
-            target.markDirty(target.body, com.sighs.apricityui.render.Drawer.REORDER);
+            target.markDirty(target.body, Drawer.REORDER);
             target.commitRenderState();
             Element.DOMRect targetRect = targetElement.getBoundingClientRect();
             Position targetCenter = target.documentToScreenPosition(new Position(
@@ -376,7 +379,7 @@ class DevToolsTest {
             assertTrue(marginTopHighlight.getBoundingClientRect().height > 0);
             assertTrue(borderTopHighlight.getBoundingClientRect().height > 0);
             assertTrue(paddingTopHighlight.getBoundingClientRect().height > 0);
-            tool.markDirty(tool.body, com.sighs.apricityui.render.Drawer.REORDER);
+            tool.markDirty(tool.body, Drawer.REORDER);
             tool.commitRenderState();
             assertTrue(tool.getPaintList().stream().anyMatch(node ->
                     node instanceof RenderNode.ElementPhaseNode phase && phase.target() == contentHighlight));
@@ -578,7 +581,7 @@ class DevToolsTest {
                     RenderNode.getRenderNodeTarget(node) == headingRow), "折叠的节点不得参与绘制或命中");
             realClick(tool, caretCenter(tool, main));
             assertNotNull(treeRow(tool, heading));
-            assertTrue(com.sighs.apricityui.style.Interaction.isDisplayed(treeRow(tool, heading)));
+            assertTrue(Interaction.isDisplayed(treeRow(tool, heading)));
         } finally {
             if (DevTools.isOpen()) DevTools.toggle();
             target.remove();

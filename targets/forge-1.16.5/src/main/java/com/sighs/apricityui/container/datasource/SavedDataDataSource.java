@@ -6,6 +6,7 @@ import com.sighs.apricityui.container.filter.FilterUtil;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraftforge.items.ItemStackHandler;
+import java.util.function.Supplier;
 
 /**
  * SavedData 物品槽数据源，支持扩缩容（截断策略）。
@@ -42,7 +43,7 @@ public final class SavedDataDataSource implements ContainerDataSource {
     }
 
     @Override
-    public Slot createSlot(int slotIndex, int x, int y, java.util.function.Supplier<FilterUtil> filterSupplier) {
+    public Slot createSlot(int slotIndex, int x, int y, Supplier<FilterUtil> filterSupplier) {
         return new FilterableSlotItemHandler(handler, slotIndex, x, y, filterSupplier);
     }
 

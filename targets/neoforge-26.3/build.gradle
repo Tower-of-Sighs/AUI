@@ -230,4 +230,5 @@ tasks.withType(Test).configureEach {
 }
 
 apply from: file('../../gradle/target-conventions/background-shaders.gradle')
+apply from: file('../../gradle/spotless.gradle')
 apply from: file('../../gradle/target-conventions/publish.gradle')

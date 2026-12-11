@@ -16,9 +16,6 @@ import com.sighs.apricityui.spi.AuiScriptService;
 public final class ScriptService implements AuiScriptService {
     public static final ScriptService INSTANCE = new ScriptService();
 
-    private ScriptService() {
-    }
-
     @Override
     public void eval(String code, Event event, String source) {
         switch (ScriptRuntimeSupport.backend()) {

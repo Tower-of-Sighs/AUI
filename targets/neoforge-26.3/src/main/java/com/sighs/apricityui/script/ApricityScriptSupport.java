@@ -17,9 +17,6 @@ import com.sighs.apricityui.ApricityUI;
 public final class ApricityScriptSupport {
     private static volatile Boolean rhinoAvailable;
 
-    private ApricityScriptSupport() {
-    }
-
     public static boolean rhinoAvailable() {
         Boolean available = rhinoAvailable;
         if (available == null) {

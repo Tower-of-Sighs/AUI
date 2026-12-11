@@ -11,9 +11,6 @@ import com.sighs.apricityui.layout.Position;
 public final class DevTools {
     private static final DevToolsController CONTROLLER = new DevToolsController();
 
-    private DevTools() {
-    }
-
     public static boolean isOpen() {
         return CONTROLLER.isOpen();
     }

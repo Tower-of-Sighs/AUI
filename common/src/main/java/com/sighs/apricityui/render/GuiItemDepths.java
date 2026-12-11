@@ -12,9 +12,6 @@ public final class GuiItemDepths {
             + (SCREEN_ITEM_DECORATION_Z - SCREEN_ITEM_MODEL_Z);
     public static final float FLAT_DOCUMENT_LAYER_STEP = SCREEN_FLOATING_ITEM_DECORATION_Z + 1.0F;
 
-    private GuiItemDepths() {
-    }
-
     public static float foregroundZ(float decorationZ, boolean accumulateDepth) {
         if (accumulateDepth) return 0.0F;
         return decorationZ + (SCREEN_ITEM_FOREGROUND_Z - SCREEN_ITEM_DECORATION_Z);

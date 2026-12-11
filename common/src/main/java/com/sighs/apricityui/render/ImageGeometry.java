@@ -5,9 +5,6 @@ import com.sighs.apricityui.layout.Layout;
 import java.util.Locale;
 
 public final class ImageGeometry {
-    private ImageGeometry() {
-    }
-
     public static Rect resolveObjectFitRect(String fitValue, String positionValue,
                                             float boxX, float boxY, float boxW, float boxH,
                                             int intrinsicW, int intrinsicH) {

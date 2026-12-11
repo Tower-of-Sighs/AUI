@@ -11,9 +11,6 @@ import com.mojang.blaze3d.platform.NativeImage;
  * 逐像素实现的 target 在 {@code prepareCommonSources} 里排除本文件并给出同名版本。</p>
  */
 public final class ImageRegionCopy {
-    private ImageRegionCopy() {
-    }
-
     public static void copy(NativeImage source, NativeImage target,
                             int srcX, int srcY, int dstX, int dstY,
                             int width, int height, boolean flipX, boolean flipY) {

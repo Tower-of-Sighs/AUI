@@ -1,5 +1,6 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.dev.perf.PageOpenTiming;
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
@@ -11,6 +12,7 @@ import com.sighs.apricityui.render.RenderBatchStats;
 import com.sighs.apricityui.render.TransformFrameCache;
 import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.style.StyleFrameCache;
+import com.sighs.apricityui.style.Transition;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -339,20 +341,20 @@ class LayoutLifecycleTest {
         Element grid = document.getElementById("grid");
         grid.getStyle().setProperty("width", "200px");
         document.commitStyleRecalc();
-        com.sighs.apricityui.style.Style end = grid.getRawComputedStyle().clone();
+        Style end = grid.getRawComputedStyle().clone();
         end.transition = "width 1000ms linear -500ms";
-        com.sighs.apricityui.style.Style start = end.clone();
+        Style start = end.clone();
         start.width = "100px";
-        com.sighs.apricityui.style.Transition.create(grid, start, end);
+        Transition.create(grid, start, end);
         try {
             assertFalse(document.commitPendingStyleRecalcForRender(), "only queued geometry, not new styles, should remain");
             assertTrue(frame(document));
             assertEquals(1, RenderBatchStats.lastFullCommits(), "pending layout must not commit before motion and then again after it");
             assertEquals(150, grid.getLayout().getCommittedRectIfValid().getBodyRectSize().width(), 1);
         } finally {
-            com.sighs.apricityui.style.Style stopped = end.clone();
+            Style stopped = end.clone();
             stopped.transition = "none";
-            com.sighs.apricityui.style.Transition.create(grid, end, stopped);
+            Transition.create(grid, end, stopped);
         }
     }
 
@@ -455,7 +457,7 @@ class LayoutLifecycleTest {
     private Document createDeferred(String suffix) {
         String path = "test://layout-lifecycle/" + suffix;
         HTML.putTemple(path, SOURCE);
-        Document document = Document.create(path, (com.sighs.apricityui.dev.perf.PageOpenTiming) null);
+        Document document = Document.create(path, (PageOpenTiming) null);
         assertNotNull(document);
         documents.add(document);
         return document;
@@ -484,7 +486,7 @@ class LayoutLifecycleTest {
         Style end = start.clone();
         end.left = "40px";
         end.transition = "left 1000ms linear -500ms";
-        com.sighs.apricityui.style.Transition.create(absolute, start, end);
+        Transition.create(absolute, start, end);
         try {
             assertTrue(frame(document));
             assertEquals(0, RenderBatchStats.lastFullCommits(),
@@ -496,7 +498,7 @@ class LayoutLifecycleTest {
         } finally {
             Style stopped = end.clone();
             stopped.transition = "none";
-            com.sighs.apricityui.style.Transition.create(absolute, end, stopped);
+            Transition.create(absolute, end, stopped);
         }
     }
 
@@ -542,7 +544,7 @@ class LayoutLifecycleTest {
         Style end = start.clone();
         end.width = "160px";
         end.transition = "width 1000ms linear -500ms";
-        com.sighs.apricityui.style.Transition.create(grid, start, end);
+        Transition.create(grid, start, end);
         try {
             assertTrue(frame(document));
             assertEquals(0, RenderBatchStats.lastSubtreeCommits(),
@@ -551,7 +553,7 @@ class LayoutLifecycleTest {
         } finally {
             Style stopped = end.clone();
             stopped.transition = "none";
-            com.sighs.apricityui.style.Transition.create(grid, end, stopped);
+            Transition.create(grid, end, stopped);
         }
     }
 }

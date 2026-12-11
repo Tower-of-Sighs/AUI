@@ -11,9 +11,6 @@ public final class WorldPaintDepth {
     private static final ThreadLocal<Boolean> FLAT_TRANSFORMS =
             ThreadLocal.withInitial(() -> false);
 
-    private WorldPaintDepth() {
-    }
-
     public static void pushFlatTransforms(boolean flat) {
         FLAT_TRANSFORM_STACK.get().push(FLAT_TRANSFORMS.get());
         FLAT_TRANSFORMS.set(flat);

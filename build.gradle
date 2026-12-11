@@ -1,3 +1,5 @@
+apply from: 'gradle/spotless.gradle'
+
 def targetBuilds = [
         'forge-1.20.1': [directory: 'targets/forge-1.20.1', task: 'buildForge1201'],
         'forge-1.19.2': [directory: 'targets/forge-1.19.2', task: 'buildForge1192'],
@@ -23,19 +25,20 @@ def windowsHost = System.getProperty('os.name').toLowerCase().contains('windows'
 targetBuilds.each { targetName, targetBuild ->
     tasks.register(targetBuild.task, Exec) {
         group = 'build'
+        dependsOn tasks.named('spotlessCheck')
         description = "Builds ${targetName} in its independent Gradle project."
         workingDir file(targetBuild.directory)
         if (windowsHost) {
-            commandLine 'cmd', '/c', 'gradlew.bat', 'build', '--console', 'plain', '--no-daemon'
+            commandLine 'cmd', '/c', 'gradlew.bat', 'build', '-x', 'spotlessCheck', '--console', 'plain', '--no-daemon'
         } else {
-            commandLine 'sh', './gradlew', 'build', '--console', 'plain', '--no-daemon'
+            commandLine 'sh', './gradlew', 'build', '-x', 'spotlessCheck', '--console', 'plain', '--no-daemon'
         }
     }
 }
 
 // common/ is a shared source tree that also compiles standalone
 // (`gradlew -p common build`); the root build orchestrates the target builds.
-tasks.register('build') {
+tasks.named('build') {
     group = 'build'
     description = 'Builds the selected target (defaults to forge-1.20.1).'
 

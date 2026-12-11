@@ -27,6 +27,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraftforge.fml.ModList;
 import org.joml.Matrix4f;
 
 import java.util.UUID;
@@ -38,8 +39,6 @@ public final class ModelRenderService implements AuiModelRenderService {
             .maximumSize(256).expireAfterAccess(15, TimeUnit.MINUTES).build();
     private static final Cache<String, Boolean> WARNINGS = CacheBuilder.newBuilder().maximumSize(256).build();
     private static int generation;
-
-    private ModelRenderService() { }
 
     public static void invalidate() {
         generation++;
@@ -53,7 +52,7 @@ public final class ModelRenderService implements AuiModelRenderService {
             return switch (spec.type()) {
                 case "player" -> new Session(spec, UUID.fromString(spec.source()), null);
                 case "bakedmodel", "gecko" -> {
-                    if (spec.type().equals("gecko") && !net.minecraftforge.fml.ModList.get().isLoaded("geckolib"))
+                    if (spec.type().equals("gecko") && !ModList.get().isLoaded("geckolib"))
                         throw new IllegalArgumentException("GeckoLib is not loaded");
                     ResourceLocation id = ResourceLocation.tryParse(spec.source());
                     if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id))

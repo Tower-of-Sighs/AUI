@@ -1,6 +1,7 @@
 package com.sighs.apricityui.client;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.dev.ResourceManager;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.parser.HTML;
 import net.minecraft.client.Minecraft;
@@ -33,9 +34,6 @@ public final class DevOverlayVerificationRunner {
     private static int ticksSinceOpen;
     private static int stopAtTick = -1;
 
-    private DevOverlayVerificationRunner() {
-    }
-
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
@@ -55,7 +53,7 @@ public final class DevOverlayVerificationRunner {
                 int holdSeconds = readHoldSeconds();
                 stopAtTick = holdSeconds > 0 ? holdSeconds * 20 : -1;
                 ticksSinceOpen = 0;
-                com.sighs.apricityui.dev.ResourceManager.open();
+                ResourceManager.open();
                 ApricityUI.LOGGER.info("[AUI DevOverlay] opened resourceManager holdSeconds={}", holdSeconds);
                 return;
             }

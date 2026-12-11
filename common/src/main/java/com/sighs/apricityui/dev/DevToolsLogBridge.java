@@ -6,6 +6,7 @@ import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.slf4j.Logger;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -29,13 +30,10 @@ public final class DevToolsLogBridge {
     private static final BlockingQueue<ConsoleLog> PENDING = new ArrayBlockingQueue<>(MAX_PENDING_LOGS);
     private static final Object INSTALL_LOCK = new Object();
 
-    private DevToolsLogBridge() {
-    }
-
     /**
      * Installs an additional appender without changing the game's existing logging pipeline.
      */
-    public static void install(org.slf4j.Logger sourceLogger) {
+    public static void install(Logger sourceLogger) {
         if (sourceLogger == null) return;
 
         final String loggerName;

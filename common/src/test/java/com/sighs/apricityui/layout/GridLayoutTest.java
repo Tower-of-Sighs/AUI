@@ -1,5 +1,6 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.behavior.SelectionUnits;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.dom.RenderElement;
@@ -170,7 +171,7 @@ class GridLayoutTest {
         List<Layout.DirectTextLayout> layouts = Layout.computeDirectTextLayouts(g);
         assertEquals(1, layouts.size()); assertTrue(layouts.get(0).lines().size() > 1);
         assertEquals(50, Position.getOffset(child).x, 0.001);
-        assertTrue(com.sighs.apricityui.behavior.SelectionUnits.paintsTextViaRuns(g));
+        assertTrue(SelectionUnits.paintsTextViaRuns(g));
     }
     @Test void minContentRespectsUnbreakableWordsAndNoWrap() {
         Element g = grid("grid-template-columns:min-content max-content;font-size:12px;line-height:14px;justify-content:start");

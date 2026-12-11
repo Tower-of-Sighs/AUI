@@ -10,9 +10,6 @@ import java.lang.reflect.Method;
 
 public final class ReflectionUtil {
 
-    private ReflectionUtil() {
-    }
-
     public static <T> Constructor<T> findCanonicalConstructor(Class<T> clazz, Class<?>[] paramTypes) {
         try {
             var ctor = clazz.getDeclaredConstructor(paramTypes);

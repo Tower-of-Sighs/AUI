@@ -1,5 +1,6 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.dom.TextTransform;
 import com.sighs.apricityui.style.*;
 
 import com.sighs.apricityui.init.Element;
@@ -9,9 +10,11 @@ import com.sighs.apricityui.util.TextMetrics;
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.element.Translation;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 
 import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.parser.CSS;
@@ -20,16 +23,13 @@ public final class NormalFlow {
     // FlowState 池：computeFlow 可经子元素位置查询重入，所以用栈式池而非单例。
     // 动画驱动的逐帧布局失效让每个 flow 容器每帧重建 3 个 IdentityHashMap
     // （内部 Object[] 数组重新扩容，JFR 归因约 102MB）；池化后 clear 保容复用。
-    private static final ThreadLocal<java.util.ArrayDeque<FlowState>> FLOW_STATE_POOL =
-            ThreadLocal.withInitial(java.util.ArrayDeque::new);
+    private static final ThreadLocal<ArrayDeque<FlowState>> FLOW_STATE_POOL =
+            ThreadLocal.withInitial(ArrayDeque::new);
 
     private static final ThreadLocal<IdentityHashMap<Element, FloatInput>> FLOAT_INPUTS =
             ThreadLocal.withInitial(IdentityHashMap::new);
     private static final int FLOAT_PROBE = 10;
     private static final FloatInput NO_FLOATS = new FloatInput(List.of(), null);
-
-    private NormalFlow() {
-    }
 
     public static Position computeChildPosition(Element element, Element parent, List<Element> siblings) {
         Box parentBox = Box.of(parent);
@@ -211,7 +211,7 @@ public final class NormalFlow {
         state.floats.clear();
         state.floatInputs.clear();
         state.lineAlignmentOwner = null;
-        java.util.ArrayDeque<FlowState> pool = FLOW_STATE_POOL.get();
+        ArrayDeque<FlowState> pool = FLOW_STATE_POOL.get();
         if (pool.size() < 16) pool.push(state);
     }
 
@@ -335,7 +335,7 @@ public final class NormalFlow {
     }
 
     private static boolean collapsesWhiteSpace(String whiteSpace) {
-        String value = whiteSpace == null ? "normal" : whiteSpace.trim().toLowerCase(java.util.Locale.ROOT);
+        String value = whiteSpace == null ? "normal" : whiteSpace.trim().toLowerCase(Locale.ROOT);
         return !"pre".equals(value) && !"pre-wrap".equals(value) && !"break-spaces".equals(value);
     }
 
@@ -604,7 +604,7 @@ public final class NormalFlow {
         TextMetrics.copyTextForRun(base, text);
         text.color = base.color;
         text.strokeColor = base.strokeColor;
-        text.content = com.sighs.apricityui.dom.TextTransform.apply(normalizeInlineTextFragment(raw, text.whiteSpace), textOwner);
+        text.content = TextTransform.apply(normalizeInlineTextFragment(raw, text.whiteSpace), textOwner);
         if (text.content == null || text.content.isEmpty()) return;
         boolean collapse = collapsesWhiteSpace(text.whiteSpace);
         double height = Math.max(0.000001, text.lineHeight);
@@ -852,7 +852,7 @@ public final class NormalFlow {
         TextMetrics.copyTextForRun(base, text);
         text.color = base.color;
         text.strokeColor = base.strokeColor;
-        text.content = com.sighs.apricityui.dom.TextTransform.apply(
+        text.content = TextTransform.apply(
                 normalizeInlineTextFragment(content, text.whiteSpace), textOwner);
         if (text.content == null || text.content.isEmpty()) return null;
         // CSS：折叠模式下位于行首（cursorX<=0）的空格被移除；折叠后至多一个前导空格。

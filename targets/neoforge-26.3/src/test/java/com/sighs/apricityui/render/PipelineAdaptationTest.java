@@ -2,7 +2,9 @@ package com.sighs.apricityui.render;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Array;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,7 +37,7 @@ class PipelineAdaptationTest {
 
     private Object material() throws Exception {
         Class<?> pipeline = Class.forName(PIPELINE + "RenderPipeline");
-        Object snippets = java.lang.reflect.Array.newInstance(Class.forName(PIPELINE + "RenderPipeline$Snippet"), 0);
+        Object snippets = Array.newInstance(Class.forName(PIPELINE + "RenderPipeline$Snippet"), 0);
         Object builder = call(pipeline, "builder", snippets);
         call(builder, "withLocation", "apricityui/test_material");
         call(builder, "withVertexShader", "core/position_tex_color");
@@ -90,8 +92,8 @@ class PipelineAdaptationTest {
         Object source = material();
         Object format = field("com.mojang.renderpearl.api.GpuFormat", "RGBA16_FLOAT");
         Object adapted = call(PipelineCache.class, "adapt", source, false, format, true, false, null);
-        var originalColors = (java.util.List<?>) call(source, "getColorTargetStates");
-        var colors = (java.util.List<?>) call(adapted, "getColorTargetStates");
+        var originalColors = (List<?>) call(source, "getColorTargetStates");
+        var colors = (List<?>) call(adapted, "getColorTargetStates");
         assertEquals(format, call(colors.getFirst(), "format"));
         assertEquals(call(originalColors.getFirst(), "blendFunction"), call(colors.getFirst(), "blendFunction"));
         assertEquals(call(originalColors.getFirst(), "writeMask"), call(colors.getFirst(), "writeMask"));

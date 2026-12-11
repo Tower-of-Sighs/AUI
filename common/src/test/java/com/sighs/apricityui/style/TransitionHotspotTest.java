@@ -2,6 +2,7 @@ package com.sighs.apricityui.style;
 
 import com.sighs.apricityui.element.Canvas;
 import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
 import org.junit.jupiter.api.Test;
@@ -123,7 +124,7 @@ class TransitionHotspotTest {
         }
     }
 
-    private static void cancel(com.sighs.apricityui.init.Element element, Style style) {
+    private static void cancel(Element element, Style style) {
         Style stopped = style.clone();
         stopped.transition = "none";
         Transition.create(element, style, stopped);

@@ -1,8 +1,10 @@
 package com.sighs.apricityui.webview;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -61,9 +63,6 @@ public final class WebViewNative {
         AVAILABLE = loaded;
         UNAVAILABLE_REASON = reason;
         BROWSER_VERSION = version;
-    }
-
-    private WebViewNative() {
     }
 
     /**
@@ -157,7 +156,7 @@ public final class WebViewNative {
     }
 
     private static byte[] readFully(InputStream input) throws IOException {
-        java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream(1 << 17);
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream(1 << 17);
         byte[] chunk = new byte[8192];
         int read;
         while ((read = input.read(chunk)) > 0) {
@@ -287,7 +286,7 @@ public final class WebViewNative {
      * @return a little-endian view of the shared block, or null when the backend has no
      * stream; see {@code native/webview/src/frame_channel.h} for the layout.
      */
-    public static java.nio.ByteBuffer mapChannel(long handle) {
+    public static ByteBuffer mapChannel(long handle) {
         if (!AVAILABLE || handle == 0L) {
             return null;
         }
@@ -377,7 +376,7 @@ public final class WebViewNative {
 
     private static native void nEval(long handle, String script);
 
-    private static native java.nio.ByteBuffer nMapChannel(long handle);
+    private static native ByteBuffer nMapChannel(long handle);
 
     private interface NativeCall {
         void invoke();

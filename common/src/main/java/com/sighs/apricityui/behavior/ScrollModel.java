@@ -2,9 +2,11 @@ package com.sighs.apricityui.behavior;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.event.MouseEvent;
+import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.CommittedGeometry;
 import com.sighs.apricityui.render.Graph;
+import com.sighs.apricityui.render.Operation;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.layout.ScrollLayout;
@@ -444,10 +446,10 @@ public final class ScrollModel {
     private int scrollbarTrackColor() {
         String declared = pseudoValue(PseudoElement.SCROLLBAR_TRACK, "backgroundColor", null);
         if (declared == null) {
-            declared = com.sighs.apricityui.style.Interaction.scrollbarTrackColor(
+            declared = Interaction.scrollbarTrackColor(
                     owner.getComputedStyle().scrollbarColor);
         }
-        return declared == null ? SCROLLBAR_DEFAULT_TRACK_COLOR : com.sighs.apricityui.parser.Color.parse(declared);
+        return declared == null ? SCROLLBAR_DEFAULT_TRACK_COLOR : Color.parse(declared);
     }
 
     /**
@@ -464,10 +466,10 @@ public final class ScrollModel {
             declared = pseudoValue(PseudoElement.SCROLLBAR_THUMB, "backgroundColor", null);
         }
         if (declared == null) {
-            declared = com.sighs.apricityui.style.Interaction.scrollbarThumbColor(
+            declared = Interaction.scrollbarThumbColor(
                     owner.getComputedStyle().scrollbarColor);
         }
-        return declared == null ? SCROLLBAR_DEFAULT_THUMB_COLOR : com.sighs.apricityui.parser.Color.parse(declared);
+        return declared == null ? SCROLLBAR_DEFAULT_THUMB_COLOR : Color.parse(declared);
     }
 
     /**
@@ -488,8 +490,8 @@ public final class ScrollModel {
      */
     public boolean isThumbHovered() {
         if (owner.document == null) return false;
-        Position mouse = com.sighs.apricityui.render.Operation.getMousePosition();
-        if (mouse == null) mouse = com.sighs.apricityui.render.Operation.getMousePositionDirectly();
+        Position mouse = Operation.getMousePosition();
+        if (mouse == null) mouse = Operation.getMousePositionDirectly();
         if (mouse == null) return false;
         Position local = owner.document.screenToDocumentPosition(mouse);
         if (local == null) return false;

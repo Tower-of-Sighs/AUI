@@ -1,5 +1,6 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricityui.behavior.richtext.RichTextEditing;
 import com.sighs.apricityui.behavior.richtext.RichTextSelection;
 import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.event.MouseEvent;
@@ -75,8 +76,8 @@ class RichTextClickTest {
         Position pp = Rect.of(p2).getContentPosition();
         double y = pp.y + Text.of(p2).lineHeight / 2.0;
         double x = pp.x + Text.measureLine(Text.of(p2), "hello") + 1;
-        com.sighs.apricityui.event.MouseEvent.dispatchToTarget(
-                new com.sighs.apricityui.event.MouseEvent("mousedown", new Position(x, y), 0), document, p2);
+        MouseEvent.dispatchToTarget(
+                new MouseEvent("mousedown", new Position(x, y), 0), document, p2);
 
         RichTextSelection selection = document.getRichTextSelection();
         assertTrue(selection != null && selection.hasAnchor(), "mousedown on p must set selection");
@@ -120,7 +121,7 @@ class RichTextClickTest {
         assertTrue(inRich, "click anchor unit must be inside the RichText tree");
 
         // 字符输入：直接变换（真实键盘路径经 Operation.onCharTyped,依赖全局注册）
-        boolean inserted = com.sighs.apricityui.behavior.richtext.RichTextEditing.insertText(rich, "x");
+        boolean inserted = RichTextEditing.insertText(rich, "x");
         assertTrue(inserted, "insertText must succeed");
         assertTrue(rich.getTextContent().contains("hellox"), "typed char inserted, content=" + rich.getTextContent());
     }

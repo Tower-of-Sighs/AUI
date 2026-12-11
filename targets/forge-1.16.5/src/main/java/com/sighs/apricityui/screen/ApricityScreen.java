@@ -1,11 +1,15 @@
 package com.sighs.apricityui.screen;
 
 import com.mojang.blaze3d.matrix.MatrixStack;
+import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.client.Client;
+import com.sighs.apricityui.dev.resource.ResourcePreviewDialog;
+import com.sighs.apricityui.forge.RenderService;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.dev.perf.PageOpenTiming;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.loader.ClientLoader;
+import com.sighs.apricityui.render.ScreenDocumentCache;
 import com.sighs.apricityui.spi.AuiKeyService;
 import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.render.Base;
@@ -89,7 +93,7 @@ public class ApricityScreen extends Screen implements AuiLinkedScreen {
         if (!loggedInitState) {
             loggedInitState = true;
             ApricityViewport viewport = currentViewport();
-            com.sighs.apricityui.ApricityUI.LOGGER.debug(
+            ApricityUI.LOGGER.debug(
                     "[AUI Screen] init path={} viewport={}x{} doc={} body={} paintList={}",
                     templatePath,
                     viewport.layoutWidth(),
@@ -112,14 +116,14 @@ public class ApricityScreen extends Screen implements AuiLinkedScreen {
     @Override
     public void render(@Nonnull MatrixStack poseStack, int mouseX, int mouseY, float partialTick) {
         FrameTimingHud.beginFrame();
-        try (var state = com.sighs.apricityui.forge.RenderService.INSTANCE.pushFilterRenderState()) {
+        try (var state = RenderService.INSTANCE.pushFilterRenderState()) {
             if (showDefaultBackground) {
                 renderBackground(poseStack);
             }
             if (linkedDocument != null) {
                 if (!loggedRenderState) {
                     loggedRenderState = true;
-                    com.sighs.apricityui.ApricityUI.LOGGER.debug(
+                    ApricityUI.LOGGER.debug(
                             "[AUI Screen] render path={} doc={} body={} paintList={} dirty={}",
                             templatePath,
                             linkedDocument.getUuid(),
@@ -134,14 +138,14 @@ public class ApricityScreen extends Screen implements AuiLinkedScreen {
                     PoseMatrices.scale2D(poseStack, viewport.renderScale(), viewport.renderScale());
                     Mask.pushScissorScale(viewport.scissorScale(), poseStack);
                     Base.drawScreenDocument(poseStack, linkedDocument,
-                            com.sighs.apricityui.render.ScreenDocumentCache.attach(linkedDocument));
+                            ScreenDocumentCache.attach(linkedDocument));
                 } finally {
                     Mask.popScissorScale();
                     poseStack.popPose();
                 }
                 Minecraft.getInstance().renderBuffers().bufferSource().endBatch();
             }
-            com.sighs.apricityui.dev.resource.ResourcePreviewDialog.draw(poseStack, linkedDocument);
+            ResourcePreviewDialog.draw(poseStack, linkedDocument);
             Base.drawPersistentScreenDocuments(poseStack, linkedDocument);
             Minecraft.getInstance().renderBuffers().bufferSource().endBatch();
             Cursor.drawPseudoCursor(poseStack);

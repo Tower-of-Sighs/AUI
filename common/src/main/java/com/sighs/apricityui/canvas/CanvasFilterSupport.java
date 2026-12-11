@@ -17,9 +17,6 @@ import com.sighs.apricityui.parser.Color;
 final class CanvasFilterSupport {
     private static final Pattern FILTER_PATTERN = Pattern.compile("([a-zA-Z-]+)\\(([^)]*)\\)");
 
-    private CanvasFilterSupport() {
-    }
-
     static boolean hasFilter(String filter) {
         return filter != null && !filter.isBlank() && !"none".equalsIgnoreCase(filter.trim());
     }
@@ -406,7 +403,7 @@ final class CanvasFilterSupport {
         double offsetX = parts.length > 0 ? parseLength(parts[0]) : 0;
         double offsetY = parts.length > 1 ? parseLength(parts[1]) : 0;
         double blur = parts.length > 2 ? Math.max(0, parseLength(parts[2])) : 0;
-        return new DropShadowSpec(offsetX, offsetY, blur, com.sighs.apricityui.parser.Color.parse(color));
+        return new DropShadowSpec(offsetX, offsetY, blur, Color.parse(color));
     }
 
     private static double clamp(double value, double min, double max) {

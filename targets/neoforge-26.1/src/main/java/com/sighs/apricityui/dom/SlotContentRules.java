@@ -1,9 +1,9 @@
 package com.sighs.apricityui.dom;
 
 import com.sighs.apricityui.ApricityUI;
-import com.sighs.apricityui.element.Ingredient;
-import com.sighs.apricityui.element.Item;
-import com.sighs.apricityui.element.Slot;
+import com.sighs.apricityui.element.AUIIngredient;
+import com.sighs.apricityui.element.AUIItem;
+import com.sighs.apricityui.element.AUISlot;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
@@ -16,25 +16,22 @@ import java.util.ArrayList;
 public final class SlotContentRules {
     private static boolean restoring;
 
-    private SlotContentRules() {
-    }
-
     /**
      * 连接到文档树的运行时插入前校验层级，并按需替换旧内容。
      */
     public static void validateRuntimeInsertion(Node parent, Node child) {
-        if (parent instanceof Slot slot) {
-            if (!(child instanceof Item) && !(child instanceof Ingredient)) throw hierarchy(parent, child);
+        if (parent instanceof AUISlot slot) {
+            if (!(child instanceof AUIItem) && !(child instanceof AUIIngredient)) throw hierarchy(parent, child);
             replaceSlotContent(slot, child);
             return;
         }
-        if (parent instanceof Item) {
+        if (parent instanceof AUIItem) {
             if (!(child instanceof TextNode)) throw hierarchy(parent, child);
             return;
         }
-        if (parent instanceof Ingredient ingredient) {
-            if (!(child instanceof Item) && !(child instanceof TextNode)) throw hierarchy(parent, child);
-            if (child instanceof Item) replaceControlledItem(ingredient, child);
+        if (parent instanceof AUIIngredient ingredient) {
+            if (!(child instanceof AUIItem) && !(child instanceof TextNode)) throw hierarchy(parent, child);
+            if (child instanceof AUIItem) replaceControlledItem(ingredient, child);
         }
     }
 
@@ -44,46 +41,46 @@ public final class SlotContentRules {
     public static void normalizeTemplate(Document document) {
         if (document == null) return;
         for (Element element : new ArrayList<>(document.getElements())) {
-            if (element instanceof Slot slot) normalizeSlot(slot, document);
-            else if (element instanceof Ingredient ingredient) normalizeIngredient(ingredient, document);
-            else if (element instanceof Item item) normalizeItem(item, document);
+            if (element instanceof AUISlot slot) normalizeSlot(slot, document);
+            else if (element instanceof AUIIngredient ingredient) normalizeIngredient(ingredient, document);
+            else if (element instanceof AUIItem item) normalizeItem(item, document);
         }
     }
 
-    public static Item ensureDirectItem(Slot slot) {
+    public static AUIItem ensureDirectItem(AUISlot slot) {
         if (slot == null) return null;
         for (Node child : slot.childNodes) {
-            if (child instanceof Item item) return item;
+            if (child instanceof AUIItem item) return item;
         }
-        Item item = new Item(slot.document);
+        AUIItem item = new AUIItem(slot.document);
         item.setTextContent("minecraft:air");
         slot.appendChild(item);
         return item;
     }
 
-    public static Item ensureControlledItem(Ingredient ingredient) {
+    public static AUIItem ensureControlledItem(AUIIngredient ingredient) {
         if (ingredient == null) return null;
-        Item existing = findControlledItem(ingredient);
+        AUIItem existing = findControlledItem(ingredient);
         if (existing != null) return existing;
 
-        Item item = new Item(ingredient.document);
+        AUIItem item = new AUIItem(ingredient.document);
         item.setTextContent("minecraft:air");
         ingredient.appendChild(item);
         return item;
     }
 
-    public static Element getSlotContent(Slot slot) {
+    public static Element getSlotContent(AUISlot slot) {
         if (slot == null) return null;
         for (Node child : slot.childNodes) {
-            if (child instanceof Item || child instanceof Ingredient) return (Element) child;
+            if (child instanceof AUIItem || child instanceof AUIIngredient) return (Element) child;
         }
         return null;
     }
 
-    public static Item getDisplayItem(Slot slot) {
+    public static AUIItem getDisplayItem(AUISlot slot) {
         Element content = getSlotContent(slot);
-        if (content instanceof Item item) return item;
-        if (content instanceof Ingredient ingredient) return findControlledItem(ingredient);
+        if (content instanceof AUIItem item) return item;
+        if (content instanceof AUIIngredient ingredient) return findControlledItem(ingredient);
         return null;
     }
 
@@ -91,18 +88,18 @@ public final class SlotContentRules {
      * 片段插入会一次性附加多个节点；完成后收敛为允许的直接子节点集合。
      */
     public static void normalizeRuntimeChildren(Node parent) {
-        if (parent instanceof Slot slot) normalizeSlot(slot, slot.document);
-        else if (parent instanceof Ingredient ingredient) normalizeIngredient(ingredient, ingredient.document);
-        else if (parent instanceof Item item) normalizeItem(item, item.document);
+        if (parent instanceof AUISlot slot) normalizeSlot(slot, slot.document);
+        else if (parent instanceof AUIIngredient ingredient) normalizeIngredient(ingredient, ingredient.document);
+        else if (parent instanceof AUIItem item) normalizeItem(item, item.document);
     }
 
     public static void restoreRequiredContent(Node parent) {
         if (restoring) return;
         try {
             restoring = true;
-            if (parent instanceof Slot slot && getSlotContent(slot) == null) {
+            if (parent instanceof AUISlot slot && getSlotContent(slot) == null) {
                 ensureDirectItem(slot);
-            } else if (parent instanceof Ingredient ingredient && findControlledItem(ingredient) == null) {
+            } else if (parent instanceof AUIIngredient ingredient && findControlledItem(ingredient) == null) {
                 ensureControlledItem(ingredient);
             }
         } finally {
@@ -110,7 +107,7 @@ public final class SlotContentRules {
         }
     }
 
-    private static void normalizeSlot(Slot slot, Document document) {
+    private static void normalizeSlot(AUISlot slot, Document document) {
         Element keep = getSlotContent(slot);
         for (Node child : new ArrayList<>(slot.childNodes)) {
             if (child == keep) continue;
@@ -120,8 +117,8 @@ public final class SlotContentRules {
         if (keep == null) ensureDirectItem(slot);
     }
 
-    private static void normalizeIngredient(Ingredient ingredient, Document document) {
-        Item keep = findControlledItem(ingredient);
+    private static void normalizeIngredient(AUIIngredient ingredient, Document document) {
+        AUIItem keep = findControlledItem(ingredient);
         if (keep == null) keep = ensureControlledItem(ingredient);
 
         boolean sourceTextPresent = false;
@@ -145,7 +142,7 @@ public final class SlotContentRules {
         }
     }
 
-    private static void normalizeItem(Item item, Document document) {
+    private static void normalizeItem(AUIItem item, Document document) {
         boolean textFound = false;
         for (Node child : new ArrayList<>(item.childNodes)) {
             if (child instanceof TextNode && !textFound) {
@@ -157,14 +154,14 @@ public final class SlotContentRules {
         }
     }
 
-    private static Item findControlledItem(Ingredient ingredient) {
+    private static AUIItem findControlledItem(AUIIngredient ingredient) {
         for (Node child : ingredient.childNodes) {
-            if (child instanceof Item item) return item;
+            if (child instanceof AUIItem item) return item;
         }
         return null;
     }
 
-    private static void replaceSlotContent(Slot slot, Node incoming) {
+    private static void replaceSlotContent(AUISlot slot, Node incoming) {
         boolean previous = restoring;
         restoring = true;
         try {
@@ -176,12 +173,12 @@ public final class SlotContentRules {
         }
     }
 
-    private static void replaceControlledItem(Ingredient ingredient, Node incoming) {
+    private static void replaceControlledItem(AUIIngredient ingredient, Node incoming) {
         boolean previous = restoring;
         restoring = true;
         try {
             for (Node child : new ArrayList<>(ingredient.childNodes)) {
-                if (child instanceof Item && child != incoming) child.remove();
+                if (child instanceof AUIItem && child != incoming) child.remove();
             }
         } finally {
             restoring = previous;

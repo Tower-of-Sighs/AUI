@@ -11,6 +11,8 @@ import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.spi.AuiModelRenderRequest;
 import com.sighs.apricityui.spi.AuiModelRenderService;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -21,6 +23,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -29,6 +32,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.joml.Matrix4f;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 public final class ModelRenderService implements AuiModelRenderService {
@@ -37,8 +41,6 @@ public final class ModelRenderService implements AuiModelRenderService {
             .maximumSize(256).expireAfterAccess(15, TimeUnit.MINUTES).build();
     private static final Cache<String, Boolean> WARNINGS = CacheBuilder.newBuilder().maximumSize(256).build();
     private static int generation;
-
-    private ModelRenderService() { }
 
     public static void invalidate() {
         generation++;
@@ -52,7 +54,7 @@ public final class ModelRenderService implements AuiModelRenderService {
             return switch (spec.type()) {
                 case "player" -> new Session(spec, UUID.fromString(spec.source()), null);
                 case "bakedmodel", "gecko" -> {
-                    if (spec.type().equals("gecko") && !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("geckolib"))
+                    if (spec.type().equals("gecko") && !FabricLoader.getInstance().isModLoaded("geckolib"))
                         throw new IllegalArgumentException("GeckoLib is not loaded");
                     ResourceLocation id = ResourceLocation.tryParse(spec.source());
                     if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id))
@@ -81,15 +83,15 @@ public final class ModelRenderService implements AuiModelRenderService {
         Skin(UUID uuid) {
             var fallback = DefaultPlayerSkin.get(uuid);
             texture = fallback.texture();
-            slim = fallback.model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+            slim = fallback.model() == PlayerSkin.Model.SLIM;
             Minecraft client = Minecraft.getInstance();
-            java.util.concurrent.CompletableFuture.supplyAsync(
-                    () -> client.getMinecraftSessionService().fetchProfile(uuid, true), net.minecraft.Util.backgroundExecutor())
+            CompletableFuture.supplyAsync(
+                    () -> client.getMinecraftSessionService().fetchProfile(uuid, true), Util.backgroundExecutor())
                     .thenCompose(profile -> client.getSkinManager().getOrLoad(
                             profile == null ? new GameProfile(uuid, "") : profile.profile()))
                     .thenAcceptAsync(loaded -> {
                         texture = loaded.texture();
-                        slim = loaded.model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+                        slim = loaded.model() == PlayerSkin.Model.SLIM;
                         revision++;
                     }, client).exceptionally(failure -> null);
         }

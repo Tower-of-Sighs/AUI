@@ -9,6 +9,7 @@ import com.sighs.apricityui.spi.FboHandle;
 import com.sighs.apricityui.style.MaskImage;
 import com.sighs.apricityui.viewport.ApricityViewport;
 
+import java.util.Locale;
 import java.util.Set;
 
 public final class ScreenDocumentCache implements DocumentPaintCache, AutoCloseable {
@@ -136,7 +137,7 @@ public final class ScreenDocumentCache implements DocumentPaintCache, AutoClosea
         if (document == null || document.getPaintList().isEmpty()) return false;
         for (Element element : document.getElements()) {
             if (!element.isConnected() || !SAFE_TYPES.contains(element.getClass().getName())) return false;
-            String tag = element.tagName == null ? "" : element.tagName.toUpperCase(java.util.Locale.ROOT);
+            String tag = element.tagName == null ? "" : element.tagName.toUpperCase(Locale.ROOT);
             if (!SAFE_TAGS.contains(tag)) return false;
             var style = element.getRawComputedStyle();
             if (style == null || !isDefaultOpacity(style.opacity) || !"standard".equalsIgnoreCase(style.dynamicRangeLimit)

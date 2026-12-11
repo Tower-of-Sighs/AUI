@@ -1,6 +1,7 @@
 package com.sighs.apricityui.container.datasource;
 
 import com.sighs.apricityui.container.filter.FilterUtil;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
@@ -27,7 +28,7 @@ public final class FilterableSlotItemHandler extends SlotItemHandler {
     }
 
     @Override
-    public boolean mayPickup(net.minecraft.world.entity.player.Player player) {
+    public boolean mayPickup(Player player) {
         return super.mayPickup(player);
     }
 }

@@ -12,9 +12,6 @@ import com.sighs.apricityui.parser.JS;
  * 依赖 Element 的 {@code selectedState}（包内可见）与公开访问器。
  */
 public final class SelectModel {
-    private SelectModel() {
-    }
-
     public static List<Element> getOptionChildren(Element select) {
         if (!"SELECT".equalsIgnoreCase(select.tagName)) return List.of();
         ArrayList<Element> options = new ArrayList<>();

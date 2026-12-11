@@ -1,6 +1,7 @@
 package com.sighs.apricityui.startup;
 
 import com.sighs.apricityui.spi.AuiServices;
+import com.sighs.apricityui.webview.StartupLoadingOverlay;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,9 +19,6 @@ public final class StartupHooks {
     private static final List<Method> HOOKS = new ArrayList<>();
 
     private static volatile StartupContext CONTEXT;
-
-    private StartupHooks() {
-    }
 
     public static StartupContext context() {
         StartupContext existing = CONTEXT;
@@ -40,7 +38,7 @@ public final class StartupHooks {
             return;
         }
 
-        com.sighs.apricityui.webview.StartupLoadingOverlay.runOnceOnFirstDraw(StartupHooks::raiseScriptStartup);
+        StartupLoadingOverlay.runOnceOnFirstDraw(StartupHooks::raiseScriptStartup);
         final long startedNanos = System.nanoTime();
         discover();
         if (HOOKS.isEmpty()) {

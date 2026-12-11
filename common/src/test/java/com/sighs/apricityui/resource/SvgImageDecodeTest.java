@@ -9,6 +9,7 @@ import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -19,7 +20,7 @@ class SvgImageDecodeTest {
 
     @Test
     void recipeIconsDecodeAtTheirPixelDimensions() throws Exception {
-        var expected = java.util.Map.of(
+        var expected = Map.of(
                 "arrow.svg", new int[]{22, 15},
                 "flame.svg", new int[]{13, 13},
                 "slot.svg", new int[]{18, 18});

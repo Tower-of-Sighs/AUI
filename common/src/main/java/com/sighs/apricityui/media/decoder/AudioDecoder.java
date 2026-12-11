@@ -1,20 +1,18 @@
 package com.sighs.apricityui.media.decoder;
 
 import com.sighs.apricityui.media.DecodedAudio;
+import java.util.Locale;
 
 /**
  * 音频解码器入口：按扩展名分发到具体格式解码器。
  */
 public final class AudioDecoder {
-    private AudioDecoder() {
-    }
-
     /**
      * 解码失败返回 null（调用方负责记日志/标失败，原因可用 {@link #rejectionReason} 诊断）。
      */
     public static DecodedAudio decode(String path, byte[] bytes) {
         if (bytes == null || bytes.length == 0) return null;
-        String lower = path == null ? "" : path.toLowerCase(java.util.Locale.ROOT);
+        String lower = path == null ? "" : path.toLowerCase(Locale.ROOT);
         try {
             if (lower.endsWith(".wav")) return WavDecoder.decode(bytes);
             if (lower.endsWith(".ogg")) return OggVorbisDecoder.decode(bytes);
@@ -37,7 +35,7 @@ public final class AudioDecoder {
      */
     public static String rejectionReason(String path, byte[] bytes) {
         if (bytes == null || bytes.length == 0) return "文件为空或读取失败";
-        String lower = path == null ? "" : path.toLowerCase(java.util.Locale.ROOT);
+        String lower = path == null ? "" : path.toLowerCase(Locale.ROOT);
         boolean wavExt = lower.endsWith(".wav");
         boolean oggExt = lower.endsWith(".ogg");
         boolean riffMagic = bytes.length >= 4 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F';

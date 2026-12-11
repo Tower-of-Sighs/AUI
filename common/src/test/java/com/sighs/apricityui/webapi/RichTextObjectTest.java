@@ -50,7 +50,7 @@ class RichTextObjectTest {
 
         // 扁平化文本：img 占据一个对象替换符
         assertEquals("a\uFFFCb",
-                com.sighs.apricityui.behavior.SelectionUnits.flattenedSelectableText(rich));
+                SelectionUnits.flattenedSelectableText(rich));
         // 原始文本不含哨兵
         assertEquals("ab", rich.getTextContent());
     }
@@ -176,7 +176,7 @@ class RichTextObjectTest {
         selection.setCollapsed(rich, 2); // 对象后
 
         assertTrue(RichTextEditing.pasteHtml(rich, "<img src=\"y.png\">"));
-        assertEquals("a\uFFFC\uFFFCb", com.sighs.apricityui.behavior.SelectionUnits.flattenedSelectableText(rich));
+        assertEquals("a\uFFFC\uFFFCb", SelectionUnits.flattenedSelectableText(rich));
         boolean hasImage = rich.getChildNodes().stream().anyMatch(node ->
                 node instanceof Element img && "IMG".equals(img.tagName)
                         && "y.png".equals(img.getAttribute("src")));
@@ -201,13 +201,13 @@ class RichTextObjectTest {
 
         // 把 img（哨兵 1）移到末尾（目标 3 → 删除后插入 2）
         assertTrue(RichTextEditing.moveObject(rich, image(rich), 3));
-        assertEquals("ab\uFFFC", com.sighs.apricityui.behavior.SelectionUnits.flattenedSelectableText(rich));
+        assertEquals("ab\uFFFC", SelectionUnits.flattenedSelectableText(rich));
         assertEquals(3, selection.getAnchorOffset());
 
         // moveObject 记录两个操作（deleteHtml + insertHtml）：两次 undo 完全恢复
         assertTrue(RichTextEditing.undo(rich));
         assertTrue(RichTextEditing.undo(rich));
-        assertEquals("a\uFFFCb", com.sighs.apricityui.behavior.SelectionUnits.flattenedSelectableText(rich));
+        assertEquals("a\uFFFCb", SelectionUnits.flattenedSelectableText(rich));
         assertTrue(rich.getChildNodes().get(1) instanceof Element
                 && "IMG".equals(((Element) rich.getChildNodes().get(1)).tagName));
     }
@@ -222,10 +222,10 @@ class RichTextObjectTest {
             Document document = document();
             RichText rich = (RichText) document.createHTML(
                     "<div contenteditable style=\"width: 320px; height: 80px;\">a<" + tag + "></" + tag + ">b</div>");
-            assertTrue(com.sighs.apricityui.behavior.SelectionUnits.isAtomicObject(
+            assertTrue(SelectionUnits.isAtomicObject(
                     (Element) rich.getChildNodes().get(1)), tag + " is atomic");
             assertEquals("a\uFFFCb",
-                    com.sighs.apricityui.behavior.SelectionUnits.flattenedSelectableText(rich),
+                    SelectionUnits.flattenedSelectableText(rich),
                     tag + " occupies one atomic unit");
 
             // 删除 + undo 恢复
@@ -235,7 +235,7 @@ class RichTextObjectTest {
             assertEquals("ab", rich.getTextContent(), tag + " removed");
             assertTrue(RichTextEditing.undo(rich), tag + " undo");
             assertEquals("a\uFFFCb",
-                    com.sighs.apricityui.behavior.SelectionUnits.flattenedSelectableText(rich),
+                    SelectionUnits.flattenedSelectableText(rich),
                     tag + " restored");
 
             // 复制含对象

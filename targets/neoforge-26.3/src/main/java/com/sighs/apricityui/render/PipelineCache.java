@@ -109,9 +109,6 @@ public final class PipelineCache {
                             boolean hasDepth, boolean hasStencil, StencilTest stencil) {
     }
 
-    private PipelineCache() {
-    }
-
     public static RenderPipeline pipeline(VertexFormat format, PrimitiveTopology mode,
                                           boolean depthTest, int depthFunc, boolean depthMask,
                                           boolean blend, int srcRgb, int dstRgb, int srcAlpha, int dstAlpha,

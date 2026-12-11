@@ -2,9 +2,6 @@ package com.sighs.apricityui.render;
 
 import net.minecraft.client.renderer.texture.NativeImage;
 public final class ImageRegionCopy {
-    private ImageRegionCopy() {
-    }
-
     public static void copy(NativeImage source, NativeImage target,
                             int srcX, int srcY, int dstX, int dstY,
                             int width, int height, boolean flipX, boolean flipY) {

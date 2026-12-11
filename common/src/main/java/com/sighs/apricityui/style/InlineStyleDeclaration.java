@@ -19,9 +19,6 @@ public final class InlineStyleDeclaration {
     private static final int NORMALIZE_CACHE_LIMIT = 4096;
     private static final ConcurrentHashMap<String, String> NORMALIZE_CACHE = new ConcurrentHashMap<>();
 
-    private InlineStyleDeclaration() {
-    }
-
     public static LinkedHashMap<String, String> parse(String source) {
         LinkedHashMap<String, String> declarations = new LinkedHashMap<>();
         for (Entry entry : parseEntries(source)) {

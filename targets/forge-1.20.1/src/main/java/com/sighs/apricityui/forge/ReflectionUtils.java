@@ -7,6 +7,7 @@ import net.minecraftforge.forgespi.language.ModFileScanData;
 import javax.annotation.Nullable;
 import java.lang.annotation.Annotation;
 import java.lang.annotation.ElementType;
+import java.lang.reflect.Type;
 import java.lang.reflect.*;
 import java.util.Map;
 import java.util.LinkedHashSet;

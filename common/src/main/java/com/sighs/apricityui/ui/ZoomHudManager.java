@@ -36,9 +36,6 @@ public final class ZoomHudManager {
     private static boolean visible;
     private static boolean hovering;
 
-    private ZoomHudManager() {
-    }
-
     /**
      * 在最近一次缩放后调用；重复调用会刷新百分比并延长显示时间。
      */

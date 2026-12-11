@@ -6,8 +6,12 @@ import com.sighs.apricityui.parser.HTML;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
+import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -134,7 +138,7 @@ class ElementTreeUpdateElementIndexTest {
         Document document = indexedDocument();
         Element target = append(document, "target");
         document.getTree().rebuildFromRoot(document.documentElement);
-        target.uuid = java.util.UUID.randomUUID();
+        target.uuid = UUID.randomUUID();
         // removeAll must remove every occurrence, including a live-list duplicate.
         document.getElements().add(0, target);
 
@@ -150,7 +154,7 @@ class ElementTreeUpdateElementIndexTest {
         Element changed = append(document, "changed");
         Element nulled = append(document, "nulled");
         document.getTree().rebuildFromRoot(document.documentElement);
-        changed.uuid = java.util.UUID.randomUUID();
+        changed.uuid = UUID.randomUUID();
         nulled.uuid = null;
         document.getElements().add(0, changed);
 
@@ -185,13 +189,13 @@ class ElementTreeUpdateElementIndexTest {
         later.uuid = first.uuid;
         document.getTree().rebuildFromRoot(document.documentElement);
         ArrayList<Element> elements = document.getElements();
-        elements.sort(java.util.Comparator.comparing((Element element) -> element.tagName).reversed());
+        elements.sort(Comparator.comparing((Element element) -> element.tagName).reversed());
         Element replacement = replacementFor(first);
         document.updateElement(replacement);
         assertSame(later, elements.get(elements.indexOf(later)));
         assertEquals(-1, elements.indexOf(first));
 
-        elements.subList(0, elements.size()).sort(java.util.Comparator.comparing((Element element) -> element.tagName));
+        elements.subList(0, elements.size()).sort(Comparator.comparing((Element element) -> element.tagName));
         Element lastReplacement = replacementFor(first);
         document.updateElement(lastReplacement);
         assertEquals(-1, elements.indexOf(later));
@@ -200,7 +204,7 @@ class ElementTreeUpdateElementIndexTest {
 
     @Test
     void trackedMutationsRefreshIdentityMembershipForInitialization() {
-        List<java.util.function.BiConsumer<ArrayList<Element>, Element>> mutations = List.of(
+        List<BiConsumer<ArrayList<Element>, Element>> mutations = List.of(
                 (list, value) -> list.set(1, value),
                 (list, value) -> list.replaceAll(old -> old == list.get(1) ? value : old),
                 (list, value) -> list.subList(1, 2).set(0, value),
@@ -240,7 +244,7 @@ class ElementTreeUpdateElementIndexTest {
     void trustedAppendsAndInitializationsDoNotRebuildTheIdentityIndex() throws Exception {
         Document document = indexedDocument();
         ElementTree tree = document.getTree();
-        java.lang.reflect.Field rebuildCount = ElementTree.class.getDeclaredField("elementIndexRebuildCount");
+        Field rebuildCount = ElementTree.class.getDeclaredField("elementIndexRebuildCount");
         rebuildCount.setAccessible(true);
         int before = rebuildCount.getInt(tree);
 
@@ -253,8 +257,8 @@ class ElementTreeUpdateElementIndexTest {
         document.body.childNodes.add(secondOrigin);
         tree.rebuildFromRoot(document.documentElement);
         int afterRebuild = rebuildCount.getInt(tree);
-        origin.uuid = java.util.UUID.randomUUID();
-        secondOrigin.uuid = java.util.UUID.randomUUID();
+        origin.uuid = UUID.randomUUID();
+        secondOrigin.uuid = UUID.randomUUID();
         Element.init(origin);
         Element.init(secondOrigin);
         assertEquals(afterRebuild, rebuildCount.getInt(tree));
@@ -287,7 +291,7 @@ class ElementTreeUpdateElementIndexTest {
         // Register a raw origin without appendChild eagerly specializing it.
         document.body.childNodes.add(origin);
         document.getTree().rebuildFromRoot(document.documentElement);
-        origin.uuid = java.util.UUID.randomUUID();
+        origin.uuid = UUID.randomUUID();
 
         Element initialized = Element.init(origin);
 
@@ -309,7 +313,7 @@ class ElementTreeUpdateElementIndexTest {
     }
 
     private Document indexedDocument() {
-        String path = "test://element-tree-index/" + java.util.UUID.randomUUID();
+        String path = "test://element-tree-index/" + UUID.randomUUID();
         HTML.putTemple(path, "<html><head></head><body></body></html>");
         document = Document.create(path);
         return document;

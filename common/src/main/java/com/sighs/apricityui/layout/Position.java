@@ -5,7 +5,9 @@ import com.sighs.apricityui.style.*;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.style.Style;
 
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 
 public class Position {
     public static final Position ZERO = new Position(0, 0);
@@ -67,7 +69,7 @@ public class Position {
         return forRender(element, null, false);
     }
 
-    static Position forRender(Element element, java.util.IdentityHashMap<Element, Position> sticky, boolean skipOwnSticky) {
+    static Position forRender(Element element, IdentityHashMap<Element, Position> sticky, boolean skipOwnSticky) {
         if (element == null) return ZERO;
         double x = 0.0;
         double y = 0.0;
@@ -93,7 +95,7 @@ public class Position {
             }
             if ((!skippingMargins || e == resumeMarginAt) && !(skipOwnSticky && e == element)
                     && StickyPosition.hasInsets(e)) {
-                if (sticky == null) sticky = new java.util.IdentityHashMap<>();
+                if (sticky == null) sticky = new IdentityHashMap<>();
                 Position shift = sticky.get(e);
                 if (shift == null) {
                     shift = StickyPosition.offset(e, sticky);
@@ -160,7 +162,7 @@ public class Position {
         for (Element e = element == null ? null : element.parentElement; e != null; e = e.parentElement) {
             String position = e.getComputedStyle().position;
             if (position == null) continue;
-            String value = position.trim().toLowerCase(java.util.Locale.ROOT);
+            String value = position.trim().toLowerCase(Locale.ROOT);
             if (!value.isEmpty() && !"static".equals(value) && !"unset".equals(value)) return e;
         }
         return null;

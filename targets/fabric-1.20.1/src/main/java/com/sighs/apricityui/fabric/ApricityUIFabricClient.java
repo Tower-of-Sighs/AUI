@@ -3,6 +3,8 @@ package com.sighs.apricityui.fabric;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.client.Client;
 import com.sighs.apricityui.dom.expander.RecipeExpander;
+import com.sighs.apricityui.loader.ClientLoader;
+import com.sighs.apricityui.model.ModelRenderService;
 import com.sighs.apricityui.registry.ApricityUIRegistry;
 import com.sighs.apricityui.registry.ClientMenuScreens;
 import com.sighs.apricityui.registry.Keybindings;
@@ -61,9 +63,9 @@ public final class ApricityUIFabricClient implements ClientModInitializer {
 
             @Override
             public void onResourceManagerReload(ResourceManager resourceManager) {
-                com.sighs.apricityui.model.ModelRenderService.invalidate();
+                ModelRenderService.invalidate();
                 RecipeExpander.clearCache();
-                Minecraft.getInstance().execute(com.sighs.apricityui.loader.ClientLoader::reloadResources);
+                Minecraft.getInstance().execute(ClientLoader::reloadResources);
             }
         });
     }

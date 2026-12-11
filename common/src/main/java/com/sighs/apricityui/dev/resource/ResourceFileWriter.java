@@ -15,9 +15,6 @@ import com.sighs.apricityui.parser.HTML;
  * Handles local HTML import and writes created resources under the active resource root.
  */
 public final class ResourceFileWriter {
-    private ResourceFileWriter() {
-    }
-
     public static ImportedFile readHtmlFile(Path source) {
         if (source == null || !Files.isRegularFile(source)) return null;
         String name = source.getFileName() == null ? "" : source.getFileName().toString();

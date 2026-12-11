@@ -3,6 +3,7 @@ package com.sighs.apricityui.init;
 import com.sighs.apricityui.element.Body;
 import com.sighs.apricityui.element.Head;
 import com.sighs.apricityui.element.Html;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.parser.CSS;
 import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.test.TestRuntime;
@@ -32,7 +33,7 @@ class ElementTextAlignmentTest {
         label.setTextContent("Viewport");
         document.body.appendChild(label);
 
-        var lines = com.sighs.apricityui.layout.TextFlowGeometry.of(label).lines();
+        var lines = TextFlowGeometry.of(label).lines();
         assertEquals(1, lines.size());
         assertTrue(lines.get(0).x() > 0, "out-of-flow generated content must not prevent centering");
     }

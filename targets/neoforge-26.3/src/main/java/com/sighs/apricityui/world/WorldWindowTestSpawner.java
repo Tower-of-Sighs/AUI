@@ -2,6 +2,7 @@ package com.sighs.apricityui.world;
 
 import com.sighs.apricityui.ApricityUI;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -17,7 +18,7 @@ public class WorldWindowTestSpawner {
     private static final int TEST_MAX_DISTANCE = 8;
     private static final float TEST_FOLLOW_FACTOR = 0.3f;
     private static WorldWindow lastWindow;
-    private static net.minecraft.client.multiplayer.ClientLevel lastLevel;
+    private static ClientLevel lastLevel;
 
     static boolean shouldReleaseWindow(boolean connected, boolean sameLevel, boolean registered) {
         return !connected || !sameLevel || !registered;

@@ -9,9 +9,6 @@ import com.sighs.apricityui.spi.AuiScriptService;
 public final class FabricScriptService implements AuiScriptService {
     public static final FabricScriptService INSTANCE = new FabricScriptService();
 
-    private FabricScriptService() {
-    }
-
     public void eval(String code, Event event, String source) {
     }
 

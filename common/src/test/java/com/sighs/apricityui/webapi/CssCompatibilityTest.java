@@ -2,7 +2,9 @@ package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.NormalFlow;
 import com.sighs.apricityui.parser.Selector;
+import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.style.StyleFrameCache;
 import com.sighs.apricityui.init.Window;
@@ -26,6 +28,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -360,7 +363,7 @@ class CssCompatibilityTest {
         java.awt.Font resolved = Font.resolveBaseFont("Rajdhani, sans-serif");
 
         assertNotNull(resolved);
-        assertNotEquals("Dialog", resolved.getFamily(java.util.Locale.ROOT));
+        assertNotEquals("Dialog", resolved.getFamily(Locale.ROOT));
     }
 
     @Test
@@ -418,7 +421,7 @@ class CssCompatibilityTest {
 
     @Test
     void commaGroupedClassSelectorsApplyToEachClass() throws Exception {
-        HashMap<String, java.util.Map<String, CSS.Declaration>> cache = new HashMap<>();
+        HashMap<String, Map<String, CSS.Declaration>> cache = new HashMap<>();
         String css = """
                 .inline-pill,
                 .inline-outer,
@@ -494,7 +497,7 @@ class CssCompatibilityTest {
 
     @Test
     void dynamicCompoundClassSelectorUpdatesDisplay() throws Exception {
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS(".page { display: none; } .page.active { display: block; }", cache,
                 "test://dynamic-page.css");
 
@@ -531,8 +534,8 @@ class CssCompatibilityTest {
 
         assertEquals("#4a4b4d", entry.getComputedStyle().backgroundColor);
         entry.setClassName("list-group-item active");
-        document.markDirty(entry, com.sighs.apricityui.render.Drawer.RELAYOUT
-                | com.sighs.apricityui.render.Drawer.REPAINT);
+        document.markDirty(entry, Drawer.RELAYOUT
+                | Drawer.REPAINT);
         document.flushPendingStyleUpdates();
 
         assertTrue(entry.matches(".list-group-item.active"));
@@ -542,7 +545,7 @@ class CssCompatibilityTest {
     @Test
     void shorthandsExpandBeforeSelectorCascade() {
         Document document = TestDocumentFactory.createDocument();
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS("""
                 select { padding-left: 2px; }
                 .dialog-select { padding: 10px 40px 10px 14px; }
@@ -564,7 +567,7 @@ class CssCompatibilityTest {
     @Test
     void moreSpecificLonghandOverridesLessSpecificShorthand() {
         Document document = TestDocumentFactory.createDocument();
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS("""
                 select { padding: 10px 40px; }
                 .dialog-select { padding-left: 14px; }
@@ -583,7 +586,7 @@ class CssCompatibilityTest {
     @Test
     void moreSpecificFlexShorthandOverridesLessSpecificLonghands() {
         Document document = TestDocumentFactory.createDocument();
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS("""
                 #container .item { flex: 2 0 40px; }
                 .item { flex-grow: 7; flex-shrink: 3; flex-basis: 80px; }
@@ -606,7 +609,7 @@ class CssCompatibilityTest {
 
     @Test
     void importantShorthandLonghandsRetainImportance() {
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS(".field { padding: 8px 12px !important; padding-left: 2px; }", cache,
                 "test://important-shorthand.css");
 
@@ -618,7 +621,7 @@ class CssCompatibilityTest {
     @Test
     void inlineNormalOverridesStylesheetNormal() {
         Document document = TestDocumentFactory.createDocument();
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS("p { color: blue; }", cache, "test://sheet-normal.css");
         document.CSSCache.putAll(cache);
         document.rebuildSelectorIndex();
@@ -633,7 +636,7 @@ class CssCompatibilityTest {
     @Test
     void stylesheetImportantOverridesNormalInlineStyle() {
         Document document = TestDocumentFactory.createDocument();
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS("p { color: blue !important; }", cache, "test://sheet-important.css");
         document.CSSCache.putAll(cache);
         document.rebuildSelectorIndex();
@@ -648,7 +651,7 @@ class CssCompatibilityTest {
     @Test
     void inlineImportantOverridesStylesheetImportant() {
         Document document = TestDocumentFactory.createDocument();
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS("p { color: blue !important; }", cache, "test://sheet-important.css");
         document.CSSCache.putAll(cache);
         document.rebuildSelectorIndex();
@@ -673,7 +676,7 @@ class CssCompatibilityTest {
     @Test
     void inlineImportantShorthandBeatsStylesheetImportantLonghand() {
         Document document = TestDocumentFactory.createDocument();
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS("p { margin-top: 1px !important; }", cache, "test://sheet-margin.css");
         document.CSSCache.putAll(cache);
         document.rebuildSelectorIndex();
@@ -688,7 +691,7 @@ class CssCompatibilityTest {
     @Test
     void generatedPseudoElementDoesNotRemoveHostTextFromRenderFlow() {
         Document document = TestDocumentFactory.createDocument();
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS(".label::before { content: '+'; position: absolute; }", cache,
                 "test://pseudo-host-text.css");
         document.CSSCache.putAll(cache);
@@ -701,7 +704,7 @@ class CssCompatibilityTest {
 
         assertEquals(2, label.getRenderChildNodes().size());
         assertTrue(label.getRenderChildNodes().get(0) instanceof Element);
-        assertTrue(label.getRenderChildNodes().get(1) instanceof com.sighs.apricityui.dom.TextNode);
+        assertTrue(label.getRenderChildNodes().get(1) instanceof TextNode);
         assertEquals("Viewport", label.getRenderChildNodes().get(1).getTextContent());
         assertTrue(label.getChildNodes().isEmpty(), "generated render text must not mutate the DOM child list");
     }
@@ -709,7 +712,7 @@ class CssCompatibilityTest {
     @Test
     void generatedPseudoElementDecodesHexEscapedContent() {
         Document document = TestDocumentFactory.createDocument();
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS(".label::before { content: '\\25B6'; }", cache,
                 "test://pseudo-escaped-content.css");
         document.CSSCache.putAll(cache);
@@ -878,7 +881,7 @@ class CssCompatibilityTest {
         document.commitStyleRecalc();
         document.commitRenderState();
         assertEquals(20d, Text.of(child).shadows.get(0).offsetX());
-        assertEquals(20d, com.sighs.apricityui.layout.NormalFlow.computeTextRuns(parent).get(0)
+        assertEquals(20d, NormalFlow.computeTextRuns(parent).get(0)
                 .text().shadows.get(0).offsetX());
 
         parent.setAttribute("style", "font-size:20px; text-shadow:2em 0 blue;");
@@ -889,14 +892,14 @@ class CssCompatibilityTest {
         var shadow = Text.of(child).shadows.get(0);
         assertEquals(40d, shadow.offsetX());
         assertEquals(0xFF0000FF, shadow.color().getValue());
-        var runShadow = com.sighs.apricityui.layout.NormalFlow.computeTextRuns(parent).get(0).text().shadows.get(0);
+        var runShadow = NormalFlow.computeTextRuns(parent).get(0).text().shadows.get(0);
         assertEquals(40d, runShadow.offsetX());
         assertEquals(0xFF0000FF, runShadow.color().getValue());
     }
 
     @Test
     void mediaQueriesFilterRulesAgainstCurrentViewport() throws Exception {
-        HashMap<String, java.util.Map<String, CSS.Declaration>> cache = new HashMap<>();
+        HashMap<String, Map<String, CSS.Declaration>> cache = new HashMap<>();
         String css = """
                 @media (min-width: 300px) {
                   .panel { color: #111111; }
@@ -913,7 +916,7 @@ class CssCompatibilityTest {
 
     @Test
     void mediaQueriesAlsoSupportOrientationAndHeight() throws Exception {
-        HashMap<String, java.util.Map<String, CSS.Declaration>> cache = new HashMap<>();
+        HashMap<String, Map<String, CSS.Declaration>> cache = new HashMap<>();
         String css = """
                 @media (orientation: landscape) and (min-height: 300px) {
                   .panel { color: #333333; }
@@ -930,7 +933,7 @@ class CssCompatibilityTest {
 
     @Test
     void mediaQueriesCanUseTheOwningDocumentsExplicitViewport() {
-        HashMap<String, java.util.Map<String, CSS.Declaration>> cache = new HashMap<>();
+        HashMap<String, Map<String, CSS.Declaration>> cache = new HashMap<>();
         String css = """
                 @media (min-width: 900px) {
                   .panel { display: flex; }
@@ -1001,8 +1004,8 @@ class CssCompatibilityTest {
     @Test
     void animationPlayStateTokenDoesNotOverrideAnimationName() {
         String animationName = "css-compat-play-state-" + UUID.randomUUID();
-        Animation.registerKeyframe(animationName, 0.0, java.util.Map.of("opacity", "0.25"));
-        Animation.registerKeyframe(animationName, 100.0, java.util.Map.of("opacity", "1"));
+        Animation.registerKeyframe(animationName, 0.0, Map.of("opacity", "0.25"));
+        Animation.registerKeyframe(animationName, 100.0, Map.of("opacity", "1"));
 
         Style style = new Style();
         style.merge("animation: " + animationName + " 1s linear 0s infinite alternate both running;");
@@ -1043,9 +1046,9 @@ class CssCompatibilityTest {
 
     @Test
     void resolveLengthSupportsRemAndCalcSyntax() {
-        assertEquals(32.0, com.sighs.apricityui.layout.Size.resolveLength("2rem", 0, 0));
-        assertEquals(132.0, com.sighs.apricityui.layout.Size.resolveLength("calc(100% + 2rem)", 100, 0));
-        assertEquals(84.0, com.sighs.apricityui.layout.Size.resolveLength("calc(100% - 16px)", 100, 0));
+        assertEquals(32.0, Size.resolveLength("2rem", 0, 0));
+        assertEquals(132.0, Size.resolveLength("calc(100% + 2rem)", 100, 0));
+        assertEquals(84.0, Size.resolveLength("calc(100% - 16px)", 100, 0));
     }
 
     @Test
@@ -1088,10 +1091,10 @@ class CssCompatibilityTest {
 
     @Test
     void resolveLengthSupportsMinMaxAndClampFunctions() {
-        assertEquals(900.0, com.sighs.apricityui.layout.Size.resolveLength("min(900px, 100%)", 1600, 0));
-        assertEquals(1600.0, com.sighs.apricityui.layout.Size.resolveLength("max(900px, 100%)", 1600, 0));
-        assertEquals(600.0, com.sighs.apricityui.layout.Size.resolveLength("clamp(360px, 50%, 600px)", 1600, 0));
-        assertEquals(500.0, com.sighs.apricityui.layout.Size.resolveLength("min(900px, calc(100% - 20px))", 520, 0));
+        assertEquals(900.0, Size.resolveLength("min(900px, 100%)", 1600, 0));
+        assertEquals(1600.0, Size.resolveLength("max(900px, 100%)", 1600, 0));
+        assertEquals(600.0, Size.resolveLength("clamp(360px, 50%, 600px)", 1600, 0));
+        assertEquals(500.0, Size.resolveLength("min(900px, calc(100% - 20px))", 520, 0));
     }
 
     @Test
@@ -1268,7 +1271,7 @@ class CssCompatibilityTest {
     @Test
     void keyframesSupportFromToAndCommaSeparatedSelectors() {
         String animationName = "css-compat-keyframes-" + UUID.randomUUID();
-        HashMap<String, java.util.Map<String, CSS.Declaration>> cache = new HashMap<>();
+        HashMap<String, Map<String, CSS.Declaration>> cache = new HashMap<>();
         CSS.readCSS("""
                 @keyframes %s {
                   from, 50%% { opacity: 0.25; }

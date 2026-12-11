@@ -14,9 +14,6 @@ import net.minecraftforge.fml.ModList;
 public final class ScriptRuntimeSupport {
     private static volatile Backend backend;
 
-    private ScriptRuntimeSupport() {
-    }
-
     public static Backend backend() {
         Backend value = backend;
         if (value == null) {

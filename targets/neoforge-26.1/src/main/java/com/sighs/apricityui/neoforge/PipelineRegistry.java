@@ -36,9 +36,6 @@ public final class PipelineRegistry {
     private static volatile RenderPipeline filterMaskSubtractPipeline;
     private static volatile RenderPipeline filterMaskExcludePipeline;
 
-    private PipelineRegistry() {
-    }
-
     /**
      * Registers the pipelines for precompilation at client startup.
      */

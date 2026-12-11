@@ -13,9 +13,6 @@ final class DevToolsTranslations {
     private static final Pattern JSON_ENTRY = Pattern.compile("\\\"((?:\\\\.|[^\\\"])*)\\\"\\s*:\\s*\\\"((?:\\\\.|[^\\\"])*)\\\"");
     private static final Map<String, String> FALLBACK_TRANSLATIONS = loadFallbackTranslations();
 
-    private DevToolsTranslations() {
-    }
-
     static String translate(String key, Object... arguments) {
         String translated = minecraftTranslation(key, arguments);
         if (translated != null) return translated;

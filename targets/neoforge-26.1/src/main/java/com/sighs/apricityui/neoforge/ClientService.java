@@ -4,14 +4,20 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.client.Client;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.screen.ApricityScreen;
 import com.sighs.apricityui.spi.AuiClientService;
 import com.sighs.apricityui.style.Text;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.FMLPaths;
 import org.joml.Vector3f;
 
+import java.awt.Canvas;
+import java.awt.Font;
 import java.io.File;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
@@ -29,13 +35,10 @@ import java.util.function.Predicate;
 public final class ClientService implements AuiClientService {
     public static final ClientService INSTANCE = new ClientService();
 
-    private ClientService() {
-    }
-
-    private static net.minecraft.client.renderer.state.level.CameraRenderState cameraState() {
-        net.minecraft.client.Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
-        net.minecraft.client.renderer.state.level.CameraRenderState state =
-                new net.minecraft.client.renderer.state.level.CameraRenderState();
+    private static CameraRenderState cameraState() {
+        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        CameraRenderState state =
+                new CameraRenderState();
         camera.extractRenderState(state, 0.0f);
         return state;
     }
@@ -109,11 +112,11 @@ public final class ClientService implements AuiClientService {
             return Client.getDefaultFontWidth(text, bold, oblique, strokeWidth);
         } catch (RuntimeException | LinkageError ignored) {
             double stroke = Math.max(0, strokeWidth) * 2;
-            int fontStyle = java.awt.Font.PLAIN;
-            if (bold) fontStyle |= java.awt.Font.BOLD;
-            if (oblique) fontStyle |= java.awt.Font.ITALIC;
-            java.awt.Font fallbackFont = new java.awt.Font("Microsoft YaHei", fontStyle, 16);
-            int width = new java.awt.Canvas().getFontMetrics(fallbackFont).stringWidth(text == null ? "" : text);
+            int fontStyle = Font.PLAIN;
+            if (bold) fontStyle |= Font.BOLD;
+            if (oblique) fontStyle |= Font.ITALIC;
+            Font fallbackFont = new Font("Microsoft YaHei", fontStyle, 16);
+            int width = new Canvas().getFontMetrics(fallbackFont).stringWidth(text == null ? "" : text);
             return (int) Math.ceil(width + stroke);
         }
     }
@@ -156,7 +159,7 @@ public final class ClientService implements AuiClientService {
     @Override
     public void openScreen(String templatePath) {
         try {
-            Minecraft.getInstance().setScreen(new com.sighs.apricityui.screen.ApricityScreen(templatePath));
+            Minecraft.getInstance().setScreen(new ApricityScreen(templatePath));
         } catch (RuntimeException | LinkageError ignored) {
         }
     }
@@ -227,7 +230,7 @@ public final class ClientService implements AuiClientService {
     @Override
     public void openUri(URI uri) {
         try {
-            net.minecraft.util.Util.getPlatform().openUri(uri);
+            Util.getPlatform().openUri(uri);
         } catch (RuntimeException | LinkageError ignored) {
         }
     }
@@ -235,7 +238,7 @@ public final class ClientService implements AuiClientService {
     @Override
     public void openFile(File file) {
         try {
-            net.minecraft.util.Util.getPlatform().openFile(file);
+            Util.getPlatform().openFile(file);
         } catch (RuntimeException | LinkageError ignored) {
         }
     }

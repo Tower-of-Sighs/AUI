@@ -7,6 +7,8 @@ import com.sighs.apricityui.element.Html;
 import com.sighs.apricityui.canvas.CanvasPath2D;
 import com.sighs.apricityui.canvas.DOMMatrix;
 import com.sighs.apricityui.loader.Loader;
+import com.sighs.apricityui.media.AudioEngine;
+import com.sighs.apricityui.render.ScreenDocumentCache;
 import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.render.RenderNode;
 import com.sighs.apricityui.render.Operation;
@@ -15,6 +17,7 @@ import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.parser.ResourceUsageIndex;
 import com.sighs.apricityui.resource.async.image.ImageAsyncHandler;
 import com.sighs.apricityui.resource.async.style.StyleAsyncHandler;
+import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.viewport.ApricityViewport;
 import com.sighs.apricityui.ui.ZoomHudManager;
 import com.sighs.apricityui.layout.Box;
@@ -25,6 +28,8 @@ import com.sighs.apricityui.layout.Size;
 import net.minecraft.client.Minecraft;
 
 import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -59,6 +64,7 @@ import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.dom.MutationObserverManager;
 import com.sighs.apricityui.style.Animation;
 import com.sighs.apricityui.style.Transition;
+import dev.latvian.mods.rhino.util.HideFromJS;
 
 public class Document {
 
@@ -706,7 +712,7 @@ public class Document {
     }
 
     private double resolveRootFontSize() {
-        double defaultFontSize = com.sighs.apricityui.style.Text.DEFAULT_FONT_SIZE;
+        double defaultFontSize = Text.DEFAULT_FONT_SIZE;
         if (documentElement == null) return defaultFontSize;
         documentElement.getComputedStyle();
         String declared = documentElement.getInlineStylePropertyValue("font-size");
@@ -785,7 +791,7 @@ public class Document {
         Window.window.clearIntersectionObservers(this);
         clearMutationObservers();
         // 文档关闭：停止并释放本文档全部音频（含 new Audio() 游离实例）
-        com.sighs.apricityui.media.AudioEngine.releaseDocument(this);
+        AudioEngine.releaseDocument(this);
         // 选择单元缓存持有元素引用，随生命周期一并清空
         bumpSelectionCache();
         focus.clearFocus();
@@ -980,7 +986,7 @@ public class Document {
     }
 
     /** Prepares the inputs for a paint frame, then publishes its geometry. */
-    @dev.latvian.mods.rhino.util.HideFromJS
+    @HideFromJS
     public boolean prepareRender() {
         LayoutCommit.beginInitialCommitFrame(this);
         boolean styleChanged = commitPendingStyleRecalcForRender();
@@ -1059,13 +1065,13 @@ public class Document {
     }
 
     /** A shrinking scroll range may require settling an otherwise idle offset. */
-    @dev.latvian.mods.rhino.util.HideFromJS
+    @HideFromJS
     public void onScrollMetricsCommitted(Element element) {
         if (element.needsScrollRenderStep()) registerActiveScroll(element);
     }
 
     /** Thumb dragging publishes the new offset before scroll listeners run. */
-    @dev.latvian.mods.rhino.util.HideFromJS
+    @HideFromJS
     public void commitImmediateScroll(Element element, double dx, double dy) {
         if (dx == 0 && dy == 0) return;
         element.getLayout().invalidateScrollVersion();
@@ -1152,12 +1158,12 @@ public class Document {
      */
     public void registerUaStylesheet(String css, String contextPath) {
         if (css == null || css.isBlank()) return;
-        java.util.Map<String, java.util.Map<String, CSS.Declaration>> uaRules = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> uaRules = new LinkedHashMap<>();
         Size viewport = new Size(
                 getViewport().layoutWidth(),
                 getViewport().layoutHeight());
         CSS.readCSS(css, uaRules, CSSDebugRules, contextPath, -1000, viewport);
-        java.util.Map<String, java.util.Map<String, CSS.Declaration>> merged = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> merged = new LinkedHashMap<>();
         merged.putAll(uaRules);
         merged.putAll(CSSCache);
         CSSCache.clear();
@@ -1420,26 +1426,26 @@ public class Document {
         return element;
     }
 
-    public void addEventListener(String type, java.util.function.Consumer<Event> listener) {
+    public void addEventListener(String type, Consumer<Event> listener) {
         if (body == null) return;
         body.addEventListener(type, listener);
     }
 
-    public void addEventListener(String type, java.util.function.Consumer<Event> listener, boolean useCapture) {
+    public void addEventListener(String type, Consumer<Event> listener, boolean useCapture) {
         if (body == null) return;
         body.addEventListener(type, listener, useCapture);
     }
 
-    public void addEventListener(String type, java.util.function.Consumer<Event> listener, boolean useCapture, boolean once) {
+    public void addEventListener(String type, Consumer<Event> listener, boolean useCapture, boolean once) {
         if (body == null) return;
         body.addEventListener(type, listener, useCapture, once);
     }
 
-    public void removeEventListener(String type, java.util.function.Consumer<Event> listener) {
+    public void removeEventListener(String type, Consumer<Event> listener) {
         removeEventListener(type, listener, false);
     }
 
-    public void removeEventListener(String type, java.util.function.Consumer<Event> listener, boolean useCapture) {
+    public void removeEventListener(String type, Consumer<Event> listener, boolean useCapture) {
         if (body == null) return;
         body.removeEventListener(type, listener, useCapture);
     }
@@ -1484,7 +1490,7 @@ public class Document {
     }
 
     public void remove() {
-        com.sighs.apricityui.render.ScreenDocumentCache.detach(this);
+        ScreenDocumentCache.detach(this);
         DocumentRegistry.remove(uuid);
     }
 

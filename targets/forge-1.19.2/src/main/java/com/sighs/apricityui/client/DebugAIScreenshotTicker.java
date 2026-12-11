@@ -22,9 +22,6 @@ public final class DebugAIScreenshotTicker {
     private static long lastCaptureMs = 0L;
     private static long startMs = 0L;
 
-    private DebugAIScreenshotTicker() {
-    }
-
     public static void tick() {
         if (!ApricityUIConfig.get(ApricityUIConfig.CLIENT.aiAutoScreenshot)) {
             startMs = 0L;

@@ -8,11 +8,14 @@ import org.junit.jupiter.api.io.TempDir;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -78,7 +81,7 @@ class ClientRuntimeSelfTestTest {
 
     @Test void missingCallbackTimesOutAsFail() throws Exception {
         state("CAPTURING_FINAL");
-        field("captureStarted").setLong(null, System.nanoTime() - java.util.concurrent.TimeUnit.SECONDS.toNanos(31));
+        field("captureStarted").setLong(null, System.nanoTime() - TimeUnit.SECONDS.toNanos(31));
         invoke("awaitCapture");
         assertTrue(Files.readString(result()).startsWith("FAIL\n"));
         assertTrue(Files.readString(result()).contains("callback timed out"));
@@ -99,8 +102,8 @@ class ClientRuntimeSelfTestTest {
         // and crash the client a second time instead of preserving the FAIL result.
         try (var stream = getClass().getResourceAsStream("/aui-selftest/render-compat.html")) {
             assertNotNull(stream);
-            String html = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            var items = java.util.regex.Pattern.compile("<item\\b[^>]*>(.*?)</item>", java.util.regex.Pattern.DOTALL).matcher(html);
+            String html = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            var items = Pattern.compile("<item\\b[^>]*>(.*?)</item>", Pattern.DOTALL).matcher(html);
             int count = 0;
             while (items.find()) {
                 assertTrue(items.group(1).isBlank(), "title-screen items must be Java-driven, not registry-parsed");

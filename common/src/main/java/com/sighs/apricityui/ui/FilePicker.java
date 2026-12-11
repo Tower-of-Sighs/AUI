@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 import com.sighs.apricityui.event.Event;
 
@@ -413,7 +414,7 @@ public final class FilePicker {
         else target.appendChild(translation("SPAN", key, null));
     }
 
-    private void bindTemplate(Element element, String type, java.util.function.Consumer<com.sighs.apricityui.event.Event> listener) {
+    private void bindTemplate(Element element, String type, Consumer<Event> listener) {
         if (element == null) return;
         String marker = "data-file-picker-bound-" + type;
         if ("1".equals(element.getAttribute(marker))) return;

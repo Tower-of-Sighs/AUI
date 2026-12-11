@@ -4,6 +4,7 @@ import com.sighs.apricityui.ApricityUI;
 import dev.latvian.kubejs.KubeJS;
 import dev.latvian.kubejs.script.ScriptManager;
 import dev.latvian.kubejs.script.ScriptPack;
+import dev.latvian.mods.rhino.Context;
 import dev.latvian.mods.rhino.Script;
 import dev.latvian.mods.rhino.Scriptable;
 import com.sighs.apricityui.event.Event;
@@ -136,7 +137,7 @@ public class ApricityJS {
         return null;
     }
 
-    private static Script compiledGlobalScript(dev.latvian.mods.rhino.Context context, String code) {
+    private static Script compiledGlobalScript(Context context, String code) {
         String prepared = prepareGlobalCode(code);
         synchronized (GLOBAL_SCRIPT_LOCK) {
             if (cachedGlobalScript == null || !prepared.equals(cachedGlobalCode)) {

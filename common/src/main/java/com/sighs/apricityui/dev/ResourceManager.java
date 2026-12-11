@@ -6,6 +6,8 @@ import com.sighs.apricityui.dev.resource.ResourceFontAsset;
 import com.sighs.apricityui.dev.resource.ResourcePath;
 import com.sighs.apricityui.dev.resource.ResourcePreviewDialog;
 import com.sighs.apricityui.dev.resource.ResourceReferenceDialog;
+import com.sighs.apricityui.event.MouseEvent;
+import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.ui.ToastManager;
 import com.sighs.apricityui.ui.ContextMenu;
 import com.sighs.apricityui.init.Document;
@@ -28,6 +30,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import com.sighs.apricityui.parser.HTML;
 
@@ -59,9 +62,6 @@ public final class ResourceManager {
     private static String currentPath = ROOT_PATH;
     private static SelectedItem selectedItem;
     private static int historyIndex;
-
-    private ResourceManager() {
-    }
 
     public static boolean isOpen() {
         return toolDocument != null && !toolDocument.isDisposed();
@@ -134,11 +134,11 @@ public final class ResourceManager {
         bindOnce(".content", "contextmenu", ResourceManager::showEmptyContextMenu);
     }
 
-    private static void bindOnce(String selector, java.util.function.Consumer<Event> listener) {
+    private static void bindOnce(String selector, Consumer<Event> listener) {
         bindOnce(selector, "click", listener);
     }
 
-    private static void bindOnce(String selector, String eventType, java.util.function.Consumer<Event> listener) {
+    private static void bindOnce(String selector, String eventType, Consumer<Event> listener) {
         Element element = toolDocument.querySelector(selector);
         String normalizedEvent = safe(eventType).isBlank() ? "click" : eventType.trim().toLowerCase(Locale.ROOT);
         String marker = "click".equals(normalizedEvent) ? "data-java-bound" : "data-java-bound-" + normalizedEvent;
@@ -590,7 +590,7 @@ public final class ResourceManager {
     }
 
     private static Position mousePosition(Event event) {
-        return event instanceof com.sighs.apricityui.event.MouseEvent mouse
+        return event instanceof MouseEvent mouse
                 ? new Position(mouse.clientX, mouse.clientY)
                 : Operation.getMousePositionDirectly();
     }
@@ -619,7 +619,7 @@ public final class ResourceManager {
         Path openTarget = Files.isDirectory(localPath) ? localPath : localPath.getParent();
         if (openTarget == null) openTarget = localPath;
         try {
-            com.sighs.apricityui.spi.AuiServices.client().openFile(openTarget.toFile());
+            AuiServices.client().openFile(openTarget.toFile());
             ToastManager.show("Opened local folder");
         } catch (Exception ignored) {
             ToastManager.show("Failed to open folder");

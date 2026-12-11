@@ -1,5 +1,6 @@
 package com.sighs.apricityui.network.serialization;
 
+import com.mojang.datafixers.util.Pair;
 import com.sighs.apricityui.network.codec.StreamCodec;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
@@ -47,9 +48,6 @@ import java.util.function.Supplier;
 @SuppressWarnings({"unchecked", "rawtypes", "unused"})
 final class ComponentIO {
     static final int MAX_DEPTH = 64;
-
-    private ComponentIO() {
-    }
 
     /**
      * Decodes a value using a precomputed plan.
@@ -169,8 +167,8 @@ final class ComponentIO {
             case PAIR -> {
                 Object left = decodeWithPlan(buf, plan.key, depth + 1, name, owner);
                 Object right = decodeWithPlan(buf, plan.value, depth + 1, name, owner);
-                if (plan.pairRawClass == com.mojang.datafixers.util.Pair.class) {
-                    return com.mojang.datafixers.util.Pair.of(left, right);
+                if (plan.pairRawClass == Pair.class) {
+                    return Pair.of(left, right);
                 } else {
                     return org.apache.commons.lang3.tuple.Pair.of(left, right);
                 }
@@ -266,7 +264,7 @@ final class ComponentIO {
             case PAIR -> {
                 Object left;
                 Object right;
-                if (value instanceof com.mojang.datafixers.util.Pair<?, ?> p) {
+                if (value instanceof Pair<?, ?> p) {
                     left = p.getFirst();
                     right = p.getSecond();
                 } else if (value instanceof org.apache.commons.lang3.tuple.Pair<?, ?> p) {
@@ -436,7 +434,7 @@ final class ComponentIO {
                 return p;
             }
             if (raw instanceof Class<?> rawClass) {
-                if (rawClass == com.mojang.datafixers.util.Pair.class || rawClass == org.apache.commons.lang3.tuple.Pair.class) {
+                if (rawClass == Pair.class || rawClass == org.apache.commons.lang3.tuple.Pair.class) {
                     var args = pt.getActualTypeArguments();
                     var leftType = args[0];
                     var rightType = args[1];

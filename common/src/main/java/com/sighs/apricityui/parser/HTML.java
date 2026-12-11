@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -347,7 +348,7 @@ public class HTML {
         while (open >= 0) {
             int close = html.indexOf("-->", open + 4);
             int end = close < 0 ? html.length() : close + 3;
-            java.util.Arrays.fill(masked, open, end, ' ');
+            Arrays.fill(masked, open, end, ' ');
             open = close < 0 ? -1 : html.indexOf("<!--", end);
         }
         return new String(masked);
@@ -1000,9 +1001,9 @@ public class HTML {
         }
     }
 
-    public record DocumentRoot(com.sighs.apricityui.element.Html documentElement,
-                               com.sighs.apricityui.element.Head head,
-                               com.sighs.apricityui.element.Body body) {
+    public record DocumentRoot(Html documentElement,
+                               Head head,
+                               Body body) {
     }
 
     public record TemplateResources(String path, List<String> externalStyleSrcs, List<String> inlineStyles) {

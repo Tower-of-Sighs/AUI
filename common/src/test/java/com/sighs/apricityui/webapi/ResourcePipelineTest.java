@@ -251,7 +251,7 @@ class ResourcePipelineTest {
         hidden.appendChild(hiddenChild);
         hidden.setAttribute("style", "display: none;");
 
-        document.markDirty(document.body, com.sighs.apricityui.render.Drawer.REORDER);
+        document.markDirty(document.body, Drawer.REORDER);
         document.commitRenderState();
 
         assertFalse(containsPaintTarget(document.getPaintList(), hidden));
@@ -270,7 +270,7 @@ class ResourcePipelineTest {
         panel.appendChild(host);
         host.appendChild(removed);
 
-        document.markDirty(document.body, com.sighs.apricityui.render.Drawer.REORDER);
+        document.markDirty(document.body, Drawer.REORDER);
         document.commitRenderState();
         assertTrue(containsPaintTarget(document.getPaintList(), removed));
 

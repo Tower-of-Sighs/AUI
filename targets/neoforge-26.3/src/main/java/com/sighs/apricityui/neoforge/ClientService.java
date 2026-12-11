@@ -1,17 +1,24 @@
 package com.sighs.apricityui.neoforge;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.client.Client;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.screen.ApricityScreen;
 import com.sighs.apricityui.spi.AuiClientService;
 import com.sighs.apricityui.style.Text;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.FMLPaths;
 import org.joml.Vector3f;
 
+import java.awt.Canvas;
+import java.awt.Font;
 import java.io.File;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
@@ -29,9 +36,6 @@ import java.util.function.Predicate;
 public final class ClientService implements AuiClientService {
     public static final ClientService INSTANCE = new ClientService();
 
-    private ClientService() {
-    }
-
     /**
      * The camera state for the current frame.
      *
@@ -42,18 +46,18 @@ public final class ClientService implements AuiClientService {
      * extracting the main camera with the current {@code DeltaTracker}
      * ({@code Camera.extractRenderState} takes a tracker, not a partial tick).</p>
      */
-    private static net.minecraft.client.renderer.state.level.CameraRenderState cameraState() {
+    private static CameraRenderState cameraState() {
         Minecraft minecraft = Minecraft.getInstance();
-        net.minecraft.client.renderer.state.level.LevelRenderState levelState =
+        LevelRenderState levelState =
                 minecraft.gameRenderer.gameRenderState().levelRenderState;
-        net.minecraft.client.renderer.state.level.CameraRenderState extracted =
+        CameraRenderState extracted =
                 levelState == null ? null : levelState.cameraRenderState;
         if (extracted != null && extracted.initialized) {
             return extracted;
         }
-        net.minecraft.client.Camera camera = minecraft.gameRenderer.mainCamera();
-        net.minecraft.client.renderer.state.level.CameraRenderState state =
-                new net.minecraft.client.renderer.state.level.CameraRenderState();
+        Camera camera = minecraft.gameRenderer.mainCamera();
+        CameraRenderState state =
+                new CameraRenderState();
         camera.extractRenderState(state, minecraft.getDeltaTracker());
         return state;
     }
@@ -127,11 +131,11 @@ public final class ClientService implements AuiClientService {
             return Client.getDefaultFontWidth(text, bold, oblique, strokeWidth);
         } catch (RuntimeException | LinkageError ignored) {
             double stroke = Math.max(0, strokeWidth) * 2;
-            int fontStyle = java.awt.Font.PLAIN;
-            if (bold) fontStyle |= java.awt.Font.BOLD;
-            if (oblique) fontStyle |= java.awt.Font.ITALIC;
-            java.awt.Font fallbackFont = new java.awt.Font("Microsoft YaHei", fontStyle, 16);
-            int width = new java.awt.Canvas().getFontMetrics(fallbackFont).stringWidth(text == null ? "" : text);
+            int fontStyle = Font.PLAIN;
+            if (bold) fontStyle |= Font.BOLD;
+            if (oblique) fontStyle |= Font.ITALIC;
+            Font fallbackFont = new Font("Microsoft YaHei", fontStyle, 16);
+            int width = new Canvas().getFontMetrics(fallbackFont).stringWidth(text == null ? "" : text);
             return (int) Math.ceil(width + stroke);
         }
     }
@@ -175,7 +179,7 @@ public final class ClientService implements AuiClientService {
     public void openScreen(String templatePath) {
         try {
             // 26.3: Minecraft.screen/setScreen moved onto Gui.
-            Minecraft.getInstance().gui.setScreen(new com.sighs.apricityui.screen.ApricityScreen(templatePath));
+            Minecraft.getInstance().gui.setScreen(new ApricityScreen(templatePath));
         } catch (RuntimeException | LinkageError ignored) {
         }
     }
@@ -247,7 +251,7 @@ public final class ClientService implements AuiClientService {
     public void openUri(URI uri) {
         try {
             // 26.3 dropped Util.getPlatform(); Blaze3D owns the desktop open helpers.
-            com.mojang.blaze3d.Blaze3D.openUri(uri);
+            Blaze3D.openUri(uri);
         } catch (RuntimeException | LinkageError ignored) {
         }
     }
@@ -255,7 +259,7 @@ public final class ClientService implements AuiClientService {
     @Override
     public void openFile(File file) {
         try {
-            com.mojang.blaze3d.Blaze3D.openPath(file.toPath());
+            Blaze3D.openPath(file.toPath());
         } catch (RuntimeException | LinkageError ignored) {
         }
     }

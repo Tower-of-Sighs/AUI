@@ -6,9 +6,6 @@ import com.sighs.apricityui.element.Html;
 import com.sighs.apricityui.init.Document;
 
 public final class TestDocumentFactory {
-    private TestDocumentFactory() {
-    }
-
     public static Document createDocument() {
         Document document = new Document("test://doc", false);
         document.documentElement = new Html(document);

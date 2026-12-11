@@ -41,9 +41,6 @@ public final class ApricityUIClientCommands {
         syncControls();
     };
 
-    private ApricityUIClientCommands() {
-    }
-
     @SubscribeEvent
     public static void register(RegisterClientCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();

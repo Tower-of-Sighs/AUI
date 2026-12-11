@@ -1,19 +1,20 @@
 package com.sighs.apricityui.style;
 
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.parser.CssString;
 import com.sighs.apricityui.style.Style;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 public final class Interaction {
-    private static final java.util.Set<String> COLOR_KEYWORDS = java.util.Set.of(
+    private static final Set<String> COLOR_KEYWORDS = Set.of(
             "black", "silver", "gray", "grey", "white", "maroon", "red", "purple", "fuchsia",
             "green", "lime", "olive", "yellow", "navy", "blue", "teal", "aqua", "orange"
     );
-
-    private Interaction() {
-    }
 
     public static String getUserSelect(Element element) {
         String resolved = "unset";
@@ -121,10 +122,10 @@ public final class Interaction {
      * 或非负长度。长度以外的关键词之外的非法值回退到 {@code auto}。
      * {@code none} 隐藏滚动条但保留滚动能力。
      */
-    private static final ThreadLocal<java.util.Map<String, String>> SCROLLBAR_WIDTHS = ThreadLocal.withInitial(
-            () -> new java.util.LinkedHashMap<>(32, 0.75f, true) {
+    private static final ThreadLocal<Map<String, String>> SCROLLBAR_WIDTHS = ThreadLocal.withInitial(
+            () -> new LinkedHashMap<>(32, 0.75f, true) {
                 @Override
-                protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
                     return size() > 128;
                 }
             });
@@ -156,7 +157,7 @@ public final class Interaction {
         if (raw == null || raw.isBlank()) return "auto";
         String value = raw.trim().toLowerCase(Locale.ROOT);
         if (value.equals("auto")) return value;
-        List<String> tokens = com.sighs.apricityui.parser.CssString.splitTopLevelTokensCached(value);
+        List<String> tokens = CssString.splitTopLevelTokensCached(value);
         if (tokens.size() != 2) return "auto";
         for (String token : tokens) {
             if (token == null || token.isBlank() || !isColorToken(token)) return "auto";
@@ -181,12 +182,12 @@ public final class Interaction {
     private static String scrollbarColorToken(String raw, int index) {
         String value = normalizeScrollbarColor(raw);
         if ("auto".equals(value)) return null;
-        List<String> tokens = com.sighs.apricityui.parser.CssString.splitTopLevelTokensCached(value);
+        List<String> tokens = CssString.splitTopLevelTokensCached(value);
         return index < tokens.size() ? tokens.get(index) : null;
     }
 
     private static boolean isNonNegativeLength(String value) {
-        for (String token : com.sighs.apricityui.parser.CssString.splitTopLevelTokensCached(value)) {
+        for (String token : CssString.splitTopLevelTokensCached(value)) {
             if (!token.endsWith("px")) return false;
             String number = token.substring(0, token.length() - 2).trim();
             try {

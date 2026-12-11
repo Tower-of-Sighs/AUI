@@ -4,9 +4,6 @@ import org.junit.jupiter.api.Assumptions;
 
 /** Runtime probes shared by tests that have an optional Minecraft client path. */
 public final class TestRuntime {
-    private TestRuntime() {
-    }
-
     public static boolean isMinecraftClientInitialized() {
         try {
             Class<?> minecraft = Class.forName("net.minecraft.client.Minecraft");

@@ -1,6 +1,7 @@
 package com.sighs.apricityui.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.task.AbstractAsyncHandler;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.loader.Loader;
@@ -298,7 +299,7 @@ public class ImageDrawer {
             }
         }
 
-        String[] parts = com.sighs.apricityui.layout.Layout.splitTopLevelWhitespace(size).toArray(String[]::new);
+        String[] parts = Layout.splitTopLevelWhitespace(size).toArray(String[]::new);
         String widthToken = parts.length > 0 ? parts[0] : "auto";
         String heightToken = parts.length > 1 ? parts[1] : "auto";
 
@@ -345,7 +346,7 @@ public class ImageDrawer {
         String normalized = (position == null || position.isEmpty() || "unset".equals(position))
                 ? "0 0"
                 : position.trim().toLowerCase(Locale.ROOT);
-        String[] parts = com.sighs.apricityui.layout.Layout.splitTopLevelWhitespace(normalized).toArray(String[]::new);
+        String[] parts = Layout.splitTopLevelWhitespace(normalized).toArray(String[]::new);
 
         String xPart = parts.length > 0 ? parts[0] : "0";
         String yPart = parts.length > 1 ? parts[1] : "0";

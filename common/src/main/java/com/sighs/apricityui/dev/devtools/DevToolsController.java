@@ -29,6 +29,7 @@ import com.sighs.apricityui.loader.ClientLoader;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -36,6 +37,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.style.InlineStyleDeclaration;
@@ -108,7 +110,7 @@ public final class DevToolsController {
             parts.add(part.toString());
             if (current == current.document.documentElement) break;
         }
-        java.util.Collections.reverse(parts);
+        Collections.reverse(parts);
         return String.join(" > ", parts);
     }
 
@@ -1006,7 +1008,7 @@ public final class DevToolsController {
         console.bind();
     }
 
-    private void bindOnce(Element element, java.util.function.Consumer<Event> listener) {
+    private void bindOnce(Element element, Consumer<Event> listener) {
         if (element == null || "1".equals(element.getAttribute("data-java-bound"))) return;
         element.setAttribute("data-java-bound", "1");
         element.addEventListener("click", listener);

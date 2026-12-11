@@ -5,6 +5,7 @@ import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.event.KeyEvent;
+import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.registry.annotation.ElementRegister;
 import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.FontDrawer;
@@ -61,11 +62,11 @@ public class Select extends Element {
                 Text text = Text.of(this);
                 text.content = selectedLabel();
                 text.color = new Color(Text.getFontColor(this));
-                com.sighs.apricityui.layout.Position contentPosition = rectRenderer.getContentPosition();
+                Position contentPosition = rectRenderer.getContentPosition();
                 double contentHeight = Math.max(0, rectRenderer.box.innerSize().height());
                 double drawY = contentPosition.y + (contentHeight - text.lineHeight) / 2.0d;
                 FontDrawer.drawFont(poseStack, text,
-                        new com.sighs.apricityui.layout.Position(contentPosition.x, drawY));
+                        new Position(contentPosition.x, drawY));
                 if (showsNativeArrow()) drawNativeArrow(poseStack, rectRenderer);
             }
             case BORDER -> {
@@ -93,7 +94,7 @@ public class Select extends Element {
                 + rectRenderer.box.elementSize().height() / 2.0d;
         float x = (float) (right - 7);
         float y = (float) (centerY - 2);
-        int color = new com.sighs.apricityui.parser.Color(isDisabled() ? "#797A7D" : "#D8D8D8").getValue();
+        int color = new Color(isDisabled() ? "#797A7D" : "#D8D8D8").getValue();
         Graph.drawFillRect(PoseMatrices.of(poseStack), x, y, x + 7, y + 1, color);
         Graph.drawFillRect(PoseMatrices.of(poseStack), x + 1, y + 1, x + 6, y + 2, color);
         Graph.drawFillRect(PoseMatrices.of(poseStack), x + 2, y + 2, x + 5, y + 3, color);

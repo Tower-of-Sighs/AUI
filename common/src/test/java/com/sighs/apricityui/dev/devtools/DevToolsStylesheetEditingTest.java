@@ -2,6 +2,7 @@ package com.sighs.apricityui.dev.devtools;
 
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.parser.Selector;
 import com.sighs.apricityui.parser.CSS;
 import com.sighs.apricityui.parser.HTML;
@@ -107,8 +108,8 @@ class DevToolsStylesheetEditingTest {
             Element longPropertyName = longCustomRow.querySelector(".style-name");
             assertNotNull(shortPropertyName);
             assertNotNull(longPropertyName);
-            assertTrue(com.sighs.apricityui.layout.Size.parse(longPropertyName.getComputedStyle().width)
-                            > com.sighs.apricityui.layout.Size.parse(shortPropertyName.getComputedStyle().width),
+            assertTrue(Size.parse(longPropertyName.getComputedStyle().width)
+                            > Size.parse(shortPropertyName.getComputedStyle().width),
                     "Each property name must be sized from its own rendered text");
             assertEquals("0", longPropertyName.getComputedStyle().flexGrow);
             assertEquals("0", longPropertyName.getComputedStyle().flexShrink);

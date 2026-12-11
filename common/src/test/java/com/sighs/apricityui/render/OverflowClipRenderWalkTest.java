@@ -12,6 +12,8 @@ import com.sighs.apricityui.spi.MeshBuilder;
 import com.sighs.apricityui.spi.RenderHandle;
 import com.sighs.apricityui.style.StyleFrameCache;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
@@ -50,7 +52,7 @@ class OverflowClipRenderWalkTest {
      * defaults reject. Install a no-op resource service so the walk can reach the
      * bar's own quads; this only stubs the texture plumbing, not the geometry.
      */
-    @org.junit.jupiter.api.BeforeAll
+    @BeforeAll
     static void installRenderableResources() {
         AuiServices.setResources((AuiResourceService) Proxy.newProxyInstance(
                 AuiResourceService.class.getClassLoader(),
@@ -66,7 +68,7 @@ class OverflowClipRenderWalkTest {
                 }));
     }
 
-    @org.junit.jupiter.api.AfterAll
+    @AfterAll
     static void restoreResources() {
         AuiServices.setResources(null);
     }

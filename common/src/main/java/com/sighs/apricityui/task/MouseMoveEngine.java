@@ -32,9 +32,6 @@ public final class MouseMoveEngine {
      */
     private static long nextDueNs = Long.MIN_VALUE;
 
-    private MouseMoveEngine() {
-    }
-
     /**
      * 由渲染帧 / tick 等高频钩子轮询；到点才取坐标并分发一次 mousemove。
      * 坐标经 Supplier 惰性求值，未到期时连坐标换算都不做。

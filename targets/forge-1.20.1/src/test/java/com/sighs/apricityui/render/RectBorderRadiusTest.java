@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -190,7 +191,7 @@ class RectBorderRadiusTest {
         for (float[] shape : shapes) {
             vertices.clear();
             float width = shape[0], height = shape[1];
-            float[] radii = java.util.Arrays.copyOfRange(shape, 2, shape.length);
+            float[] radii = Arrays.copyOfRange(shape, 2, shape.length);
             draw(width, height, radii);
             for (float[] vertex : vertices) {
                 assertTrue(vertex[0] >= -.001 && vertex[0] <= width + .001);

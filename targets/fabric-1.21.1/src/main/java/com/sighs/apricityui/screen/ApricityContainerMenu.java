@@ -4,6 +4,7 @@ import com.sighs.apricityui.container.PlayerInventorySlotOrder;
 import com.sighs.apricityui.container.SlotLayout;
 import com.sighs.apricityui.container.bind.ContainerBindType;
 import com.sighs.apricityui.container.datasource.ContainerDataSource;
+import com.sighs.apricityui.container.datasource.SlotFilter;
 import com.sighs.apricityui.container.filter.ContainerSlotSelector;
 import com.sighs.apricityui.container.filter.FilterUtil;
 import com.sighs.apricityui.registry.ApricityMenus;
@@ -26,7 +27,7 @@ public class ApricityContainerMenu extends AbstractContainerMenu {
     private final SlotLayout layout;
     private final Inventory playerInventory;
     private final ArrayList<ContainerDataSource> activeSources = new ArrayList<>();
-    private final Map<String, Map<Integer, com.sighs.apricityui.container.datasource.SlotFilter>> slotFilters = new LinkedHashMap<>();
+    private final Map<String, Map<Integer, SlotFilter>> slotFilters = new LinkedHashMap<>();
     private final Map<ContainerSlotSelector, FilterUtil> selectorFilters;
     private final ServerPlayer owner;
 
@@ -100,14 +101,14 @@ public class ApricityContainerMenu extends AbstractContainerMenu {
 
             ContainerDataSource source = containerSources.get(entry.id());
             Map<Integer, FilterUtil> entryFilters = filtersByLocalIndex.getOrDefault(entry.id(), Map.of());
-            Map<Integer, com.sighs.apricityui.container.datasource.SlotFilter> entryFilterRefs =
+            Map<Integer, SlotFilter> entryFilterRefs =
                     slotFilters.computeIfAbsent(entry.id(), ignored -> new LinkedHashMap<>());
             int resolvedCapacity = entry.capacity();
             SimpleContainer fallback = source == null ? new SimpleContainer(Math.max(1, resolvedCapacity)) : null;
 
             for (int localIndex = 0; localIndex < resolvedCapacity; localIndex++) {
-                com.sighs.apricityui.container.datasource.SlotFilter filterRef =
-                        entryFilterRefs.computeIfAbsent(localIndex, ignored -> new com.sighs.apricityui.container.datasource.SlotFilter());
+                SlotFilter filterRef =
+                        entryFilterRefs.computeIfAbsent(localIndex, ignored -> new SlotFilter());
                 filterRef.set(entryFilters.get(localIndex));
                 Slot slot = source == null
                         ? new UiSlot(fallback, localIndex, 0, 0)
@@ -156,15 +157,15 @@ public class ApricityContainerMenu extends AbstractContainerMenu {
      * Applies server-authorized rules to the already-created slot views.
      */
     public void installSlotFilters(Map<String, Map<Integer, FilterUtil>> filtersByLocalIndex) {
-        for (Map<Integer, com.sighs.apricityui.container.datasource.SlotFilter> entry : slotFilters.values()) {
+        for (Map<Integer, SlotFilter> entry : slotFilters.values()) {
             entry.values().forEach(filter -> filter.set(null));
         }
         if (filtersByLocalIndex == null || filtersByLocalIndex.isEmpty()) return;
         filtersByLocalIndex.forEach((containerId, resolved) -> {
-            Map<Integer, com.sighs.apricityui.container.datasource.SlotFilter> entry = slotFilters.get(containerId);
+            Map<Integer, SlotFilter> entry = slotFilters.get(containerId);
             if (entry == null || resolved == null) return;
             resolved.forEach((localIndex, filter) -> {
-                com.sighs.apricityui.container.datasource.SlotFilter ref = entry.get(localIndex);
+                SlotFilter ref = entry.get(localIndex);
                 if (ref != null) ref.set(filter);
             });
         });

@@ -8,8 +8,6 @@ import java.util.IdentityHashMap;
 
 /** Resolves visual offsets without changing the box that participates in layout. */
 final class StickyPosition {
-    private StickyPosition() {}
-
     static boolean hasInsets(Element element) {
         Style style = element.getComputedStyle();
         return "sticky".equals(style.position) && (Position.isSet(style.left) || Position.isSet(style.right)

@@ -3,6 +3,7 @@ package com.sighs.apricityui.fabric;
 import com.sighs.apricityui.element.ContainerDeclaration;
 import com.sighs.apricityui.network.handler.ApricityScreenNetworkHandler;
 import com.sighs.apricityui.network.handler.PendingMenu;
+import com.sighs.apricityui.spi.AuiBindingBuilder;
 import com.sighs.apricityui.spi.AuiNetworkService;
 import com.sighs.apricityui.spi.AuiPendingMenu;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,9 +13,6 @@ import java.util.function.Consumer;
 
 public final class FabricNetworkService implements AuiNetworkService {
     public static final FabricNetworkService INSTANCE = new FabricNetworkService();
-
-    private FabricNetworkService() {
-    }
 
     @Override
     public AuiPendingMenu pendingMenu(ServerPlayer player, String templatePath) {
@@ -37,7 +35,7 @@ public final class FabricNetworkService implements AuiNetworkService {
         }
 
         @Override
-        public void bind(Consumer<com.sighs.apricityui.spi.AuiBindingBuilder> binder) {
+        public void bind(Consumer<AuiBindingBuilder> binder) {
             if (binder == null) {
                 delegate.bind(null);
                 return;

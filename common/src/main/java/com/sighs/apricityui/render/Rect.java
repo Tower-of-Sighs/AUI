@@ -11,6 +11,8 @@ import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.parser.Gradient;
 import com.sighs.apricityui.style.Background;
 import com.sighs.apricityui.parser.CSS;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Rect {
     private final Size elementSize;
@@ -101,7 +103,7 @@ public class Rect {
             int first = side, last = (side + 1) % 4;
             float rx0 = radii[first * 2 + side % 2], ry0 = radii[first * 2 + 1 - side % 2];
             float rx1 = radii[last * 2 + side % 2], ry1 = radii[last * 2 + 1 - side % 2];
-            java.util.List<float[]> path = new java.util.ArrayList<>();
+            List<float[]> path = new ArrayList<>();
             borderHalfCorner(path, 0, rx0, ry0, before, thickness, false);
             borderHalfCorner(path, length, rx1, ry1, after, thickness, true);
             float total = 0;
@@ -165,7 +167,7 @@ public class Rect {
         return result;
     }
 
-    private static void borderHalfCorner(java.util.List<float[]> path, float edge, float rx, float ry,
+    private static void borderHalfCorner(List<float[]> path, float edge, float rx, float ry,
                                          float adjacent, float thickness, boolean end) {
         if (rx <= 0 || ry <= 0) {
             float inner = end ? edge - adjacent : adjacent;

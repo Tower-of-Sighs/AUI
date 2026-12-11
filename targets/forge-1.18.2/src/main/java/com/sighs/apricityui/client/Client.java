@@ -6,7 +6,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.dev.DevTools;
 import com.sighs.apricityui.dev.ResourceManager;
+import com.sighs.apricityui.dev.debug.ExternalDebugServer;
+import com.sighs.apricityui.dev.resource.ResourcePreviewDialog;
+import com.sighs.apricityui.event.KeyEvent;
 import com.sighs.apricityui.event.MouseEvent;
+import com.sighs.apricityui.forge.RenderService;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.task.FrameScheduler;
 import com.sighs.apricityui.task.MouseMoveEngine;
@@ -38,6 +42,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
+import java.awt.Canvas;
 import java.util.ArrayList;
 import java.util.HashMap;
 
@@ -233,7 +238,7 @@ public class Client {
                 Base.FlatLayerPlan flatLayers = Base.planFlatLayers();
                 for (Document document : flatLayers.orderedDocuments()) {
                     Base.drawOverlayDocument(event.getMatrixStack(), document, flatLayers.baseZOf(document));
-                    com.sighs.apricityui.dev.resource.ResourcePreviewDialog.draw(event.getMatrixStack(), document);
+                    ResourcePreviewDialog.draw(event.getMatrixStack(), document);
                 }
                 Minecraft.getInstance().renderBuffers().bufferSource().endBatch();
                 Cursor.drawPseudoCursor(event.getMatrixStack());
@@ -344,7 +349,7 @@ public class Client {
                 action,
                 event.getModifiers(),
                 action == InputConstants.REPEAT,
-                com.sighs.apricityui.event.KeyEvent.Source.INPUT_EVENT
+                KeyEvent.Source.INPUT_EVENT
         );
 //        if (canceled) event.setCanceled(true);
     }
@@ -362,7 +367,7 @@ public class Client {
                 action,
                 event.getModifiers(),
                 false,
-                com.sighs.apricityui.event.KeyEvent.Source.SCREEN_EVENT
+                KeyEvent.Source.SCREEN_EVENT
         );
         if (canceled) event.setCanceled(true);
     }
@@ -432,7 +437,7 @@ public class Client {
                 action,
                 event.getModifiers(),
                 false,
-                com.sighs.apricityui.event.KeyEvent.Source.SCREEN_EVENT
+                KeyEvent.Source.SCREEN_EVENT
         );
     }
 
@@ -441,15 +446,15 @@ public class Client {
         if (event.phase == TickEvent.Phase.START) {
             CursorReleaseController.tick();
             if (ApricityUIConfig.consumeClientReloadPending()) {
-                com.sighs.apricityui.dev.debug.ExternalDebugServer.reconcileConfiguration();
+                ExternalDebugServer.reconcileConfiguration();
             }
-            com.sighs.apricityui.dev.debug.ExternalDebugServer.tick();
+            ExternalDebugServer.tick();
             FrameScheduler.tick();
 //            com.sighs.apricityui.dev.BackdropFilterTestRunner.tick();
             DebugReloadWatcher.tick();
             DebugAIScreenshotTicker.tick();
             DevTools.drainLogs();
-            com.sighs.apricityui.forge.RenderService.INSTANCE.reconcileFabulousChainStencil();
+            RenderService.INSTANCE.reconcileFabulousChainStencil();
             Window mcWindow = Minecraft.getInstance().getWindow();
             int w = mcWindow.getScreenWidth();
             int h = mcWindow.getScreenHeight();
@@ -584,7 +589,7 @@ public class Client {
             if (bold) fontStyle |= java.awt.Font.BOLD;
             if (oblique) fontStyle |= java.awt.Font.ITALIC;
             java.awt.Font fallbackFont = new java.awt.Font("Microsoft YaHei", fontStyle, 16);
-            int width = new java.awt.Canvas().getFontMetrics(fallbackFont).stringWidth(text == null ? "" : text);
+            int width = new Canvas().getFontMetrics(fallbackFont).stringWidth(text == null ? "" : text);
             return (int) Math.ceil(width + stroke);
         }
         if (!bold && !oblique) return (int) Math.ceil(minecraft.font.width(text) + stroke);

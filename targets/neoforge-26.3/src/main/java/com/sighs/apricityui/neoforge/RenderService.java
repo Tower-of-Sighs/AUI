@@ -24,9 +24,12 @@ import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.sighs.apricityui.render.BackgroundUniforms;
 import com.sighs.apricityui.render.OutputTargets;
 import com.sighs.apricityui.render.PipelineCache;
 import com.sighs.apricityui.render.RenderBatchStats;
+import com.sighs.apricityui.render.RenderCompatibility;
+import com.sighs.apricityui.render.SampledDynamicTexture;
 import com.sighs.apricityui.spi.AuiRenderService;
 import com.sighs.apricityui.spi.FboHandle;
 import com.sighs.apricityui.spi.MeshBuilder;
@@ -35,18 +38,24 @@ import com.sighs.apricityui.spi.MeshMode;
 import com.sighs.apricityui.spi.RenderHandle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 import java.util.Optional;
@@ -157,9 +166,6 @@ public final class RenderService implements AuiRenderService {
     private float directionY;
     private float blendMode;
 
-    private RenderService() {
-    }
-
     @Override
     public Matrix4f getModelViewMatrix() {
         return RenderSystem.getModelViewMatrixCopy();
@@ -185,7 +191,7 @@ public final class RenderService implements AuiRenderService {
         reverseDepth = worldProjection != null && (perspective || matrix.equals(worldProjection));
         if (projectionBuffer == null) projectionBuffer = new ProjectionMatrixBuffer("apricityui");
         RenderSystem.setProjectionMatrix(projectionBuffer.getBuffer(
-                        com.sighs.apricityui.render.RenderCompatibility.projection(matrix,
+                        RenderCompatibility.projection(matrix,
                                 RenderSystem.getDevice().getDeviceInfo().isZZeroToOne(), reverseDepth)),
                 perspective ? ProjectionType.PERSPECTIVE : ProjectionType.ORTHOGRAPHIC);
     }
@@ -551,7 +557,7 @@ public final class RenderService implements AuiRenderService {
     public void setShaderUniform3f(String name, float a, float b, float c) {
     }
 
-    private final com.sighs.apricityui.render.BackgroundUniforms backgroundUniforms = new com.sighs.apricityui.render.BackgroundUniforms();
+    private final BackgroundUniforms backgroundUniforms = new BackgroundUniforms();
     private GpuBuffer backgroundUniformBuffer;
 
     @Override
@@ -584,7 +590,7 @@ public final class RenderService implements AuiRenderService {
     }
 
     private GpuBuffer updateBackgroundUniforms() {
-        int size = com.sighs.apricityui.render.BackgroundUniforms.VECTOR_COUNT * 16;
+        int size = BackgroundUniforms.VECTOR_COUNT * 16;
         if (backgroundUniformBuffer == null) {
             backgroundUniformBuffer = RenderSystem.getDevice().createBuffer(() -> "apricityui_background_uniforms",
                     GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, size);
@@ -1123,7 +1129,7 @@ public final class RenderService implements AuiRenderService {
         GpuTextureView previousSampler0 = samplers[0];
         GpuTextureView previousSampler1 = samplers[1];
         Matrix4f previousProjection = new Matrix4f(projection);
-        ScissorState previousScissor = com.sighs.apricityui.render.RenderCompatibility.snapshot(
+        ScissorState previousScissor = RenderCompatibility.snapshot(
                 RenderSystem.getScissorStateForRenderTypeDraws());
         var modelView = RenderSystem.getModelViewStack();
 
@@ -1191,7 +1197,7 @@ public final class RenderService implements AuiRenderService {
 
     @Override
     public Object createDynamicTexture(String name, Object nativeImage, boolean linear) {
-        return new com.sighs.apricityui.render.SampledDynamicTexture(name, (NativeImage) nativeImage, linear);
+        return new SampledDynamicTexture(name, (NativeImage) nativeImage, linear);
     }
 
     // ------------------------------------------------------------------
@@ -1205,22 +1211,22 @@ public final class RenderService implements AuiRenderService {
         GpuTexture gpuTexture = dynamic.getTexture();
         if (gpuTexture == null) return;
         NativeImage image = (NativeImage) nativeImage;
-        if (!com.sighs.apricityui.render.RenderCompatibility.regionFits(
+        if (!RenderCompatibility.regionFits(
                 image.getWidth(), image.getHeight(), x, y, width, height)
-                || !com.sighs.apricityui.render.RenderCompatibility.regionFits(
+                || !RenderCompatibility.regionFits(
                 gpuTexture.getWidth(0), gpuTexture.getHeight(0), x, y, width, height)) return;
-        if (dynamic instanceof com.sighs.apricityui.render.SampledDynamicTexture sampled) sampled.setLinear(linear);
+        if (dynamic instanceof SampledDynamicTexture sampled) sampled.setLinear(linear);
         // The old row loop changed position before resetting the previous row's
         // limit. Independent slices remove that bug; NativeImage's buffer is valid.
         int bytes = Math.toIntExact((long) width * height * 4);
-        ByteBuffer packed = org.lwjgl.system.MemoryUtil.memAlloc(bytes);
+        ByteBuffer packed = MemoryUtil.memAlloc(bytes);
         try {
-            com.sighs.apricityui.render.RenderCompatibility.packRegion(image.getPixelBytes(),
+            RenderCompatibility.packRegion(image.getPixelBytes(),
                     image.getWidth(), image.getHeight(), x, y, width, height, packed);
             RenderSystem.getDevice().createCommandEncoder()
                     .writeToTexture(gpuTexture, packed, 0, 0, x, y, width, height);
         } finally {
-            org.lwjgl.system.MemoryUtil.memFree(packed);
+            MemoryUtil.memFree(packed);
         }
     }
 
@@ -1228,11 +1234,11 @@ public final class RenderService implements AuiRenderService {
     public boolean uploadTexturePixels(Object texture, ByteBuffer pixels, int byteOffset,
                                        int x, int y, int width, int height) {
         GpuTexture gpuTexture = ((DynamicTexture) texture).getTexture();
-        if (gpuTexture == null || !com.sighs.apricityui.render.RenderCompatibility.regionFits(
+        if (gpuTexture == null || !RenderCompatibility.regionFits(
                 gpuTexture.getWidth(0), gpuTexture.getHeight(0), x, y, width, height)) return false;
         ByteBuffer upload;
         try {
-            upload = com.sighs.apricityui.render.RenderCompatibility.pixels(pixels, byteOffset, width, height);
+            upload = RenderCompatibility.pixels(pixels, byteOffset, width, height);
         } catch (IllegalArgumentException exception) {
             return false;
         }
@@ -1243,7 +1249,7 @@ public final class RenderService implements AuiRenderService {
 
     @Override
     public Object createDynamicTexture(String name, int width, int height, boolean linear) {
-        return new com.sighs.apricityui.render.SampledDynamicTexture(name, width, height, linear);
+        return new SampledDynamicTexture(name, width, height, linear);
     }
 
     @Override
@@ -1254,11 +1260,11 @@ public final class RenderService implements AuiRenderService {
         if (view == null || sampler == null) return;
         GuiGraphicsExtractor extractor = (GuiGraphicsExtractor) graphics;
         // CPU uploads have their first row at V=0 (unlike framebuffer textures).
-        extractor.submitGuiElementRenderState(new net.minecraft.client.renderer.state.gui.BlitRenderState(
-                net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                net.minecraft.client.gui.render.TextureSetup.singleTexture(view, sampler),
-                new org.joml.Matrix3x2f(extractor.pose()), x, y, x + width, y + height,
-                0, 1, 0, 1, net.minecraft.util.ARGB.white(Math.max(0, Math.min(1, alpha))),
+        extractor.submitGuiElementRenderState(new BlitRenderState(
+                RenderPipelines.GUI_TEXTURED,
+                TextureSetup.singleTexture(view, sampler),
+                new Matrix3x2f(extractor.pose()), x, y, x + width, y + height,
+                0, 1, 0, 1, ARGB.white(Math.max(0, Math.min(1, alpha))),
                 extractor.peekScissorStack()));
     }
 

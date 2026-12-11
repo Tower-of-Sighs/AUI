@@ -2,6 +2,7 @@ package com.sighs.apricityui.slot;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import com.mojang.datafixers.util.Pair;
 import com.sighs.apricityui.ApricityUI;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -29,9 +30,6 @@ public final class IngredientExpressionCompiler {
             Identifier.fromNamespaceAndPath(ApricityUI.MODID, "furnace_fuels");
 
     private static final Map<Identifier, List<ItemStack>> TAG_CACHE = new ConcurrentHashMap<>();
-
-    private IngredientExpressionCompiler() {
-    }
 
     public static IngredientDisplaySpec compile(String rawExpression, boolean cycleEnabled, long cycleIntervalMs) {
         String normalized = ItemStackExpressionCompiler.normalize(rawExpression);
@@ -87,7 +85,7 @@ public final class IngredientExpressionCompiler {
     private static List<ItemStack> jsonCandidates(String expression, int maxCandidates) {
         try {
             JsonElement json = JsonParser.parseString(expression);
-            com.mojang.datafixers.util.Pair<Ingredient, JsonElement> pair =
+            Pair<Ingredient, JsonElement> pair =
                     Ingredient.CODEC.decode(ItemStackExpressionCompiler.ingredientOps(), json).getOrThrow();
             List<ItemStack> items = pair.getFirst().items().map(ItemStack::new).toList();
             if (items.isEmpty()) return List.of();

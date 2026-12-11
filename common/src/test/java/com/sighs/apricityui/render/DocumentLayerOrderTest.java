@@ -8,6 +8,7 @@ import com.sighs.apricityui.webapi.TestDocumentFactory;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -102,7 +103,7 @@ class DocumentLayerOrderTest {
 
     @Test
     void nativeTooltipForegroundStaysAboveContainerItemsWithHudDocuments() {
-        List<Document> documents = new java.util.ArrayList<>();
+        List<Document> documents = new ArrayList<>();
         try {
             for (int index = 0; index < 4; index++) {
                 String path = "test://tooltip-layer-" + index;

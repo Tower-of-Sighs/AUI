@@ -40,9 +40,6 @@ public final class ToastManager {
     private static final String CLOSE_STYLE =
             "flex:0 0 14px;width:14px;color:#999999;font-size:14px;font-weight:700;line-height:14px;text-align:center;";
 
-    private ToastManager() {
-    }
-
     public static String show(String message) {
         return show(message, ToastOptions.defaults());
     }

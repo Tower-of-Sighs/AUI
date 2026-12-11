@@ -4,13 +4,16 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.sighs.apricityui.client.gui.ApricityGuiLayers;
 import com.sighs.apricityui.client.gui.pip.ApricityUiPipRenderState;
 import com.sighs.apricityui.dom.SlotContentRules;
-import com.sighs.apricityui.element.Item;
+import com.sighs.apricityui.element.AUIItem;
 import com.sighs.apricityui.element.MinecraftElement;
+import com.sighs.apricityui.element.AUISlot;
+
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.style.Cursor;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -19,6 +22,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -128,7 +132,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
 
         ItemStack carried = menu.getCarried();
         if (carried.isEmpty()
-                || (net.minecraft.world.inventory.AbstractContainerMenu.canItemQuickReplace(slot, carried, true)
+                || (AbstractContainerMenu.canItemQuickReplace(slot, carried, true)
                 && menu.canDragTo(slot))) {
             return false;
         }
@@ -265,12 +269,12 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         if (quickCraftSlots.size() <= 1) {
             return new SlotDataBinder.SlotItemState(ItemStack.EMPTY, null, false);
         }
-        if (!net.minecraft.world.inventory.AbstractContainerMenu.canItemQuickReplace(slot, carried, true)
+        if (!AbstractContainerMenu.canItemQuickReplace(slot, carried, true)
                 || !menu.canDragTo(slot)) {
             return new SlotDataBinder.SlotItemState(renderStack, null, false);
         }
 
-        int baseCount = net.minecraft.world.inventory.AbstractContainerMenu.getQuickCraftPlaceCount(
+        int baseCount = AbstractContainerMenu.getQuickCraftPlaceCount(
                 quickCraftSlots.size(),
                 quickCraftType,
                 carried
@@ -281,7 +285,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         String overlayText = null;
         if (placeCount > maxStackSize) {
             placeCount = maxStackSize;
-            overlayText = net.minecraft.ChatFormatting.YELLOW + String.valueOf(maxStackSize);
+            overlayText = ChatFormatting.YELLOW + String.valueOf(maxStackSize);
         }
         return new SlotDataBinder.SlotItemState(carried.copyWithCount(placeCount), overlayText, true);
     }
@@ -292,13 +296,13 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         List<Element> elements = linkedDocument.getElements();
         for (int index = elements.size() - 1; index >= 0; index--) {
             Element element = elements.get(index);
-            if (!(element instanceof com.sighs.apricityui.element.Slot slot)
+            if (!(element instanceof AUISlot slot)
                     || !slot.isHover
                     || !slot.canShowItemTooltip()) {
                 continue;
             }
 
-            Item item = SlotContentRules.getDisplayItem(slot);
+            AUIItem item = SlotContentRules.getDisplayItem(slot);
             ItemStack stack = item == null ? ItemStack.EMPTY : item.getTooltipStack();
             if (stack.isEmpty() || !shouldShowTooltip(stack)) continue;
             item.renderTooltip(guiGraphics, mouseX, mouseY);
@@ -308,7 +312,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         for (int index = elements.size() - 1; index >= 0; index--) {
             Element element = elements.get(index);
             if (!(element instanceof MinecraftElement minecraftElement)
-                    || element instanceof com.sighs.apricityui.element.Slot
+                    || element instanceof AUISlot
                     || !minecraftElement.isHover) {
                 continue;
             }

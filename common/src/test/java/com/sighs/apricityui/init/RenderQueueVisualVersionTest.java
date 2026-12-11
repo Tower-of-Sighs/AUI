@@ -1,5 +1,6 @@
 package com.sighs.apricityui.init;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,7 +16,7 @@ class RenderQueueVisualVersionTest {
 
         queue.markDirty(Drawer.HITTEST);
 
-        org.junit.jupiter.api.Assertions.assertEquals(version, queue.getVisualVersion());
+        Assertions.assertEquals(version, queue.getVisualVersion());
         assertFalse(queue.hasPendingVisualWork());
     }
 

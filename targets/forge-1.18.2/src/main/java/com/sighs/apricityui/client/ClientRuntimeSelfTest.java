@@ -39,9 +39,6 @@ public final class ClientRuntimeSelfTest {
     private static String firstCreatePath = "";
     private static long firstCreateNanos = -1L;
 
-    private ClientRuntimeSelfTest() {
-    }
-
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;

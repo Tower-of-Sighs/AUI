@@ -3,10 +3,12 @@ package com.sighs.apricityui.screen;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.client.Client;
+import com.sighs.apricityui.client.gui.ApricityGuiLayers;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.dev.perf.PageOpenTiming;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.loader.ClientLoader;
+import com.sighs.apricityui.render.ScreenDocumentCache;
 import com.sighs.apricityui.spi.AuiKeyService;
 import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.style.Cursor;
@@ -146,8 +148,8 @@ public class ApricityScreen extends Screen implements AuiLinkedScreen {
         // AuiLinkedScreens submit the UI PIP state themselves (above the
         // vanilla background, below extractor-drawn content); Client.drawScreen
         // skips its own submission for them and only adds the pseudo-cursor.
-        com.sighs.apricityui.render.ScreenDocumentCache.attach(linkedDocument);
-        com.sighs.apricityui.client.gui.ApricityGuiLayers.submitUi(guiGraphics);
+        ScreenDocumentCache.attach(linkedDocument);
+        ApricityGuiLayers.submitUi(guiGraphics);
     }
 
     @Override

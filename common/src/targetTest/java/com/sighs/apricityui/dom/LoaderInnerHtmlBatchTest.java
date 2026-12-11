@@ -7,11 +7,16 @@ import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.spi.AuiServices;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.BiFunction;
+import org.junit.jupiter.api.Test;
 
 /** Exercises the real document expander supplied by each loader target. */
 class LoaderInnerHtmlBatchTest {
-    @org.junit.jupiter.api.Test
+    @Test
     void realLoaderBatchAndSpecialHooks() throws Exception {
         verify();
     }
@@ -30,15 +35,15 @@ class LoaderInnerHtmlBatchTest {
         var registryField = Element.class.getDeclaredField("REGISTRY");
         registryField.setAccessible(true);
         @SuppressWarnings("unchecked")
-        var registry = (java.util.Map<String, java.util.function.BiFunction<Document, String, ? extends Element>>) registryField.get(null);
-        var registrations = new java.util.HashMap<>(registry);
+        var registry = (Map<String, BiFunction<Document, String, ? extends Element>>) registryField.get(null);
+        var registrations = new HashMap<>(registry);
         DocumentExpander previous = AuiServices.expander();
         Document document = null;
         try {
             DocumentExpander loader = (DocumentExpander) loaderType().getConstructor().newInstance();
-            Class<?> slotType = Class.forName("com.sighs.apricityui.element.Slot");
-            Class<?> ingredientType = Class.forName("com.sighs.apricityui.element.Ingredient");
-            Class<?> itemType = Class.forName("com.sighs.apricityui.element.Item");
+            Class<?> slotType = Class.forName("com.sighs.apricityui.element.AUISlot");
+            Class<?> ingredientType = Class.forName("com.sighs.apricityui.element.AUIIngredient");
+            Class<?> itemType = Class.forName("com.sighs.apricityui.element.AUIItem");
             // Do not rely on static initializers: another test may have restored REGISTRY.
             for (Class<?> type : List.of(slotType, ingredientType, itemType)) {
                 var constructor = type.getConstructor(Document.class);
@@ -51,7 +56,7 @@ class LoaderInnerHtmlBatchTest {
                 });
             }
             AuiServices.setExpander(loader);
-            String path = "test://loader-batch/" + java.util.UUID.randomUUID();
+            String path = "test://loader-batch/" + UUID.randomUUID();
             HTML.putTemple(path, "<html><head></head><body><div id='host'><i id='old-a'></i><b id='old-b'></b></div></body></html>");
             document = Document.create(path);
             Element host = document.getElementById("host");

@@ -38,9 +38,6 @@ public final class ClientWptSnapshotRunner {
     private static volatile String activeCaseId;
     private static BufferedWriter output;
 
-    private ClientWptSnapshotRunner() {
-    }
-
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         if (completed || !enabled() || Minecraft.getInstance() == null) return;

@@ -2,8 +2,13 @@ package com.sighs.apricityui.client;
 
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import com.sighs.apricityui.loader.Loader;
+import java.util.function.IntBinaryOperator;
+import java.util.regex.Pattern;
+import javax.imageio.ImageIO;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -11,7 +16,7 @@ class RenderCompatPixelsTest {
     private final List<String> failures = new ArrayList<>();
     private final List<String> details = new ArrayList<>();
 
-    private RenderCompatPixels checker(int width, int height, double scale, java.util.function.IntBinaryOperator sample) {
+    private RenderCompatPixels checker(int width, int height, double scale, IntBinaryOperator sample) {
         return new RenderCompatPixels(new RenderCompatPixels.Pixels() {
             public int width() { return width; }
             public int height() { return height; }
@@ -114,15 +119,15 @@ class RenderCompatPixelsTest {
                 "selftest page must stay out of normal template scanning");
         try (var stream = getClass().getResourceAsStream("/aui-selftest/render-compat.html")) {
             assertNotNull(stream);
-            String html = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            String html = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
             assertTrue(html.contains("width=640,height=400,scale=fit,user-scalable=false"));
-            var matcher = java.util.regex.Pattern.compile("src=\"([^\"]+)\"").matcher(html);
+            var matcher = Pattern.compile("src=\"([^\"]+)\"").matcher(html);
             int count = 0;
             while (matcher.find()) {
-                String path = com.sighs.apricityui.loader.Loader.resolve("selftest/render-compat.html", matcher.group(1));
+                String path = Loader.resolve("selftest/render-compat.html", matcher.group(1));
                 try (var imageStream = getClass().getResourceAsStream("/assets/apricityui/apricity/" + path)) {
                     assertNotNull(imageStream, "unresolvable fixture image: " + path);
-                    var image = javax.imageio.ImageIO.read(imageStream);
+                    var image = ImageIO.read(imageStream);
                     assertEquals(8, image.getWidth());
                     assertEquals(8, image.getHeight());
                     for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) assertEquals(0xff00ff00, image.getRGB(x, y));

@@ -1,5 +1,7 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.element.Iframe;
+import com.sighs.apricityui.element.Select;
 import com.sighs.apricityui.style.*;
 
 import com.sighs.apricityui.ApricityUI;
@@ -11,10 +13,14 @@ import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.resource.Font;
 
+import java.awt.Canvas;
 import java.awt.*;
+import java.text.BreakIterator;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.List;
 
@@ -29,7 +35,7 @@ public record Size(double width, double height) {
     private static final ThreadLocal<Set<Element>> RESOLVING = ThreadLocal.withInitial(HashSet::new);
     private static final ThreadLocal<Integer> NATURAL_MEASURE_DEPTH = ThreadLocal.withInitial(() -> 0);
     private static final ThreadLocal<Map<Element, Double>> NATURAL_CONTENT_WIDTHS = ThreadLocal.withInitial(
-            java.util.IdentityHashMap::new
+            IdentityHashMap::new
     );
     private static final ThreadLocal<Integer> MIN_CONTENT_DEPTH = ThreadLocal.withInitial(() -> 0);
     private static final Canvas METRICS_CANVAS = new Canvas();
@@ -43,7 +49,7 @@ public record Size(double width, double height) {
         if (override != null) return override;
         Document context = Document.getContextDocument();
         if (context != null && context.isActive()) {
-            com.sighs.apricityui.viewport.ApricityViewport viewport = context.getViewport();
+            ApricityViewport viewport = context.getViewport();
             return new Size(viewport.layoutWidth(), viewport.layoutHeight());
         }
         String widthOverride = System.getProperty("aui.test.viewport.width");
@@ -335,9 +341,9 @@ public record Size(double width, double height) {
         Size contentSize;
         if (element instanceof com.sighs.apricityui.element.Canvas canvas) {
             contentSize = canvas.getIntrinsicSize();
-        } else if (element instanceof com.sighs.apricityui.element.Iframe iframe) {
+        } else if (element instanceof Iframe iframe) {
             contentSize = iframe.getIntrinsicSize();
-        } else if (element instanceof com.sighs.apricityui.element.Select select) {
+        } else if (element instanceof Select select) {
             contentSize = select.getIntrinsicSize();
         } else {
             contentSize = isText && (element instanceof AbstractText || !NormalFlow.hasFloatExclusions(element))
@@ -434,10 +440,10 @@ public record Size(double width, double height) {
             double minimum = preferred;
             if (Text.allowsSoftWrap(text.whiteSpace)) {
                 minimum = 0;
-                java.text.BreakIterator breaks = java.text.BreakIterator.getLineInstance(Locale.ROOT);
+                BreakIterator breaks = BreakIterator.getLineInstance(Locale.ROOT);
                 breaks.setText(text.content);
                 int start = breaks.first();
-                for (int end = breaks.next(); end != java.text.BreakIterator.DONE; start = end, end = breaks.next()) {
+                for (int end = breaks.next(); end != BreakIterator.DONE; start = end, end = breaks.next()) {
                     minimum = Math.max(minimum, Text.measureLine(text, text.content.substring(start, end).stripTrailing()));
                 }
             }
@@ -614,10 +620,10 @@ public record Size(double width, double height) {
         // 在 JFR 里累计约 22MB。
         // 纯空白文本节点（white-space 折叠模式下会在行首/行尾被移除）不算文本内容，
         // 否则只含换行缩进的容器会被测成一行高。
-        List<com.sighs.apricityui.init.Node> children = element.getRenderChildNodes();
+        List<Node> children = element.getRenderChildNodes();
         Boolean preLike = null;
         for (int i = 0; i < children.size(); i++) {
-            if (!(children.get(i) instanceof com.sighs.apricityui.dom.TextNode textNode)) continue;
+            if (!(children.get(i) instanceof TextNode textNode)) continue;
             String content = textNode.getTextContent();
             if (content.isEmpty()) continue;
             if (preLike == null) {
@@ -949,8 +955,8 @@ public record Size(double width, double height) {
      */
     static boolean hasIntrinsicSize(Element element) {
         return element instanceof com.sighs.apricityui.element.Canvas
-                || element instanceof com.sighs.apricityui.element.Iframe
-                || element instanceof com.sighs.apricityui.element.Select;
+                || element instanceof Iframe
+                || element instanceof Select;
     }
 
     private static boolean isReplacedInline(Element element) {
@@ -1103,7 +1109,7 @@ public record Size(double width, double height) {
         }
         LayoutState state = document.documentElement.getLayout();
         double width = getWindowWidth(), height = getWindowHeight();
-        if (state.rootFontMemoValid && java.util.Objects.equals(fontSize, state.rootFontMemoDeclaration)
+        if (state.rootFontMemoValid && Objects.equals(fontSize, state.rootFontMemoDeclaration)
                 && state.rootFontMemoWidth == width && state.rootFontMemoHeight == height) {
             return state.rootFontMemoValue;
         }

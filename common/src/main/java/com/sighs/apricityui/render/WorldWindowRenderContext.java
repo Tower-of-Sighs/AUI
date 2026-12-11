@@ -14,9 +14,6 @@ public final class WorldWindowRenderContext {
     private static final ThreadLocal<ArrayDeque<WorldWindowDisplayPrecision>> STACK =
             ThreadLocal.withInitial(ArrayDeque::new);
 
-    private WorldWindowRenderContext() {
-    }
-
     public static Scope push(WorldWindowDisplayPrecision precision) {
         ArrayDeque<WorldWindowDisplayPrecision> stack = STACK.get();
         stack.push(precision == null ? WorldWindowDisplayPrecision.FULL : precision);

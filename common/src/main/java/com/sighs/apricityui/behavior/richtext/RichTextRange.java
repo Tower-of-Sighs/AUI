@@ -2,12 +2,15 @@ package com.sighs.apricityui.behavior.richtext;
 
 import com.sighs.apricityui.behavior.SelectionUnits;
 import com.sighs.apricityui.dom.TextNode;
+import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.util.HtmlSerializer;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * 富文本 DOM 语义的 Range：在单元（富文本可编辑元素）内以“容器节点 + 偏移”表示一段范围。
@@ -108,7 +111,7 @@ public final class RichTextRange {
             int elementEnd = cursor[0];
             if (elementStart < endRaw && elementEnd > startRaw && inner.length() > 0) {
                 out.append(openTagForClip(childElement)).append(inner)
-                        .append("</").append(childElement.tagName.toLowerCase(java.util.Locale.ROOT)).append(">");
+                        .append("</").append(childElement.tagName.toLowerCase(Locale.ROOT)).append(">");
             }
         }
     }
@@ -117,8 +120,8 @@ public final class RichTextRange {
      * 序列化元素开始标签（仅保留 style/href/src/alt 白名单属性；小写标签名与 HtmlSerializer 一致）。
      */
     private static String openTagForClip(Element element) {
-        StringBuilder sb = new StringBuilder("<").append(element.tagName.toLowerCase(java.util.Locale.ROOT));
-        java.util.Map<String, String> attributes = element.getAttributes();
+        StringBuilder sb = new StringBuilder("<").append(element.tagName.toLowerCase(Locale.ROOT));
+        Map<String, String> attributes = element.getAttributes();
         String style = attributes.get("style");
         if (style != null && !style.isEmpty()) {
             sb.append(" style=\"").append(HtmlSerializer.escapeHtml(style)).append("\"");
@@ -162,7 +165,7 @@ public final class RichTextRange {
                 continue;
             }
             if (!(child instanceof Element childElement)) continue;
-            if (childElement instanceof com.sighs.apricityui.element.AbstractText) continue;
+            if (childElement instanceof AbstractText) continue;
             if (SelectionUnits.isLineBreak(childElement)) {
                 int start = cursor[0];
                 cursor[0] = start + 1;
@@ -268,7 +271,7 @@ public final class RichTextRange {
                 continue;
             }
             if (!(child instanceof Element childElement)) continue;
-            if (childElement instanceof com.sighs.apricityui.element.AbstractText) continue;
+            if (childElement instanceof AbstractText) continue;
             if (SelectionUnits.isLineBreak(childElement)) {
                 rawCursor[0] += 1;
                 continue;
@@ -369,7 +372,7 @@ public final class RichTextRange {
                 continue;
             }
             if (!(child instanceof Element childElement)) continue;
-            if (childElement instanceof com.sighs.apricityui.element.AbstractText) continue;
+            if (childElement instanceof AbstractText) continue;
             if (SelectionUnits.isLineBreak(childElement)) {
                 rawCursor[0] += 1;
                 continue;

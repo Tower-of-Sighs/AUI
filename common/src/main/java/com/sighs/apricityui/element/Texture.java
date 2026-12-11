@@ -9,6 +9,7 @@ import com.sighs.apricityui.registry.annotation.ElementRegister;
 import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.ImageDrawer;
 import com.sighs.apricityui.render.Rect;
+import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.spi.TextureKey;
 import com.sighs.apricityui.parser.CSS;
 
@@ -93,6 +94,6 @@ public class Texture extends Element {
         src = src == null ? "" : src.trim();
         if (src.equals(observedSrc)) return;
         observedSrc = src;
-        textureLocation = com.sighs.apricityui.spi.AuiServices.resources().tryParseTextureKey(src);
+        textureLocation = AuiServices.resources().tryParseTextureKey(src);
     }
 }

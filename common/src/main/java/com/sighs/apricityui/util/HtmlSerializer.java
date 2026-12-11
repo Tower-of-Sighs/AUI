@@ -20,9 +20,6 @@ public final class HtmlSerializer {
             "link", "meta", "param", "source", "track", "wbr"
     );
 
-    private HtmlSerializer() {
-    }
-
     public static String serializeNode(Node node) {
         if (node == null) return "";
         if (node instanceof TextNode textNode) {

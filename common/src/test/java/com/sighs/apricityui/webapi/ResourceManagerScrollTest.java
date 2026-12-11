@@ -7,9 +7,16 @@ import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.event.Event;
+import com.sighs.apricityui.layout.LayoutMeasureCache;
 import com.sighs.apricityui.loader.Loader;
 import com.sighs.apricityui.parser.HTML;
+import com.sighs.apricityui.render.RectFrameCache;
+import com.sighs.apricityui.render.RenderBatchStats;
+import com.sighs.apricityui.render.RenderNode;
+import com.sighs.apricityui.render.TransformFrameCache;
 import com.sighs.apricityui.resource.Font;
+import com.sighs.apricityui.style.Filter;
+import com.sighs.apricityui.style.StyleFrameCache;
 import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
@@ -132,29 +139,29 @@ class ResourceManagerScrollTest {
     }
 
     private static void prepareEntranceFrame(Document document, boolean checkEntrance) {
-        com.sighs.apricityui.render.RenderBatchStats.beginFrame();
-        com.sighs.apricityui.render.RectFrameCache.begin();
-        com.sighs.apricityui.render.TransformFrameCache.begin();
-        com.sighs.apricityui.layout.LayoutMeasureCache.begin();
-        com.sighs.apricityui.style.StyleFrameCache.begin();
+        RenderBatchStats.beginFrame();
+        RectFrameCache.begin();
+        TransformFrameCache.begin();
+        LayoutMeasureCache.begin();
+        StyleFrameCache.begin();
         try {
             assertTrue(document.prepareRender());
             if (checkEntrance) {
                 var paintList = document.getPaintList();
                 for (Element card : document.querySelectorAll(".file-card")) {
                     assertEquals(0.0, Double.parseDouble(card.getComputedStyle().opacity), 0.001);
-                    assertEquals(0.0, com.sighs.apricityui.style.Filter.getFilterOf(card).opacity(), 0.001);
-                    int push = paintList.indexOf(new com.sighs.apricityui.render.RenderNode.FilterPushNode(card));
-                    int pop = paintList.indexOf(new com.sighs.apricityui.render.RenderNode.FilterPopNode(card));
+                    assertEquals(0.0, Filter.getFilterOf(card).opacity(), 0.001);
+                    int push = paintList.indexOf(new RenderNode.FilterPushNode(card));
+                    int pop = paintList.indexOf(new RenderNode.FilterPopNode(card));
                     assertTrue(push >= 0 && pop > push);
                 }
             }
         } finally {
-            com.sighs.apricityui.style.StyleFrameCache.end();
-            com.sighs.apricityui.layout.LayoutMeasureCache.end();
-            com.sighs.apricityui.render.TransformFrameCache.end();
-            com.sighs.apricityui.render.RectFrameCache.end();
-            com.sighs.apricityui.render.RenderBatchStats.endFrame();
+            StyleFrameCache.end();
+            LayoutMeasureCache.end();
+            TransformFrameCache.end();
+            RectFrameCache.end();
+            RenderBatchStats.endFrame();
         }
     }
 
@@ -354,7 +361,7 @@ class ResourceManagerScrollTest {
     private static void setViewport(Document document, int width, int height) throws Exception {
         Field viewport = Document.class.getDeclaredField("viewport");
         viewport.setAccessible(true);
-        viewport.set(document, new com.sighs.apricityui.viewport.ApricityViewport(width, height, 1.0f, 1.0d));
+        viewport.set(document, new ApricityViewport(width, height, 1.0f, 1.0d));
     }
 
     private static List<Loader.StaticResourceEntry> sampleEntries() {

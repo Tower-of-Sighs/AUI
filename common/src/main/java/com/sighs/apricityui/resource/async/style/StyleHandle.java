@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class StyleHandle {
     private final UUID documentId;
@@ -108,8 +109,8 @@ public final class StyleHandle {
     private final AtomicInteger pendingCss = new AtomicInteger();
     private final AtomicInteger pendingFonts = new AtomicInteger();
     private final AtomicInteger failures = new AtomicInteger();
-    private final java.util.concurrent.atomic.AtomicLong revision = new java.util.concurrent.atomic.AtomicLong();
-    private final java.util.concurrent.atomic.AtomicLong cssRevision = new java.util.concurrent.atomic.AtomicLong();
+    private final AtomicLong revision = new AtomicLong();
+    private final AtomicLong cssRevision = new AtomicLong();
 
     public int pendingCss() { return pendingCss.get(); }
     public int pendingFonts() { return pendingFonts.get(); }

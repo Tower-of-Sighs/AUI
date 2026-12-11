@@ -1,19 +1,36 @@
 package com.sighs.apricityui.client;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.dev.DevTools;
+import com.sighs.apricityui.element.AUIItem;
 import com.sighs.apricityui.dev.ResourceManager;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.parser.HTML;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import org.lwjgl.sdl.SDLMouse;
 
 /**
  * Render smoke test for the 26.3 migration.
@@ -35,16 +52,16 @@ import java.util.List;
  *   <li>{@code apricityui.clientSelfTest.width}/{@code height}/{@code guiScale} — optional isolated window setup.</li>
  * </ul>
  */
-@net.neoforged.fml.common.EventBusSubscriber(modid = ApricityUI.MODID, value = net.neoforged.api.distmarker.Dist.CLIENT)
+@EventBusSubscriber(modid = ApricityUI.MODID, value = Dist.CLIENT)
 public final class ClientRuntimeSelfTest {
     /** Controlled pointer input avoids dependence on which desktop window owns OS focus. */
-    @net.neoforged.bus.api.SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
-    public static void stableInspectPointer(net.neoforged.neoforge.client.event.ScreenEvent.Render.Pre event) {
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void stableInspectPointer(ScreenEvent.Render.Pre event) {
         if (!Boolean.getBoolean(ENABLE_PROPERTY) || !isMetaDialogScenario()) return;
         if (state != State.PREPARING_DIALOG && state != State.CAPTURING_BEFORE
                 && state != State.WAITING && state != State.CAPTURING_FINAL) return;
         var window = Minecraft.getInstance().getWindow();
-        com.sighs.apricityui.dev.DevTools.handleInspectMouseMove(new com.sighs.apricityui.layout.Position(
+        DevTools.handleInspectMouseMove(new Position(
                 window.getScreenWidth() * .1 / window.getGuiScale(), window.getScreenHeight() * .5 / window.getGuiScale()));
     }
     private static final String ENABLE_PROPERTY = "apricityui.clientSelfTest";
@@ -61,7 +78,7 @@ public final class ClientRuntimeSelfTest {
     private static final long DIALOG_WAIT_TICKS = 60L;
 
     private static final String RENDER_COMPAT_PATH = "selftest/render-compat.html";
-    private static final long CAPTURE_TIMEOUT_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
+    private static final long CAPTURE_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(30);
     private static volatile State state = State.IDLE;
     private static long tickCounter;
     private static long openTick = -1L;
@@ -100,9 +117,6 @@ public final class ClientRuntimeSelfTest {
             minecraft.options.guiScale().set(Integer.parseInt(scale));
             minecraft.resizeGui();
         }
-    }
-
-    private ClientRuntimeSelfTest() {
     }
 
     /**
@@ -155,14 +169,14 @@ public final class ClientRuntimeSelfTest {
             Document document = Document.create(RENDER_COMPAT_PATH);
             if (document == null) throw new IllegalStateException("renderCompat document missing");
             document.resetViewportZoom();
-            setTestStack(document, "#cube", fixtureStack(net.minecraft.world.item.Items.DIAMOND_BLOCK, "diamond_block", 1));
-            setTestStack(document, "#flat", fixtureStack(net.minecraft.world.item.Items.DIAMOND_SWORD, "diamond_sword", 1));
-            setTestStack(document, "#count", fixtureStack(net.minecraft.world.item.Items.DIAMOND_SWORD, "diamond_sword", 37));
-            var glint = fixtureStack(net.minecraft.world.item.Items.DIAMOND_SWORD, "diamond_sword", 1);
-            glint.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+            setTestStack(document, "#cube", fixtureStack(Items.DIAMOND_BLOCK, "diamond_block", 1));
+            setTestStack(document, "#flat", fixtureStack(Items.DIAMOND_SWORD, "diamond_sword", 1));
+            setTestStack(document, "#count", fixtureStack(Items.DIAMOND_SWORD, "diamond_sword", 37));
+            var glint = fixtureStack(Items.DIAMOND_SWORD, "diamond_sword", 1);
+            glint.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
             setTestStack(document, "#glint", glint);
-            setTestStack(document, "#plain", fixtureStack(net.minecraft.world.item.Items.DIAMOND_SWORD, "diamond_sword", 1));
-            setTestStack(document, "#clippedItem", fixtureStack(net.minecraft.world.item.Items.DIAMOND_BLOCK, "diamond_block", 1));
+            setTestStack(document, "#plain", fixtureStack(Items.DIAMOND_SWORD, "diamond_sword", 1));
+            setTestStack(document, "#clippedItem", fixtureStack(Items.DIAMOND_BLOCK, "diamond_block", 1));
         } else {
             ResourceManager.open();
             if (isMetaDialogScenario()) openDevToolsOnResourceManager();
@@ -171,18 +185,18 @@ public final class ClientRuntimeSelfTest {
         state = isMetaDialogScenario() ? State.OPENING_DIALOG : State.WAITING;
     }
 
-    static net.minecraft.world.item.ItemStack fixtureStack(net.minecraft.world.item.Item item, String model, int count) {
+    static ItemStack fixtureStack(Item item, String model, int count) {
         // 26.3 binds registry components only after joining a server. A direct holder with
         // explicit visual components is a real ItemStack without mutating global registries.
-        var components = net.minecraft.core.component.DataComponentMap.builder()
-                .set(net.minecraft.core.component.DataComponents.ITEM_MODEL, net.minecraft.resources.Identifier.withDefaultNamespace(model))
-                .set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 64)
+        var components = DataComponentMap.builder()
+                .set(DataComponents.ITEM_MODEL, Identifier.withDefaultNamespace(model))
+                .set(DataComponents.MAX_STACK_SIZE, 64)
                 .build();
-        return new net.minecraft.world.item.ItemStack(net.minecraft.core.Holder.direct(item, components), count);
+        return new ItemStack(Holder.direct(item, components), count);
     }
 
-    private static void setTestStack(Document document, String selector, net.minecraft.world.item.ItemStack stack) {
-        if (!(document.querySelector(selector) instanceof com.sighs.apricityui.element.Item item)) {
+    private static void setTestStack(Document document, String selector, ItemStack stack) {
+        if (!(document.querySelector(selector) instanceof AUIItem item)) {
             throw new IllegalStateException("missing Item node " + selector);
         }
         item.setIngredientStack(stack);
@@ -197,7 +211,7 @@ public final class ClientRuntimeSelfTest {
             openFailure = "resource manager document not found for devtools selection";
             return;
         }
-        if (!com.sighs.apricityui.dev.DevTools.selectDocument(target)) {
+        if (!DevTools.selectDocument(target)) {
             openFailure = "DevTools.selectDocument(resource manager) returned false";
             return;
         }
@@ -210,7 +224,7 @@ public final class ClientRuntimeSelfTest {
     private static void maybeOpenDialog() {
         if (tickCounter - openTick < RENDER_WARMUP_TICKS) return;
         if (openFailure != null) throw new IllegalStateException(openFailure);
-        Document tool = com.sighs.apricityui.dev.DevTools.getToolDocument();
+        Document tool = DevTools.getToolDocument();
         if (tool == null || tool.querySelector("#metaButton") == null) {
             throw new IllegalStateException("devtools #metaButton not found");
         }
@@ -221,14 +235,14 @@ public final class ClientRuntimeSelfTest {
     }
 
     private static void runInspectPickTest() {
-        Document tool = com.sighs.apricityui.dev.DevTools.getToolDocument();
+        Document tool = DevTools.getToolDocument();
         if (tool == null) throw new IllegalStateException("devtools document missing for inspect pick");
         Element pickBtn = tool.querySelector("#pickBtn");
         if (pickBtn == null) throw new IllegalStateException("devtools #pickBtn missing");
         pickBtn.click();
         var window = Minecraft.getInstance().getWindow();
         // SDL uses window coordinates, not framebuffer pixels (different under HiDPI).
-        org.lwjgl.sdl.SDLMouse.SDL_WarpMouseInWindow(window.handle(),
+        SDLMouse.SDL_WarpMouseInWindow(window.handle(),
                 window.getScreenWidth() * 0.1f, window.getScreenHeight() * 0.5f);
     }
 
@@ -261,7 +275,7 @@ public final class ClientRuntimeSelfTest {
         details.addAll(result.details());
         captured = null;
         if (state == State.CAPTURING_BEFORE && failures.isEmpty()) {
-            Document tool = com.sighs.apricityui.dev.DevTools.getToolDocument();
+            Document tool = DevTools.getToolDocument();
             Element button = tool == null ? null : tool.querySelector("#metaButton");
             if (button == null) throw new IllegalStateException("devtools #metaButton disappeared");
             button.click();
@@ -288,7 +302,7 @@ public final class ClientRuntimeSelfTest {
      * Structural prerequisites; the readback callback separately checks the dialog's pixel ROI.
      */
     private static void validateMetaDialog(List<String> failures) {
-        Document toolDocument = com.sighs.apricityui.dev.DevTools.getToolDocument();
+        Document toolDocument = DevTools.getToolDocument();
         if (toolDocument == null || toolDocument.body == null) {
             failures.add("devtools document/body missing at assert time");
             return;
@@ -349,7 +363,7 @@ public final class ClientRuntimeSelfTest {
         RenderTarget mainTarget = minecraft.gameRenderer.mainRenderTarget();
         if (mainTarget == null) throw new IllegalStateException("main render target missing");
         Document document = isRenderCompatScenario() ? latestDocument(RENDER_COMPAT_PATH)
-                : isMetaDialogScenario() ? com.sighs.apricityui.dev.DevTools.getToolDocument() : latestDocument(RESOURCE_MANAGER_PATH);
+                : isMetaDialogScenario() ? DevTools.getToolDocument() : latestDocument(RESOURCE_MANAGER_PATH);
         if (document == null) throw new IllegalStateException("capture document missing");
         var window = minecraft.getWindow();
         double sx = document.getViewportScaleX() * window.getGuiScale() * mainTarget.width / window.getScreenWidth();

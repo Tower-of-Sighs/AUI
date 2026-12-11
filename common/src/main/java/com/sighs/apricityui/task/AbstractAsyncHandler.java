@@ -24,7 +24,7 @@ public abstract class AbstractAsyncHandler<TApplyTask> {
         this.id = id;
         this.applyBudgetPerTick = Math.max(1, applyBudgetPerTick);
         this.applyTimeBudgetNs = Math.max(100_000L, applyTimeBudgetNs);
-        int workerCount = Math.max(2, java.lang.Runtime.getRuntime().availableProcessors() / 2);
+        int workerCount = Math.max(2, Runtime.getRuntime().availableProcessors() / 2);
         this.workers = new ThreadPoolExecutor(
                 workerCount,
                 workerCount,

@@ -6,9 +6,6 @@ import java.util.Locale;
  * CSS dynamic-range-limit value normalization and shader mapping.
  */
 public final class DynamicRangeLimit {
-    private DynamicRangeLimit() {
-    }
-
     /**
      * Effective linear-light peak relative to SDR white.
      */

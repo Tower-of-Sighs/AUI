@@ -1,9 +1,13 @@
 package com.sighs.apricityui.render;
 
+import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.spi.AuiServices;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 
 public final class FrameTimingHud {
     private static final int SAMPLE_COUNT = 120;
@@ -19,8 +23,8 @@ public final class FrameTimingHud {
      * {@code <iframe>}, so the capture rate, queue latency and raster size are visible in
      * game rather than only in a debugger.
      */
-    private static final java.util.List<java.util.function.Supplier<String>> STREAMS =
-            new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static final List<Supplier<String>> STREAMS =
+            new CopyOnWriteArrayList<>();
     private static int sampleIndex = 0;
     private static int sampleSize = 0;
     private static boolean frameActive = false;
@@ -32,9 +36,6 @@ public final class FrameTimingHud {
      * HUD 关掉时样本为空（`avgFrame=0`），这个数仍然有效。
      */
     private static long fontStatsWindowStartNanos = 0L;
-
-    private FrameTimingHud() {
-    }
 
     public static void beginFrame() {
         // RenderBatchStats 的帧累加与 HUD 开关无关：字体统计读的是同一份快照，
@@ -92,7 +93,7 @@ public final class FrameTimingHud {
         }
         fontStatsWindowStartNanos = now;
         fontStatsFrames = 0;
-        com.sighs.apricityui.ApricityUI.LOGGER.info(
+        ApricityUI.LOGGER.info(
                 RenderBatchStats.fontStatsLine(averageFrameMillis(), avgWallMillis));
     }
 
@@ -142,7 +143,7 @@ public final class FrameTimingHud {
      *
      * @return a handle that removes it again; closing twice is harmless
      */
-    public static AutoCloseable registerStream(java.util.function.Supplier<String> status) {
+    public static AutoCloseable registerStream(Supplier<String> status) {
         STREAMS.add(status);
         return () -> STREAMS.remove(status);
     }
@@ -178,7 +179,7 @@ public final class FrameTimingHud {
                 RenderBatchStats.lastFullCommits(),
                 RenderBatchStats.lastTransformCommits()
         );
-        for (java.util.function.Supplier<String> stream : STREAMS) {
+        for (Supplier<String> stream : STREAMS) {
             String text = stream.get();
             if (text != null && !text.isEmpty()) {
                 base = base + "  " + text;

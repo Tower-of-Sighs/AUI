@@ -1,5 +1,6 @@
 package com.sighs.apricityui.screen;
 
+import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.container.PlayerInventorySlotOrder;
 import com.sighs.apricityui.container.SlotFilterSelector;
 import com.sighs.apricityui.container.SlotLayout;
@@ -190,14 +191,14 @@ public class ApricityContainerMenu extends AbstractContainerMenu {
         SlotFilterSelector key = new SlotFilterSelector(containerId, selector);
         FilterUtil declared = declaredFilters.get(key);
         if (declared == null) {
-            com.sighs.apricityui.ApricityUI.LOGGER.warn(
+            ApricityUI.LOGGER.warn(
                     "Resolved slot filter ignored: path={} / container={} / selector={} / reason=UNDECLARED_SELECTOR",
                     layout.templatePath(), key.containerId(), key.selector());
             return;
         }
         SlotLayout.ContainerEntry entry = layout.findContainer(key.containerId());
         if (entry == null || ContainerBindType.isPlayer(entry.bindType())) {
-            com.sighs.apricityui.ApricityUI.LOGGER.warn(
+            ApricityUI.LOGGER.warn(
                     "Resolved slot filter ignored: path={} / container={} / selector={} / reason=INVALID_CONTAINER",
                     layout.templatePath(), key.containerId(), key.selector());
             return;
@@ -207,21 +208,21 @@ public class ApricityContainerMenu extends AbstractContainerMenu {
         LinkedHashSet<Integer> distinct = new LinkedHashSet<>(localIndices);
         for (Integer localIndex : distinct) {
             if (localIndex == null || localIndex < 0 || localIndex >= entry.capacity()) {
-                com.sighs.apricityui.ApricityUI.LOGGER.warn(
+                ApricityUI.LOGGER.warn(
                         "Resolved slot filter ignored: path={} / container={} / selector={} / index={} / reason=INVALID_INDEX",
                         layout.templatePath(), key.containerId(), key.selector(), localIndex);
                 continue;
             }
             Integer globalIndex = resolveGlobalSlotIndex(key.containerId(), localIndex);
             if (globalIndex == null || globalIndex < 0 || globalIndex >= slots.size()) {
-                com.sighs.apricityui.ApricityUI.LOGGER.warn(
+                ApricityUI.LOGGER.warn(
                         "Resolved slot filter ignored: path={} / container={} / selector={} / index={} / reason=UNRESOLVED_INDEX",
                         layout.templatePath(), key.containerId(), key.selector(), localIndex);
                 continue;
             }
             Slot slot = slots.get(globalIndex);
             if (!(slot instanceof FilterableSlotItemHandler)) {
-                com.sighs.apricityui.ApricityUI.LOGGER.warn(
+                ApricityUI.LOGGER.warn(
                         "Resolved slot filter ignored: path={} / container={} / selector={} / index={} / reason=UNFILTERABLE_SLOT",
                         layout.templatePath(), key.containerId(), key.selector(), localIndex);
                 continue;

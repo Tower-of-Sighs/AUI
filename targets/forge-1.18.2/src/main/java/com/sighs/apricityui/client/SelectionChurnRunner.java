@@ -1,6 +1,7 @@
 package com.sighs.apricityui.client;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.behavior.DocumentSelection;
 import com.sighs.apricityui.behavior.SelectionUnits;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
@@ -37,9 +38,6 @@ public final class SelectionChurnRunner {
     private static Element unit;
     private static int unitLength;
 
-    private SelectionChurnRunner() {
-    }
-
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
@@ -66,7 +64,7 @@ public final class SelectionChurnRunner {
         selection.extendTo(unit, offset);
     }
 
-    private static boolean begin(Document document, com.sighs.apricityui.behavior.DocumentSelection selection) {
+    private static boolean begin(Document document, DocumentSelection selection) {
         String target = System.getProperty(TARGET_PROPERTY, "").trim();
         Element candidate = null;
         String source = "target";

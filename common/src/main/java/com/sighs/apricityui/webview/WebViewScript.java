@@ -88,9 +88,6 @@ final class WebViewScript {
     private static final int MOD_CONTROL = 0x2;
     private static final int MOD_ALT = 0x4;
     private static final int MOD_SUPER = 0x8;
-    private WebViewScript() {
-    }
-
     /**
      * @param type      {@code "keydown"} or {@code "keyup"}
      * @param key       DOM {@code KeyboardEvent.key}

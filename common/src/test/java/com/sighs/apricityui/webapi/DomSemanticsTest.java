@@ -15,6 +15,7 @@ import com.sighs.apricityui.init.Window;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -706,7 +707,7 @@ class DomSemanticsTest {
 
     private static String normalizeInlineFragment(String content, String whiteSpace) {
         try {
-            java.lang.reflect.Method method = NormalFlow.class.getDeclaredMethod("normalizeInlineTextFragment", String.class, String.class);
+            Method method = NormalFlow.class.getDeclaredMethod("normalizeInlineTextFragment", String.class, String.class);
             method.setAccessible(true);
             return (String) method.invoke(null, content, whiteSpace);
         } catch (ReflectiveOperationException e) {

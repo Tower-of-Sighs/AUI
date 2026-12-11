@@ -2,10 +2,14 @@ package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.behavior.SelectionUnits;
 import com.sighs.apricityui.behavior.richtext.RichTextEditing;
+import com.sighs.apricityui.behavior.richtext.RichTextNavigation;
 import com.sighs.apricityui.behavior.richtext.RichTextSelection;
 import com.sighs.apricityui.element.RichText;
+import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.Position;
+import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -256,11 +260,11 @@ class RichTextBlocksTest {
         Element p = (Element) rich.getChildNodes().get(0);
         document.tickFrame();
 
-        com.sighs.apricityui.behavior.richtext.RichTextNavigation.VisualLine line =
-                com.sighs.apricityui.behavior.richtext.RichTextNavigation.linesOf(p).get(0);
+        RichTextNavigation.VisualLine line =
+                RichTextNavigation.linesOf(p).get(0);
         double x = line.segments().get(0).x0()
-                + com.sighs.apricityui.style.Text.measureLine(com.sighs.apricityui.style.Text.of(p), "hello ")
-                + com.sighs.apricityui.style.Text.measureLine(com.sighs.apricityui.style.Text.of(p), "world") / 2.0;
+                + Text.measureLine(Text.of(p), "hello ")
+                + Text.measureLine(Text.of(p), "world") / 2.0;
         double y = line.y0() + line.lineHeight() / 2.0;
         clickTimes(document, p, x, y, 2); // 双击（复用 500ms 双击窗口计数）
 
@@ -278,10 +282,10 @@ class RichTextBlocksTest {
         Element p = (Element) rich.getChildNodes().get(0);
         document.tickFrame();
 
-        com.sighs.apricityui.behavior.richtext.RichTextNavigation.VisualLine line =
-                com.sighs.apricityui.behavior.richtext.RichTextNavigation.linesOf(p).get(0);
+        RichTextNavigation.VisualLine line =
+                RichTextNavigation.linesOf(p).get(0);
         double x = line.segments().get(0).x0()
-                + com.sighs.apricityui.style.Text.measureLine(com.sighs.apricityui.style.Text.of(p), "world") / 2.0;
+                + Text.measureLine(Text.of(p), "world") / 2.0;
         double y = line.y0() + line.lineHeight() / 2.0;
         clickTimes(document, p, x, y, 3); // 三击
 
@@ -293,14 +297,14 @@ class RichTextBlocksTest {
 
     private static void clickTimes(Document document, Element target, double x, double y, int times) {
         for (int i = 0; i < times; i++) {
-            com.sighs.apricityui.event.MouseEvent down =
-                    new com.sighs.apricityui.event.MouseEvent("mousedown",
-                            new com.sighs.apricityui.layout.Position(x, y), 0, false);
-            com.sighs.apricityui.event.MouseEvent.dispatchToTarget(down, document, target);
-            com.sighs.apricityui.event.MouseEvent up =
-                    new com.sighs.apricityui.event.MouseEvent("mouseup",
-                            new com.sighs.apricityui.layout.Position(x, y), 0, false);
-            com.sighs.apricityui.event.MouseEvent.dispatchToTarget(up, document, target);
+            MouseEvent down =
+                    new MouseEvent("mousedown",
+                            new Position(x, y), 0, false);
+            MouseEvent.dispatchToTarget(down, document, target);
+            MouseEvent up =
+                    new MouseEvent("mouseup",
+                            new Position(x, y), 0, false);
+            MouseEvent.dispatchToTarget(up, document, target);
         }
     }
 
@@ -318,15 +322,15 @@ class RichTextBlocksTest {
         selection.setRange(p, 6, p, 11); // 选中 "world"
 
         // 右键点在 "hello" 中段（选区外）→ 光标折叠到右键处
-        com.sighs.apricityui.behavior.richtext.RichTextNavigation.VisualLine line =
-                com.sighs.apricityui.behavior.richtext.RichTextNavigation.linesOf(p).get(0);
+        RichTextNavigation.VisualLine line =
+                RichTextNavigation.linesOf(p).get(0);
         double x = line.segments().get(0).x0()
-                + com.sighs.apricityui.style.Text.measureLine(com.sighs.apricityui.style.Text.of(p), "hell") / 2.0;
+                + Text.measureLine(Text.of(p), "hell") / 2.0;
         double y = line.y0() + line.lineHeight() / 2.0;
-        com.sighs.apricityui.event.MouseEvent ctx =
-                new com.sighs.apricityui.event.MouseEvent("contextmenu",
-                        new com.sighs.apricityui.layout.Position(x, y), 2, false);
-        com.sighs.apricityui.event.MouseEvent.dispatchToTarget(ctx, document, p);
+        MouseEvent ctx =
+                new MouseEvent("contextmenu",
+                        new Position(x, y), 2, false);
+        MouseEvent.dispatchToTarget(ctx, document, p);
 
         assertTrue(selection.collapsed(), "caret collapses outside the selection");
         assertTrue(selection.getAnchorOffset() < 6, "caret moved into hello, offset="
@@ -343,16 +347,16 @@ class RichTextBlocksTest {
         selection.setRange(p, 6, p, 11); // 选中 "world"
 
         // 右键点在 "world" 内（选区内）→ 选区保留
-        com.sighs.apricityui.behavior.richtext.RichTextNavigation.VisualLine line =
-                com.sighs.apricityui.behavior.richtext.RichTextNavigation.linesOf(p).get(0);
+        RichTextNavigation.VisualLine line =
+                RichTextNavigation.linesOf(p).get(0);
         double x = line.segments().get(0).x0()
-                + com.sighs.apricityui.style.Text.measureLine(com.sighs.apricityui.style.Text.of(p), "hello ")
-                + com.sighs.apricityui.style.Text.measureLine(com.sighs.apricityui.style.Text.of(p), "wo") / 2.0;
+                + Text.measureLine(Text.of(p), "hello ")
+                + Text.measureLine(Text.of(p), "wo") / 2.0;
         double y = line.y0() + line.lineHeight() / 2.0;
-        com.sighs.apricityui.event.MouseEvent ctx =
-                new com.sighs.apricityui.event.MouseEvent("contextmenu",
-                        new com.sighs.apricityui.layout.Position(x, y), 2, false);
-        com.sighs.apricityui.event.MouseEvent.dispatchToTarget(ctx, document, p);
+        MouseEvent ctx =
+                new MouseEvent("contextmenu",
+                        new Position(x, y), 2, false);
+        MouseEvent.dispatchToTarget(ctx, document, p);
 
         assertFalse(selection.collapsed(), "selection kept when right-clicking inside");
         assertEquals("world", selection.getSelectedText());

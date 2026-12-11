@@ -1,5 +1,7 @@
 package com.sighs.apricityui.spi;
 
+import java.nio.ByteBuffer;
+
 /**
  * Offscreen web view backend SPI.
  *
@@ -233,7 +235,7 @@ public interface AuiWebViewService {
         /**
          * Mapped view of the update stream, or null once {@link #close()} has run.
          */
-        java.nio.ByteBuffer buffer();
+        ByteBuffer buffer();
 
         /**
          * Drops the reader's mapping. Idempotent, and must be called before

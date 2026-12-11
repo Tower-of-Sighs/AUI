@@ -45,9 +45,6 @@ public final class SmoothRenderType {
 
     private static final Map<String, RenderType> CACHE = new ConcurrentHashMap<>();
 
-    private SmoothRenderType() {
-    }
-
     public static RenderType createSmooth(Identifier location, boolean blur, boolean depthTest) {
         String key = location + "|" + blur + "|" + depthTest;
         return CACHE.computeIfAbsent(key, ignored -> build(location, blur, depthTest));

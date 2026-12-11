@@ -17,6 +17,7 @@ import com.sighs.apricityui.render.Mask;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.resource.Font;
+import java.util.Locale;
 
 /**
  * Owns the resource-browser preview window and renders its document into its content viewport.
@@ -78,12 +79,12 @@ public final class ResourcePreviewDialog {
     }
 
     private static boolean isImage(Loader.StaticResourceEntry entry) {
-        String ext = safe(entry.extension()).toLowerCase(java.util.Locale.ROOT);
+        String ext = safe(entry.extension()).toLowerCase(Locale.ROOT);
         return ext.equals("png") || ext.equals("jpg") || ext.equals("jpeg") || ext.equals("bmp") || ext.equals("gif") || ext.equals("webp");
     }
 
     private static boolean isAudio(Loader.StaticResourceEntry entry) {
-        String ext = safe(entry.extension()).toLowerCase(java.util.Locale.ROOT);
+        String ext = safe(entry.extension()).toLowerCase(Locale.ROOT);
         return ext.equals("ogg") || ext.equals("wav");
     }
 

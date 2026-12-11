@@ -1,6 +1,7 @@
 package com.sighs.apricityui.event;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.render.ClipboardDataBridge;
 import com.sighs.apricityui.util.AuiLog;
 
 import java.util.ArrayList;
@@ -43,7 +44,7 @@ public class Event implements Cloneable {
     /**
      * 浏览器 ClipboardEvent.clipboardData 的桥（copy/cut/paste 事件携带）。
      */
-    public com.sighs.apricityui.render.ClipboardDataBridge clipboardData = null;
+    public ClipboardDataBridge clipboardData = null;
     public double timeStamp = System.nanoTime() / 1_000_000.0;
 
     private boolean propagationStopped = false;

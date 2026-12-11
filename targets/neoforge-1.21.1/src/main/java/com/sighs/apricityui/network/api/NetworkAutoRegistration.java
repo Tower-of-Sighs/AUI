@@ -14,9 +14,6 @@ public final class NetworkAutoRegistration {
     private static final Logger LOGGER = LogManager.getLogger();
     private static final Set<Class<? extends INetworkPacket<?>>> REGISTERED_PACKET_CLASSES = ConcurrentHashMap.newKeySet();
 
-    private NetworkAutoRegistration() {
-    }
-
     public static Set<Class<? extends INetworkPacket<?>>> findAllAnnotatedPackets() {
         Predicate<Class<?>> filter = AnnotationScanUtil.nonAbstractNonInterface()
                 .and(INetworkPacket.class::isAssignableFrom)

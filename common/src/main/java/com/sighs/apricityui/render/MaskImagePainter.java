@@ -21,9 +21,6 @@ import com.sighs.apricityui.style.MaskImage;
  * 已在 {@link MaskImage} 解析期归一为 border-box。</p>
  */
 public final class MaskImagePainter {
-    private MaskImagePainter() {
-    }
-
     /**
      * Paints one resolved mask layer into the currently bound target.
      *

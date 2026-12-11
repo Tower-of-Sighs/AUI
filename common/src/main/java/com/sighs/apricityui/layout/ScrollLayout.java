@@ -15,8 +15,6 @@ import java.util.function.Predicate;
 public final class ScrollLayout {
     private static final ThreadLocal<Pass> ACTIVE = new ThreadLocal<>();
 
-    private ScrollLayout() {}
-
     public record Metrics(Size port, Size content, boolean horizontal, boolean vertical,
                           double horizontalGutter, double verticalGutter) {
         static final Metrics EMPTY = new Metrics(Size.ZERO, Size.ZERO, false, false, 0, 0);

@@ -4,9 +4,6 @@ package com.sighs.apricityui.util;
  * Shared math helpers used across rendering and styling.
  */
 public final class MathUtil {
-    private MathUtil() {
-    }
-
     /**
      * Normalizes an angle in degrees into {@code [0, 360)}.
      */

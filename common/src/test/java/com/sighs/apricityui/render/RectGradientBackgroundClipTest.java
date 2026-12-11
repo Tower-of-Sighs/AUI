@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -59,7 +60,7 @@ class RectGradientBackgroundClipTest {
         float[] rectangle = (float[]) rectangleField.get(scratch);
         float[] saved = rectangle.clone();
         try {
-            java.util.Arrays.fill(rectangle, Float.NaN);
+            Arrays.fill(rectangle, Float.NaN);
             Background.Layer layer = new Background.Layer();
             layer.gradient = Gradient.parse("linear-gradient(180deg, red 20%, blue 80%)");
             layer.repeat = "no-repeat";

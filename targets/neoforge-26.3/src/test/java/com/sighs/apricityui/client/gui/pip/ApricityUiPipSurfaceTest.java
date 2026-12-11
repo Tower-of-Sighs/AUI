@@ -2,6 +2,7 @@ package com.sighs.apricityui.client.gui.pip;
 
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -60,7 +61,7 @@ class ApricityUiPipSurfaceTest {
         Object previous = explicitTarget.invoke(null);
         try {
             setCurrent.invoke(null, new Object[]{null});
-            org.junit.jupiter.api.Assertions.assertNull(explicitTarget.invoke(null));
+            Assertions.assertNull(explicitTarget.invoke(null));
         } finally {
             setCurrent.invoke(null, previous);
         }

@@ -21,9 +21,6 @@ public final class ResourceUsageIndex {
     private static final Map<String, Set<String>> TEMPLATE_JS = new ConcurrentHashMap<>();
     private static final Map<String, Set<String>> CSS_IMPORTS = new ConcurrentHashMap<>();
 
-    private ResourceUsageIndex() {
-    }
-
     public static void recordCss(String templatePath, List<String> hrefs) {
         record(TEMPLATE_CSS, templatePath, hrefs);
     }

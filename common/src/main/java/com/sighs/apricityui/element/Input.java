@@ -11,6 +11,7 @@ import com.sighs.apricityui.render.FontDrawer;
 import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.render.Rect;
+import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.style.Background;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.parser.Color;
@@ -18,6 +19,7 @@ import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.ui.ColorPicker;
 import org.lwjgl.PointerBuffer;
+import org.lwjgl.glfw.GLFW;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
@@ -669,7 +671,7 @@ public class Input extends AbstractText {
      */
     private Position livePointerOrNull() {
         if (document == null || document.inWorld) return null;
-        return com.sighs.apricityui.spi.AuiServices.client().getMousePositionDirectly();
+        return AuiServices.client().getMousePositionDirectly();
     }
 
     private void flushRangeInputEvent() {
@@ -687,15 +689,15 @@ public class Input extends AbstractText {
     public boolean handleRangeKey(int key) {
         if (getMode() == Mode.NUMBER) {
             if (isDisabled() || hasAttribute("readonly")) return false;
-            boolean down = key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN;
-            boolean up = key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_UP;
+            boolean down = key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_DOWN;
+            boolean up = key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_UP;
             if (!down && !up) return false;
             adjustNumber(up ? 1 : -1);
             return true;
         }
         if (getMode() != Mode.RANGE || isDisabled()) return false;
-        String type = key == org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN ? "down" :
-                (key == org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT || key == org.lwjgl.glfw.GLFW.GLFW_KEY_UP ? "up" : "");
+        String type = key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_DOWN ? "down" :
+                (key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_UP ? "up" : "");
         if (type.isEmpty()) return false;
         double current = getValueAsNumber();
         if (!Double.isFinite(current)) current = rangeMin();

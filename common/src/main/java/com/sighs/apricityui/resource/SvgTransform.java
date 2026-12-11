@@ -10,9 +10,6 @@ import java.util.regex.Pattern;
 public final class SvgTransform {
     private static final Pattern FUNCTION = Pattern.compile("([A-Za-z]+)\\s*\\(([^)]*)\\)");
 
-    private SvgTransform() {
-    }
-
     public static void apply(Graphics2D graphics, String source) {
         if (source == null || source.isBlank() || "none".equalsIgnoreCase(source.trim())) return;
         AffineTransform transform = parse(source);

@@ -1,6 +1,7 @@
 package com.sighs.apricityui.render;
 
 import com.sighs.apricityui.webapi.TestDocumentFactory;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,6 +26,6 @@ class ScreenDocumentCacheTest {
 
         ScreenDocumentCache.detach(document);
 
-        org.junit.jupiter.api.Assertions.assertNull(DocumentPaintCache.forDocument(document));
+        Assertions.assertNull(DocumentPaintCache.forDocument(document));
     }
 }

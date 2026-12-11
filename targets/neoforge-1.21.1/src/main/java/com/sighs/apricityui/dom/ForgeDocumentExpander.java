@@ -3,7 +3,13 @@ package com.sighs.apricityui.dom;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.dom.expander.ContainerExpander;
 import com.sighs.apricityui.dom.expander.RecipeExpander;
+import com.sighs.apricityui.element.Container;
+import com.sighs.apricityui.element.AUIIngredient;
+import com.sighs.apricityui.element.AUIItem;
+import com.sighs.apricityui.element.AUIRecipe;
+import com.sighs.apricityui.element.AUISlot;
 import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
 
 /**
@@ -14,11 +20,11 @@ public final class ForgeDocumentExpander implements DocumentExpander {
     @Override
     public boolean applyAndReportChanges(Document document) {
         for (var element : document.getElements()) {
-            if (element instanceof com.sighs.apricityui.element.Container
-                    || element instanceof com.sighs.apricityui.element.Recipe
-                    || element instanceof com.sighs.apricityui.element.Slot
-                    || element instanceof com.sighs.apricityui.element.Item
-                    || element instanceof com.sighs.apricityui.element.Ingredient) {
+            if (element instanceof Container
+                    || element instanceof AUIRecipe
+                    || element instanceof AUISlot
+                    || element instanceof AUIItem
+                    || element instanceof AUIIngredient) {
                 apply(document);
                 return true;
             }
@@ -51,10 +57,10 @@ public final class ForgeDocumentExpander implements DocumentExpander {
     public boolean supportsInnerHtmlBatch(Document document, Node parent) {
         // Slot/Ingredient replace siblings; Item validation can fail after a valid root.
         // Ordinary parents have no loader-specific runtime child constraints.
-        return parent instanceof com.sighs.apricityui.init.Element
-                && !(parent instanceof com.sighs.apricityui.element.Slot)
-                && !(parent instanceof com.sighs.apricityui.element.Ingredient)
-                && !(parent instanceof com.sighs.apricityui.element.Item);
+        return parent instanceof Element
+                && !(parent instanceof AUISlot)
+                && !(parent instanceof AUIIngredient)
+                && !(parent instanceof AUIItem);
     }
 
     @Override

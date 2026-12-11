@@ -28,9 +28,6 @@ public final class MatrixBridge {
                     .order(ByteOrder.nativeOrder())
                     .asFloatBuffer());
 
-    private MatrixBridge() {
-    }
-
     private static FloatBuffer scratch() {
         FloatBuffer buffer = SCRATCH.get();
         buffer.clear();

@@ -22,9 +22,6 @@ public final class LayoutMeasureCache {
     private static final ThreadLocal<Object> CONTEXT = new ThreadLocal<>();
     private static final ThreadLocal<MeasurementProbe> PROBE = new ThreadLocal<>();
 
-    private LayoutMeasureCache() {
-    }
-
     static MeasurementProbe probeMeasurements() {
         return new MeasurementProbe();
     }
@@ -131,12 +128,16 @@ public final class LayoutMeasureCache {
         // 探测用的可变 key：每帧数十万次 get 各 new 一个 Key 是 JFR 里的大头
         // （约 104MB）。命中路径用共享 probe 零分配；put（未命中）才 new 真 key。
         // State 是 ThreadLocal，不存在并发复用。
-        private final Key probe = new Key();
+        private Key probe;
         private int depth = 0;
 
         private Key probeKey(int mode, Element element, double availableWidth, double availableHeight,
                              boolean natural, boolean includeTextDependency) {
-            probe.set(mode, element, availableWidth, availableHeight, natural, includeTextDependency);
+            if (probe == null) {
+                probe = new Key(mode, element, availableWidth, availableHeight, natural, includeTextDependency);
+            } else {
+                probe.set(mode, element, availableWidth, availableHeight, natural, includeTextDependency);
+            }
             return probe;
         }
 
@@ -178,12 +179,6 @@ public final class LayoutMeasureCache {
         private long dependency;
         private long textDependency;
         private int hash;
-
-        /**
-         * 探测 key（State.probe）专用；随后必须调用 set。
-         */
-        private Key() {
-        }
 
         private Key(int mode, Element element, double availableWidth, double availableHeight, boolean natural) {
             this(mode, element, availableWidth, availableHeight, natural, false);

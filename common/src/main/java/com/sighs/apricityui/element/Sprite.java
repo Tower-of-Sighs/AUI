@@ -3,6 +3,8 @@ package com.sighs.apricityui.element;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.resource.async.image.ImageAsyncHandler;
+import com.sighs.apricityui.resource.async.image.ImageHandle;
 import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.loader.Loader;
 import com.sighs.apricityui.registry.annotation.ElementRegister;
@@ -47,9 +49,9 @@ public class Sprite extends Div {
         super(document);
     }
 
-    private static boolean isHandleReady(com.sighs.apricityui.resource.async.image.ImageHandle handle) {
+    private static boolean isHandleReady(ImageHandle handle) {
         return handle != null
-                && handle.state() == com.sighs.apricityui.task.AbstractAsyncHandler.AsyncState.READY
+                && handle.state() == AbstractAsyncHandler.AsyncState.READY
                 && handle.texture() != null;
     }
 
@@ -267,8 +269,8 @@ public class Sprite extends Div {
         super.tick();
         if (!frameMetricsPending || pendingFrameMetricsSrc.isBlank()) return;
 
-        com.sighs.apricityui.resource.async.image.ImageHandle handle =
-                com.sighs.apricityui.resource.async.image.ImageAsyncHandler.INSTANCE
+        ImageHandle handle =
+                ImageAsyncHandler.INSTANCE
                         .request(pendingFrameMetricsSrc, this, false);
         if (!isHandleReady(handle)) return;
 
@@ -386,8 +388,8 @@ public class Sprite extends Div {
 
     // 通过异步图片句柄推导帧尺寸；纹理未就绪时返回 null 并等待后续 tick 重建。
     private FrameMetrics resolveFrameMetrics(String resolvedSrc, int steps, SpriteSpec.Direction direction) {
-        com.sighs.apricityui.resource.async.image.ImageHandle handle =
-                com.sighs.apricityui.resource.async.image.ImageAsyncHandler.INSTANCE
+        ImageHandle handle =
+                ImageAsyncHandler.INSTANCE
                         .request(resolvedSrc, this, false);
         if (!isHandleReady(handle)) {
             markPendingFrameMetrics(resolvedSrc);

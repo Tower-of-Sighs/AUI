@@ -11,9 +11,6 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Client-only network requests.
  */
 public final class ApricityClientNetwork {
-    private ApricityClientNetwork() {
-    }
-
     public static boolean hasServerChannel(SimpleChannel channel) {
         var listener = Minecraft.getInstance().getConnection();
         if (listener == null) return false;

@@ -1,5 +1,6 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricityui.behavior.SelectionUnits;
 import com.sighs.apricityui.behavior.richtext.RichTextEditing;
 import com.sighs.apricityui.behavior.richtext.RichTextSelection;
 import com.sighs.apricityui.dom.TextNode;
@@ -163,7 +164,7 @@ class RichTextEditingTest {
         // 原始拼接中 <br> 无文本（"hello " + <b>world</b> + " foo"）；换行体现在扁平化文本与 innerHTML
         assertEquals("hello world foo", rich.getTextContent());
         assertEquals("hello\n world foo",
-                com.sighs.apricityui.behavior.SelectionUnits.flattenedSelectableText(rich));
+                SelectionUnits.flattenedSelectableText(rich));
         assertTrue(rich.getInnerHTML().contains("<br>") || rich.getInnerHTML().contains("<BR>"));
         assertEquals(6, selection.getAnchorOffset());
         // 结构上存在 <br>
@@ -406,7 +407,7 @@ class RichTextEditingTest {
         // "hello" + <br> + <b>world</b> + " foo"
         assertEquals("hello world foo", rich.getTextContent());
         assertEquals("hello\n world foo",
-                com.sighs.apricityui.behavior.SelectionUnits.flattenedSelectableText(rich));
+                SelectionUnits.flattenedSelectableText(rich));
         assertEquals(6, selection.getAnchorOffset());
     }
 

@@ -4,9 +4,6 @@ import net.minecraft.client.util.InputMappings;
 import org.lwjgl.glfw.GLFW;
 
 public final class PhysicalKeyState {
-    private PhysicalKeyState() {
-    }
-
     public static boolean isDown(InputMappings.Input key) {
         if (key == null) return false;
         long window = AuiServices.client().getWindowHandle();

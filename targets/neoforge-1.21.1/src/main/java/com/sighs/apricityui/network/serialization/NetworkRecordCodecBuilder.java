@@ -17,9 +17,6 @@ import java.lang.reflect.Type;
  */
 public final class NetworkRecordCodecBuilder {
 
-    private NetworkRecordCodecBuilder() {
-    }
-
     /**
      * Builds a {@link StreamCodec} for the given record class by inspecting its components.
      *

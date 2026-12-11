@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.time.temporal.IsoFields;
 import java.util.Locale;
 
@@ -16,9 +17,6 @@ import com.sighs.apricityui.init.Element;
  * 表单校验所需的静态判断）。从 Element 拆出，不持有状态。
  */
 public final class ConstraintText {
-    private ConstraintText() {
-    }
-
     /**
      * 把纯整数值的 "N.0" 归一化为 "N"，避免 count/page 显示不友好。
      */
@@ -98,7 +96,7 @@ public final class ConstraintText {
                 }
                 case "time" -> (double) parseTimeSeconds(raw);
                 case "datetime-local" -> LocalDateTime.parse(raw)
-                        .toInstant(java.time.ZoneOffset.UTC).toEpochMilli() / 1_000d;
+                        .toInstant(ZoneOffset.UTC).toEpochMilli() / 1_000d;
                 case "week" -> {
                     if (!raw.matches("\\d{4}-W\\d{2}")) yield null;
                     String[] parts = raw.split("-W");

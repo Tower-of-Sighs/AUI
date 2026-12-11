@@ -8,6 +8,7 @@ import com.sighs.apricityui.webapi.TestDocumentFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -78,7 +79,7 @@ class InlineStyleScopeTest {
     @Test
     void stylelessElementDefersInlineStyleAllocationUntilRequested() throws Exception {
         Element element = new Element(null, "div");
-        java.lang.reflect.Field inlineStyleField = Element.class.getDeclaredField("inlineStyle");
+        Field inlineStyleField = Element.class.getDeclaredField("inlineStyle");
         inlineStyleField.setAccessible(true);
 
         element.getInlineStylePropertyValue("color");

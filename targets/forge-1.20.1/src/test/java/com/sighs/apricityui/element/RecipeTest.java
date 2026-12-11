@@ -1,5 +1,6 @@
 package com.sighs.apricityui.element;
 
+import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
@@ -10,8 +11,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class RecipeTest {
     @Test
     void parsesOutputItemIdFromHtmlTextNodes() throws ReflectiveOperationException {
-        Element.register(Recipe.TAG_NAME, (document, tagName) -> new Recipe(document));
-        Recipe recipe = assertInstanceOf(Recipe.class, HTML.createElement(TestDocumentFactory.createDocument(), """
+        Element.register(AUIRecipe.TAG_NAME, (document, tagName) -> new AUIRecipe(document));
+        AUIRecipe recipe = assertInstanceOf(AUIRecipe.class, HTML.createElement(TestDocumentFactory.createDocument(), """
                 <recipe type="crafting_shaped">minecraft:iron_ingot</recipe>
                 """));
 
@@ -23,8 +24,8 @@ class RecipeTest {
 
     @Test
     void preservesHtmlOutputItemIdWhenGeneratedSlotsAreRebuilt() throws ReflectiveOperationException {
-        Element.register(Recipe.TAG_NAME, (document, tagName) -> new Recipe(document));
-        Recipe recipe = assertInstanceOf(Recipe.class, HTML.createElement(TestDocumentFactory.createDocument(), """
+        Element.register(AUIRecipe.TAG_NAME, (document, tagName) -> new AUIRecipe(document));
+        AUIRecipe recipe = assertInstanceOf(AUIRecipe.class, HTML.createElement(TestDocumentFactory.createDocument(), """
                 <recipe type="crafting_shaped">
                     "minecraft:iron_ingot"<!-- output item id -->
                 </recipe>
@@ -35,7 +36,7 @@ class RecipeTest {
         recipe.appendChild(generatedSlot);
 
         assertEquals("minecraft:iron_ingot", parseOutputItemId(recipe).toString());
-        assertTrue(recipe.getRenderChildNodes().stream().noneMatch(com.sighs.apricityui.dom.TextNode.class::isInstance));
+        assertTrue(recipe.getRenderChildNodes().stream().noneMatch(TextNode.class::isInstance));
         assertTrue(recipe.clearGeneratedRecipeSlots());
         assertEquals("minecraft:iron_ingot", parseOutputItemId(recipe).toString());
         assertFalse(recipe.clearGeneratedRecipeSlots());
@@ -44,7 +45,7 @@ class RecipeTest {
 
     @Test
     void readsUpdatedTextContentAndRejectsInvalidIds() throws ReflectiveOperationException {
-        Recipe recipe = new Recipe(TestDocumentFactory.createDocument());
+        AUIRecipe recipe = new AUIRecipe(TestDocumentFactory.createDocument());
         recipe.setTextContent(" 'minecraft:crafting_table' ");
         assertEquals("minecraft:crafting_table", parseOutputItemId(recipe).toString());
 
@@ -54,7 +55,7 @@ class RecipeTest {
         assertNull(parseOutputItemId(recipe));
     }
 
-    private static Object parseOutputItemId(Recipe recipe) throws ReflectiveOperationException {
-        return Recipe.class.getMethod("parseOutputItemId").invoke(recipe);
+    private static Object parseOutputItemId(AUIRecipe recipe) throws ReflectiveOperationException {
+        return AUIRecipe.class.getMethod("parseOutputItemId").invoke(recipe);
     }
 }

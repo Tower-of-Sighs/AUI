@@ -4,6 +4,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 
 /**
@@ -81,7 +82,7 @@ public final class FormData implements Iterable<FormDataEntry> {
     }
 
     @Override
-    public java.util.Iterator<FormDataEntry> iterator() {
+    public Iterator<FormDataEntry> iterator() {
         return getEntries().iterator();
     }
 

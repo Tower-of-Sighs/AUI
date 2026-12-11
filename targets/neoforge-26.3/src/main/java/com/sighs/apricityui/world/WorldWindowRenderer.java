@@ -10,6 +10,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
+import java.util.List;
 
 /**
  * NeoForge 26.3 world hook, after both classic transparency and OIT have closed
@@ -18,9 +19,6 @@ import org.joml.Matrix4f;
  */
 @EventBusSubscriber(modid = ApricityUI.MODID, value = Dist.CLIENT)
 public final class WorldWindowRenderer {
-    private WorldWindowRenderer() {
-    }
-
     @SubscribeEvent
     public static void onRenderWorld(RenderLevelStageEvent.AfterLevel event) {
         Matrix4f projectionMatrix = WorldProjection.FRAME.take();
@@ -35,7 +33,7 @@ public final class WorldWindowRenderer {
             // GPU view and common's CPU view explicitly; neither includes the model.
             modelView.set(viewMatrix);
             OutputTargets.setCurrent(Minecraft.getInstance().gameRenderer.mainRenderTarget());
-            for (WorldWindow window : java.util.List.copyOf(WorldWindow.windows)) {
+            for (WorldWindow window : List.copyOf(WorldWindow.windows)) {
                 event.getPoseStack().pushPose();
                 try {
                     window.render(event.getPoseStack(), viewMatrix, projectionMatrix, partialTick);

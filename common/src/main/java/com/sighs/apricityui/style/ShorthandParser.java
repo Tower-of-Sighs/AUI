@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.math.BigDecimal;
 
@@ -44,9 +45,6 @@ public final class ShorthandParser {
     private static final List<String> GRID_TEMPLATE_LONGHANDS = List.of("grid-template-rows", "grid-template-columns", "grid-template-areas");
     private static final List<String> GRID_AUTO_LONGHANDS = List.of("grid-auto-rows", "grid-auto-columns", "grid-auto-flow");
     private static final List<String> GRID_PLACEMENT_LONGHANDS = List.of("grid-row-start", "grid-column-start", "grid-row-end", "grid-column-end");
-
-    private ShorthandParser() {
-    }
 
     public static void applyBox(Style style, String baseName, String raw) {
         String value = raw == null ? "" : raw.trim();
@@ -978,7 +976,7 @@ public final class ShorthandParser {
         String value = raw.toLowerCase(Locale.ROOT);
         if (Set.of("auto", "content", "min-content", "max-content", "fit-content").contains(value)) return true;
         if (FLEX_NUMBER_PATTERN.matcher(value).matches()) return Double.parseDouble(value) == 0;
-        java.util.regex.Matcher lengthToken = FLEX_LENGTH_PATTERN.matcher(value);
+        Matcher lengthToken = FLEX_LENGTH_PATTERN.matcher(value);
         if (lengthToken.matches()) {
             double number = Double.parseDouble(lengthToken.group(1));
             return Double.isFinite(number) && number >= 0;

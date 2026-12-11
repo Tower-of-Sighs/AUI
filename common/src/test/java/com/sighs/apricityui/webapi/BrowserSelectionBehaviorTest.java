@@ -7,6 +7,7 @@ import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.render.Rect;
+import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
 
@@ -279,11 +280,11 @@ class BrowserSelectionBehaviorTest {
         card.appendChild(nested);
         document.tickFrame();
 
-        assertFalse(com.sighs.apricityui.style.Interaction.isUserSelectable(card),
+        assertFalse(Interaction.isUserSelectable(card),
                 "none 容器里的后代同样是 none");
         assertNull(SelectionUnits.resolveUnit(card), "不可选元素不属于任何选择单元");
         assertNull(SelectionUnits.resolveUnit(canvas), "自身就是 none 的容器也不是单元");
-        assertTrue(com.sighs.apricityui.style.Interaction.isUserSelectable(nested),
+        assertTrue(Interaction.isUserSelectable(nested),
                 "显式写 text 的后代重新变为可选");
     }
 

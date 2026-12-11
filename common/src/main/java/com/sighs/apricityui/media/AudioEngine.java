@@ -23,9 +23,6 @@ public final class AudioEngine {
      */
     private static final List<AudioPlayer> DETACHED = new CopyOnWriteArrayList<>();
 
-    private AudioEngine() {
-    }
-
     public static void register(Document document, AudioPlayer player) {
         if (player == null) return;
         if (document == null) {

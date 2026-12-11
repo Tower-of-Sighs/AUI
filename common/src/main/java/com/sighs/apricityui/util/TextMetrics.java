@@ -9,9 +9,6 @@ import com.sighs.apricityui.style.Text;
  * 这里统一 public，供 init 包与 layout 包调用。
  */
 public final class TextMetrics {
-    private TextMetrics() {
-    }
-
     public static void copyTextForRun(Text base, Text out) {
         out.fontSize = base.fontSize;
         out.fontWeight = base.fontWeight;

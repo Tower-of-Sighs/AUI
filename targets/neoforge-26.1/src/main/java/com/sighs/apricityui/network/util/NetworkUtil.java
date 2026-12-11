@@ -18,9 +18,6 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class NetworkUtil {
-    private NetworkUtil() {
-    }
-
     public static boolean isLogicalServer() {
         return NetworkPlatform.currentServer() != null;
     }

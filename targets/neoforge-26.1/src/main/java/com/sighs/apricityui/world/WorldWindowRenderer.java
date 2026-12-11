@@ -21,9 +21,6 @@ import org.joml.Matrix4f;
  */
 @EventBusSubscriber(modid = ApricityUI.MODID, value = Dist.CLIENT)
 public final class WorldWindowRenderer {
-    private WorldWindowRenderer() {
-    }
-
     @SubscribeEvent
     public static void onRenderWorld(RenderLevelStageEvent.AfterTranslucentBlocks event) {
         if (WorldWindow.windows.isEmpty()) return;

@@ -17,6 +17,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.PlayerSkinRenderCache;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -29,6 +30,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.component.ResolvableProfile;
+import net.neoforged.fml.ModList;
 import org.joml.Matrix4f;
 
 import java.util.UUID;
@@ -37,8 +39,6 @@ public final class ModelRenderService implements AuiModelRenderService {
     public static final ModelRenderService INSTANCE = new ModelRenderService();
     private static final Cache<String, Boolean> WARNINGS = CacheBuilder.newBuilder().maximumSize(256).build();
     private static int generation;
-
-    private ModelRenderService() { }
 
     public static void invalidate() {
         generation++;
@@ -52,7 +52,7 @@ public final class ModelRenderService implements AuiModelRenderService {
             return switch (spec.type()) {
                 case "player" -> new Session(spec, UUID.fromString(spec.source()), null);
                 case "bakedmodel", "gecko" -> {
-                    if (spec.type().equals("gecko") && !net.neoforged.fml.ModList.get().isLoaded("geckolib"))
+                    if (spec.type().equals("gecko") && !ModList.get().isLoaded("geckolib"))
                         throw new IllegalArgumentException("GeckoLib is not loaded");
                     Identifier id = Identifier.tryParse(spec.source());
                     if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id))
@@ -183,7 +183,7 @@ public final class ModelRenderService implements AuiModelRenderService {
         }
     }
 
-    private static <S extends net.minecraft.client.renderer.entity.state.EntityRenderState> void captureNative(
+    private static <S extends EntityRenderState> void captureNative(
             EntityRenderer<? super Entity, S> renderer, Entity entity, PoseStack pose, ModelVertexCapture output, boolean gecko) {
         S state = renderer.createRenderState(entity, 0);
         state.ageInTicks = gecko ? entity.tickCount : 0;

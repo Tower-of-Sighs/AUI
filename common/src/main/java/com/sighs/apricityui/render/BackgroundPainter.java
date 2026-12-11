@@ -36,9 +36,6 @@ public final class BackgroundPainter {
     private static long builds;
     private static long shaderDraws;
 
-    private BackgroundPainter() {
-    }
-
     public static void invalidate() {
         generation++;
     }

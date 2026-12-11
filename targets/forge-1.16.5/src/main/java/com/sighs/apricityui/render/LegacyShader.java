@@ -14,6 +14,8 @@ import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class LegacyShader implements AutoCloseable {
     private final int program;
@@ -84,14 +86,14 @@ public final class LegacyShader implements AutoCloseable {
                 .replace("out vec4 fragColor;", "#define fragColor gl_FragColor")
                 .replace("texture(", "texture2D(")
                 .replace("index % 4", "int(mod(float(index), 4.0))");
-        var arrays = java.util.regex.Pattern.compile("vec4 (\\w+)\\[(\\d+)\\] = vec4\\[\\d+\\]\\(([^;]+)\\);").matcher(source);
+        var arrays = Pattern.compile("vec4 (\\w+)\\[(\\d+)\\] = vec4\\[\\d+\\]\\(([^;]+)\\);").matcher(source);
         StringBuffer result = new StringBuffer();
         while (arrays.find()) {
             String name = arrays.group(1);
             StringBuilder replacement = new StringBuilder("vec4 " + name + "[" + arrays.group(2) + "];");
             String[] values = arrays.group(3).split(",");
             for (int i = 0; i < values.length; i++) replacement.append(name).append('[').append(i).append("] = ").append(values[i].trim()).append(';');
-            arrays.appendReplacement(result, java.util.regex.Matcher.quoteReplacement(replacement.toString()));
+            arrays.appendReplacement(result, Matcher.quoteReplacement(replacement.toString()));
         }
         arrays.appendTail(result);
         return result.toString();

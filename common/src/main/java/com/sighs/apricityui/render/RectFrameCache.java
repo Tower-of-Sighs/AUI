@@ -8,9 +8,6 @@ import java.util.Map;
 public final class RectFrameCache {
     private static final ThreadLocal<State> STATE = ThreadLocal.withInitial(State::new);
 
-    private RectFrameCache() {
-    }
-
     public static void begin() {
         State state = STATE.get();
         if (state.depth == 0) {

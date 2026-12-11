@@ -16,6 +16,7 @@ import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.dom.CommentNode;
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.render.Base;
+import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.render.RenderNode;
 import com.sighs.apricityui.resource.async.image.ImageHandle;
 import com.sighs.apricityui.parser.CSS;
@@ -26,7 +27,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -206,7 +209,7 @@ class ElementBindingTest {
     void documentCanRemoveRegisteredListener() {
         Document document = createDocument();
         AtomicInteger calls = new AtomicInteger();
-        java.util.function.Consumer<Event> listener = event -> calls.incrementAndGet();
+        Consumer<Event> listener = event -> calls.incrementAndGet();
 
         document.addEventListener("custom", listener);
         assertTrue(document.dispatchEvent(new Event(null, "custom", null, false)));
@@ -716,7 +719,7 @@ class ElementBindingTest {
         target.addEventListener("custom", event -> calls.add("second"));
 
         assertTrue(target.dispatchEvent(new Event(target, "custom", true)));
-        assertEquals(java.util.List.of("first"), calls);
+        assertEquals(List.of("first"), calls);
     }
 
     @Test
@@ -736,7 +739,7 @@ class ElementBindingTest {
         target.addEventListener("custom", event -> calls.add("second"));
 
         assertTrue(target.dispatchEvent(new Event(target, "custom", true)));
-        assertEquals(java.util.List.of("first", "second"), calls);
+        assertEquals(List.of("first", "second"), calls);
     }
 
     @Test
@@ -775,7 +778,7 @@ class ElementBindingTest {
 
         Event event = new Event(target, "custom", true);
         assertTrue(target.dispatchEvent(event));
-        assertEquals(java.util.List.of("parent-capture", "target-capture", "target-bubble", "parent-bubble"), phases);
+        assertEquals(List.of("parent-capture", "target-capture", "target-bubble", "parent-bubble"), phases);
         assertEquals(Event.NONE, event.eventPhase);
         assertNull(event.currentTarget);
     }
@@ -794,12 +797,12 @@ class ElementBindingTest {
             parentCalls.incrementAndGet();
             event.stopPropagation();
             assertTrue(event.cancelBubble);
-            assertEquals(java.util.List.of(target, parent, document.body), event.composedPath());
+            assertEquals(List.of(target, parent, document.body), event.composedPath());
         });
         target.addEventListener("custom", event -> {
             targetCalls.incrementAndGet();
             assertFalse(event.cancelBubble);
-            assertEquals(java.util.List.of(target, parent, document.body), event.composedPath());
+            assertEquals(List.of(target, parent, document.body), event.composedPath());
         });
 
         Event event = new Event(target, "custom", true);
@@ -807,7 +810,7 @@ class ElementBindingTest {
         assertEquals(1, targetCalls.get());
         assertEquals(1, parentCalls.get());
         assertTrue(event.cancelBubble);
-        assertEquals(java.util.List.of(target, parent, document.body), event.composedPath());
+        assertEquals(List.of(target, parent, document.body), event.composedPath());
     }
 
     @Test
@@ -1235,7 +1238,7 @@ class ElementBindingTest {
         });
 
         assertTrue(checkbox.handleSpaceKey());
-        assertEquals(java.util.List.of(
+        assertEquals(List.of(
                 "input:Event",
                 "change:Event"
         ), payloads);
@@ -1276,7 +1279,7 @@ class ElementBindingTest {
         Element target = new Element(document, "div");
         document.appendChild(target);
 
-        java.util.function.Consumer<Event> listener = Event::preventDefault;
+        Consumer<Event> listener = Event::preventDefault;
         target.addEventListener("custom", listener);
 
         Event prevented = new Event(target, "custom", true);
@@ -1527,7 +1530,7 @@ class ElementBindingTest {
         element.getLayout().box.set(box);
         element.getLayout().size.set(new Size(width, height));
         element.getLayout().position.set(new Position(x, y));
-        com.sighs.apricityui.render.Rect committed = new com.sighs.apricityui.render.Rect(element);
+        Rect committed = new Rect(element);
         element.getLayout().commitRect(committed, element.getLayout().rectDependency(element.document));
     }
 

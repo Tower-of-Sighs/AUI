@@ -1,8 +1,12 @@
 package com.sighs.apricityui.client.gui;
 
+import com.mojang.blaze3d.platform.cursor.CursorType;
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.client.Client;
 import com.sighs.apricityui.client.gui.pip.ApricityUiPipRenderState;
 import com.sighs.apricityui.client.gui.pip.ApricityUiPipRenderer;
+import com.sighs.apricityui.dev.DevTools;
+import com.sighs.apricityui.style.Cursor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
@@ -25,9 +29,6 @@ public final class ApricityGuiLayers {
     private static GuiGraphicsExtractor lastUiExtractor;
     private static GuiGraphicsExtractor lastCursorExtractor;
 
-    private ApricityGuiLayers() {
-    }
-
     public static void register(RegisterGuiLayersEvent event) {
         event.registerAboveAll(HUD_LAYER_ID, (guiGraphics, ignored) -> {
             Minecraft minecraft = Minecraft.getInstance();
@@ -36,10 +37,10 @@ public final class ApricityGuiLayers {
             if (minecraft.gui.hud.isHidden()) return;
             // Keep DevTools' world-window hover state in sync even when no
             // Minecraft Screen exists (ported from 1.21.1's RenderGuiEvent hook).
-            com.sighs.apricityui.dev.DevTools.handleInspectMouseMove(
-                    com.sighs.apricityui.client.Client.getMousePositionDirectly());
+            DevTools.handleInspectMouseMove(
+                    Client.getMousePositionDirectly());
             submitOverlay(guiGraphics);
-            com.sighs.apricityui.client.Client.drawFrameTimingHud(guiGraphics);
+            Client.drawFrameTimingHud(guiGraphics);
         });
     }
 
@@ -83,8 +84,8 @@ public final class ApricityGuiLayers {
         int h = mc.getWindow().getGuiScaledHeight();
         // 26.3 applies the cursor per frame from the extractor (last request
         // wins); a plain Window cursor call would be reset by Gui.applyCursor.
-        com.mojang.blaze3d.platform.cursor.CursorType cursorType =
-                com.sighs.apricityui.style.Cursor.pendingType();
+        CursorType cursorType =
+                Cursor.pendingType();
         if (cursorType != null) guiGraphics.requestCursor(cursorType);
         guiGraphics.submitPictureInPictureRenderState(
                 ApricityUiPipRenderState.cursor(0, 0, w, h, guiGraphics.peekScissorStack()));

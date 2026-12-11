@@ -10,9 +10,6 @@ import com.sighs.apricityui.spi.AuiConfigService;
 public final class ConfigService implements AuiConfigService {
     public static final ConfigService INSTANCE = new ConfigService();
 
-    private ConfigService() {
-    }
-
     private static ApricityUIConfig.Client client() {
         return ApricityUIConfig.CLIENT;
     }

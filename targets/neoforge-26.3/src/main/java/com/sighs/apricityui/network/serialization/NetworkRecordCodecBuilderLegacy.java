@@ -16,9 +16,6 @@ import java.lang.reflect.Type;
  */
 final class NetworkRecordCodecBuilderLegacy {
 
-    private NetworkRecordCodecBuilderLegacy() {
-    }
-
     @SuppressWarnings("unchecked")
     static <T> StreamCodec<RegistryFriendlyByteBuf, T> build(Class<T> recordClass) {
         var components = recordClass.getRecordComponents();

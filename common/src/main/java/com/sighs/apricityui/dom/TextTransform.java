@@ -8,9 +8,6 @@ import java.util.Locale;
  * Shared CSS text-transform logic for painting and rendered-text extraction.
  */
 public final class TextTransform {
-    private TextTransform() {
-    }
-
     public static String apply(String value, Element element) {
         if (element == null) return value;
         String transform = element.getComputedStyle().textTransform;

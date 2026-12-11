@@ -4,9 +4,6 @@ package com.sighs.apricityui.layout;
  * Rowspan height distribution without DOM or loader dependencies.
  */
 final class TableRows {
-    private TableRows() {
-    }
-
     static void distribute(double[] heights, boolean[] constrained, boolean[] starts,
                            int first, int span, double required) {
         double total = 0, autoHeight = 0;

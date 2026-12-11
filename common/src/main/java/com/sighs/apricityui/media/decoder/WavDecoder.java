@@ -9,9 +9,6 @@ import com.sighs.apricityui.media.DecodedAudio;
  * 不支持的格式（IEEE float、ADPCM 等）返回 null。
  */
 public final class WavDecoder {
-    private WavDecoder() {
-    }
-
     public static DecodedAudio decode(byte[] bytes) {
         try {
             return doDecode(bytes);

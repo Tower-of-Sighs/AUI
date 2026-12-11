@@ -2,6 +2,7 @@ package com.sighs.apricityui.loader;
 
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.dev.debug.ExternalDebugServer;
+import com.sighs.apricityui.model.ModelRenderService;
 import com.sighs.apricityui.parser.HTML;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
@@ -44,9 +45,6 @@ public final class ClientLoaderForge {
     private static int templateRetryAttempts;
     private static boolean initialPackScanPending = true;
     private static boolean reloadListenerRegistered;
-
-    private ClientLoaderForge() {
-    }
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
@@ -101,7 +99,7 @@ public final class ClientLoaderForge {
     }
 
     private static void rescanAfterReload() {
-        com.sighs.apricityui.model.ModelRenderService.invalidate();
+        ModelRenderService.invalidate();
         // The first invocation is the initial startup reload: documents cannot
         // exist yet, so scan quietly without the refresh pass and toast.
         if (initialPackScanPending) {

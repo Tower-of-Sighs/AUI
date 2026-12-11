@@ -2,12 +2,10 @@ package com.sighs.apricityui.util;
 
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
+import java.util.UUID;
 
 public final class AuiLog {
     private static final int DEFAULT_TEXT_LIMIT = 180;
-
-    private AuiLog() {
-    }
 
     public static String source(String path) {
         return path == null || path.isBlank() ? "<inline>" : path;
@@ -41,7 +39,7 @@ public final class AuiLog {
         return tag + suffix + "@" + shortUuid(element.uuid);
     }
 
-    private static String shortUuid(java.util.UUID uuid) {
+    private static String shortUuid(UUID uuid) {
         if (uuid == null) return "?";
         String text = uuid.toString();
         return text.length() <= 8 ? text : text.substring(0, 8);

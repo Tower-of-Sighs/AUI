@@ -11,6 +11,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientChatEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -40,11 +41,8 @@ public final class ApricityUIClientCommands {
         syncControls();
     };
 
-    private ApricityUIClientCommands() {
-    }
-
     @SubscribeEvent
-    public static void onClientChat(net.minecraftforge.client.event.ClientChatEvent event) {
+    public static void onClientChat(ClientChatEvent event) {
         if (!"/aui worldwindow".equals(event.getMessage().trim())) return;
         event.setCanceled(true);
         spawnTestWindow();

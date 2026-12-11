@@ -1,15 +1,17 @@
 package com.sighs.apricityui.render;
 
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicLongArray;
 
 public final class RenderBatchStats {
     /**
      * 留白绘制的累计次数与日志预算（去掉原版字体回退后，这是唯一的降级形态）。
      */
-    private static final java.util.concurrent.atomic.AtomicLong blankTextTotal =
-            new java.util.concurrent.atomic.AtomicLong();
-    private static final java.util.concurrent.atomic.AtomicLong blankTextLogBudget =
-            new java.util.concurrent.atomic.AtomicLong(8);
+    private static final AtomicLong blankTextTotal =
+            new AtomicLong();
+    private static final AtomicLong blankTextLogBudget =
+            new AtomicLong(8);
     private static int graphFlushes;
     private static int imageFlushes;
     private static int sharedFlushes;
@@ -50,9 +52,6 @@ public final class RenderBatchStats {
     private static int atlasUsedPercent;
     private static int cacheEntries;
     private static boolean atlasExhausted;
-
-    private RenderBatchStats() {
-    }
 
     public static void beginDocument() {
         graphFlushes = 0;
@@ -132,8 +131,8 @@ public final class RenderBatchStats {
         INITIAL, PAINT_LIST, RELAYOUT, GLOBAL_TRANSFORM, MOTION_LAYOUT, MOTION_FALLBACK, HIT_TEST, EXPLICIT
     }
 
-    private static final java.util.concurrent.atomic.AtomicLongArray fullCommitReasons =
-            new java.util.concurrent.atomic.AtomicLongArray(FullCommitReason.values().length);
+    private static final AtomicLongArray fullCommitReasons =
+            new AtomicLongArray(FullCommitReason.values().length);
 
     public static void recordFullLayoutCommit() {
         recordFullLayoutCommit(FullCommitReason.EXPLICIT);

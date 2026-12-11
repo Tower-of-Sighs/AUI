@@ -1,10 +1,13 @@
 package com.sighs.apricityui.screen;
 
+import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.client.Client;
+import com.sighs.apricityui.dev.resource.ResourcePreviewDialog;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.dev.perf.PageOpenTiming;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.loader.ClientLoader;
+import com.sighs.apricityui.render.ScreenDocumentCache;
 import com.sighs.apricityui.spi.AuiKeyService;
 import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.render.Base;
@@ -87,7 +90,7 @@ public class ApricityScreen extends Screen implements AuiLinkedScreen {
         if (!loggedInitState) {
             loggedInitState = true;
             ApricityViewport viewport = currentViewport();
-            com.sighs.apricityui.ApricityUI.LOGGER.debug(
+            ApricityUI.LOGGER.debug(
                     "[AUI Screen] init path={} viewport={}x{} doc={} body={} paintList={}",
                     templatePath,
                     viewport.layoutWidth(),
@@ -117,7 +120,7 @@ public class ApricityScreen extends Screen implements AuiLinkedScreen {
             if (linkedDocument != null) {
                 if (!loggedRenderState) {
                     loggedRenderState = true;
-                    com.sighs.apricityui.ApricityUI.LOGGER.debug(
+                    ApricityUI.LOGGER.debug(
                             "[AUI Screen] render path={} doc={} body={} paintList={} dirty={}",
                             templatePath,
                             linkedDocument.getUuid(),
@@ -132,7 +135,7 @@ public class ApricityScreen extends Screen implements AuiLinkedScreen {
                     PoseMatrices.scale2D(guiGraphics.pose(), viewport.renderScale(), viewport.renderScale());
                     Mask.pushScissorScale(viewport.scissorScale(), guiGraphics.pose());
                     Base.drawScreenDocument(guiGraphics.pose(), linkedDocument,
-                            com.sighs.apricityui.render.ScreenDocumentCache.attach(linkedDocument));
+                            ScreenDocumentCache.attach(linkedDocument));
                 } finally {
                     Mask.popScissorScale();
                     guiGraphics.pose().popPose();
@@ -141,7 +144,7 @@ public class ApricityScreen extends Screen implements AuiLinkedScreen {
             }
             // Draw the resource preview right after its owning document so the
             // previewed HTML stays below the DevTools tool document (and toasts).
-            com.sighs.apricityui.dev.resource.ResourcePreviewDialog.draw(guiGraphics.pose(), linkedDocument);
+            ResourcePreviewDialog.draw(guiGraphics.pose(), linkedDocument);
             Base.drawPersistentScreenDocuments(guiGraphics.pose(), linkedDocument);
             guiGraphics.flush();
             Cursor.drawPseudoCursor(guiGraphics.pose());

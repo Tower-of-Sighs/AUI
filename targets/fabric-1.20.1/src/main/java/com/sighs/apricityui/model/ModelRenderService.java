@@ -12,6 +12,7 @@ import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.spi.AuiModelRenderRequest;
 import com.sighs.apricityui.spi.AuiModelRenderService;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -39,8 +40,6 @@ public final class ModelRenderService implements AuiModelRenderService {
     private static final Cache<String, Boolean> WARNINGS = CacheBuilder.newBuilder().maximumSize(256).build();
     private static int generation;
 
-    private ModelRenderService() { }
-
     public static void invalidate() {
         generation++;
         WARNINGS.invalidateAll();
@@ -53,7 +52,7 @@ public final class ModelRenderService implements AuiModelRenderService {
             return switch (spec.type()) {
                 case "player" -> new Session(spec, UUID.fromString(spec.source()), null);
                 case "bakedmodel", "gecko" -> {
-                    if (spec.type().equals("gecko") && !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("geckolib"))
+                    if (spec.type().equals("gecko") && !FabricLoader.getInstance().isModLoaded("geckolib"))
                         throw new IllegalArgumentException("GeckoLib is not loaded");
                     ResourceLocation id = ResourceLocation.tryParse(spec.source());
                     if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id))

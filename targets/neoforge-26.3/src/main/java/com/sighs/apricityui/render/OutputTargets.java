@@ -18,9 +18,6 @@ import net.minecraft.client.Minecraft;
 public final class OutputTargets {
     private static RenderTarget current;
 
-    private OutputTargets() {
-    }
-
     /** Raw override, including null (which means follow the live main target). */
     public static RenderTarget explicitTarget() {
         return current;

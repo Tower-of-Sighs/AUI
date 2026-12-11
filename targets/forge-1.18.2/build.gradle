@@ -581,4 +581,5 @@ tasks.named('jacocoTestReport', JacocoReport).configure {
     }
 }
 
+apply from: file('../../gradle/spotless.gradle')
 apply from: file('../../gradle/target-conventions/publish.gradle')

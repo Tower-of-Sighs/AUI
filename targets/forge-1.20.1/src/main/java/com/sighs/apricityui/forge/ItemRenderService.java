@@ -27,9 +27,6 @@ import org.joml.Matrix4f;
 public final class ItemRenderService implements AuiItemRenderService {
     public static final ItemRenderService INSTANCE = new ItemRenderService();
 
-    private ItemRenderService() {
-    }
-
     private static boolean hasOverlayText(String text) {
         return text != null && !text.isBlank();
     }
@@ -219,7 +216,5 @@ public final class ItemRenderService implements AuiItemRenderService {
     private static final class EmptyDecorators {
         static final ItemDecoratorHandler HANDLER = ItemDecoratorHandler.of(ItemStack.EMPTY);
 
-        private EmptyDecorators() {
-        }
     }
 }

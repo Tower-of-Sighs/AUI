@@ -1,6 +1,7 @@
 package com.sighs.apricityui.container.datasource;
 
 import com.sighs.apricityui.container.filter.FilterUtil;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Mutable, menu-local insertion rule installed after the client resolves selectors.
@@ -16,7 +17,7 @@ public final class SlotFilter {
         this.filter = filter;
     }
 
-    public boolean accepts(net.minecraft.world.item.ItemStack stack) {
+    public boolean accepts(ItemStack stack) {
         FilterUtil current = filter;
         return current == null || current.test(stack);
     }

@@ -2,6 +2,7 @@ package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.style.ShorthandParser;
 import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.style.Transition;
@@ -232,7 +233,7 @@ class TransitionCompatibilityTest {
         Transition.create(element, start, end);
         Style sampled = end.clone();
         Transition.updateStyle(element, sampled);
-        var tracks = com.sighs.apricityui.style.ShorthandParser.splitGridTokens(sampled.gridTemplateColumns);
+        var tracks = ShorthandParser.splitGridTokens(sampled.gridTemplateColumns);
         assertEquals(30, CssLength.parse(tracks.get(0)).resolve(200), .001);
         assertEquals(50, CssLength.parse(tracks.get(1)).resolve(200), .001);
         assertEquals(90, CssLength.parse(tracks.get(1)).resolve(400), .001);
@@ -272,7 +273,7 @@ class TransitionCompatibilityTest {
         Transition.create(element, end, reversed);
         Style sampled = reversed.clone();
         Transition.updateStyle(element, sampled);
-        var tracks = com.sighs.apricityui.style.ShorthandParser.splitGridTokens(sampled.gridTemplateColumns);
+        var tracks = ShorthandParser.splitGridTokens(sampled.gridTemplateColumns);
         assertEquals(60, CssLength.parse(tracks.get(0)).resolve(100), .1);
         assertEquals(2, Double.parseDouble(tracks.get(1).replace("fr", "")), .01);
         Style instant = end.clone();

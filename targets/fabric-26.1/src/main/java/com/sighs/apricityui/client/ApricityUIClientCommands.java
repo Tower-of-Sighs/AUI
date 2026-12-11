@@ -36,9 +36,6 @@ public final class ApricityUIClientCommands {
         syncControls();
     };
 
-    private ApricityUIClientCommands() {
-    }
-
     public static void register(CommandDispatcher<FabricClientCommandSource> dispatcher) {
         dispatcher.register(ClientCommands.literal("aui")
                 .then(ClientCommands.literal("worldwindow")

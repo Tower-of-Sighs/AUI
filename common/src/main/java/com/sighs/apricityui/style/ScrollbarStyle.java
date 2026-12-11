@@ -1,12 +1,15 @@
 package com.sighs.apricityui.style;
 
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.parser.CSS;
 import com.sighs.apricityui.parser.Selector.PseudoElement;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
 
 /** Interprets scrollbar CSS without reading or changing layout geometry. */
 public final class ScrollbarStyle {
-    private ScrollbarStyle() {}
-
     public static boolean isViewport(Element owner) {
         return owner.document != null && owner == owner.document.documentElement;
     }
@@ -81,20 +84,20 @@ public final class ScrollbarStyle {
 
     public static String pseudoValue(Element owner, PseudoElement kind, String property, String fallback) {
         if (kind == null || property == null) return fallback;
-        java.util.HashMap<String, com.sighs.apricityui.parser.CSS.Declaration> styles =
+        HashMap<String, CSS.Declaration> styles =
                 owner.getScrollbarPseudoStyles(kind);
         if (styles == null || styles.isEmpty()) return fallback;
-        com.sighs.apricityui.parser.CSS.Declaration declaration = styles.get(property);
+        CSS.Declaration declaration = styles.get(property);
         if (declaration == null || declaration.value() == null || declaration.value().isBlank()) return fallback;
         return declaration.value().trim();
     }
 
 
     // Cache only parsing; scale-dependent DP conversion stays outside this cache.
-    private static final ThreadLocal<java.util.Map<String, Double>> PARSED_LENGTHS = ThreadLocal.withInitial(
-            () -> new java.util.LinkedHashMap<>(32, 0.75f, true) {
+    private static final ThreadLocal<Map<String, Double>> PARSED_LENGTHS = ThreadLocal.withInitial(
+            () -> new LinkedHashMap<>(32, 0.75f, true) {
                 @Override
-                protected boolean removeEldestEntry(java.util.Map.Entry<String, Double> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<String, Double> eldest) {
                     return size() > 128;
                 }
             });
@@ -113,7 +116,7 @@ public final class ScrollbarStyle {
     }
 
     private static Double parseCssLengthUncached(String raw) {
-        String value = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        String value = raw.trim().toLowerCase(Locale.ROOT);
         if (!value.endsWith("px")) return null;
         try {
             double parsed = Double.parseDouble(value.substring(0, value.length() - 2).trim());
@@ -127,7 +130,7 @@ public final class ScrollbarStyle {
         Double fromPseudo = parseCssLength(pseudoValue(owner, PseudoElement.SCROLLBAR, "width", null));
         if (fromPseudo != null) return Math.max(0d, fromPseudo);
 
-        String normalized = com.sighs.apricityui.style.Interaction.normalizeScrollbarWidth(
+        String normalized = Interaction.normalizeScrollbarWidth(
                 owner.getComputedStyle().scrollbarWidth);
         if ("none".equals(normalized)) return null;
         if ("thin".equals(normalized)) return devicePixels(owner, 6.0);
