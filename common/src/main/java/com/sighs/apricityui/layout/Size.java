@@ -513,14 +513,14 @@ public record Size(double width, double height) {
                 && unsetHeight && !flexMainHeightAssigned) {
             contentHeight = aspectHeightFromWidth(contentWidth, aspectRatio, borderBox, horizontalBox, verticalBox);
         }
+        double constrainedContentWidth = clampContentExtent(contentWidth, horizontalBox, minWidthLength, maxWidthLength, parentWidth, true);
         if (unsetHeight && !insetResolvedHeight && !flexMainHeightAssigned && !flexCrossHeightStretched
                 && !parentAssignsColumnMainSize
                 && (!intrinsicMeasurement || naturalWidthConstraint != null)
                 && !(element instanceof AbstractText)) {
-            contentHeight = Layout.autoContentHeightAtWidth(element, contentWidth, contentHeight);
+            contentHeight = Layout.autoContentHeightAtWidth(element, constrainedContentWidth, contentHeight);
         }
 
-        double constrainedContentWidth = clampContentExtent(contentWidth, horizontalBox, minWidthLength, maxWidthLength, parentWidth, true);
         double constrainedContentHeight = clampContentExtent(contentHeight, verticalBox, minHeightLength, maxHeightLength, parentHeight, definiteParentHeight != null);
         if (!unsizedInline && aspectRatio != null && aspectRatio > 0) {
             if (widthDefinite && unsetHeight) {
@@ -649,9 +649,32 @@ public record Size(double width, double height) {
         Map<Element, Double> constraints = NATURAL_CONTENT_WIDTHS.get();
         Element[] route = element.getRouteArray();
         if (!constraints.isEmpty()) {
-            for (Element current : route) {
-                Double constrainedWidth = constraints.get(current);
-                if (constrainedWidth != null) return Math.max(0, constrainedWidth);
+            for (int index = 0; index < route.length; index++) {
+                Double constrainedWidth = constraints.get(route[index]);
+                if (constrainedWidth == null) continue;
+                double scaleWidth = Math.max(0, constrainedWidth);
+                for (int walk = index - 1; walk > 0; walk--) {
+                    Element current = route[walk];
+                    Style currentStyle = current.getRawComputedStyle();
+                    double containingWidth = scaleWidth;
+                    Double resolved = currentStyle.widthLength().resolve(scaleWidth);
+                    if (resolved != null) {
+                        double resolvedWidth = resolved;
+                        if (currentStyle.isBorderBox()) {
+                            Box currentBox = Box.of(current);
+                            resolvedWidth -= currentBox.getBorderHorizontal() + currentBox.getPaddingHorizontal();
+                        }
+                        scaleWidth = Math.max(0, resolvedWidth);
+                    } else {
+                        Box currentBox = Box.of(current);
+                        scaleWidth = Math.max(0, scaleWidth
+                                - currentBox.getMarginHorizontal()
+                                - currentBox.getBorderHorizontal()
+                                - currentBox.getPaddingHorizontal());
+                    }
+                    scaleWidth = clampScaleWidth(current, currentStyle, scaleWidth, containingWidth);
+                }
+                return Math.max(0, scaleWidth);
             }
         }
 
