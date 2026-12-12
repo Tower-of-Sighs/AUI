@@ -203,6 +203,14 @@ public class Element extends Node {
         REGISTRY.put(tagName.toUpperCase(Locale.ROOT), creator);
     }
 
+    static Element createDetached(Document document, String tagName) {
+        BiFunction<Document, String, ? extends Element> creator = REGISTRY.get(tagName);
+        Element element = creator == null ? new Element(document, tagName) : creator.apply(document, tagName);
+        if (creator != null) element.updateInlineStyle();
+        element.runInitFromDomOnce(element);
+        return element;
+    }
+
     // 只发生在解析html的时候，元素创建的时候，将基础元素用对应类的元素替代
     public static Element init(Element origin) {
         if (!origin.getClass().equals(Element.class)) {

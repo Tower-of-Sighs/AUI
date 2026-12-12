@@ -117,13 +117,44 @@ public class Image {
     }
 
     private static DecodedImage loadStaticTexture(byte[] data) {
+        Exception pngFailure = null;
+        if (isPng(data)) {
+            try (InputStream bis = new ByteArrayInputStream(data)) {
+                NativeImage image = NativeImage.read(bis);
+                return DecodedImage.ofStatic(image);
+            } catch (IOException | RuntimeException e) {
+                pngFailure = e;
+            }
+        }
         try (InputStream bis = new ByteArrayInputStream(data)) {
-            NativeImage image = NativeImage.read(bis);
-            return DecodedImage.ofStatic(image);
-        } catch (IOException e) {
+            BufferedImage buffered = ImageIO.read(bis);
+            if (buffered != null && buffered.getWidth() > 0 && buffered.getHeight() > 0) {
+                return DecodedImage.ofStatic(convertToNative(buffered));
+            }
+            if (pngFailure != null) {
+                ApricityUI.LOGGER.error("[AUI Image] static image decode failed bytes={}", data.length, pngFailure);
+            } else {
+                ApricityUI.LOGGER.error("[AUI Image] static image decode unsupported or empty bytes={}", data.length);
+            }
+            return null;
+        } catch (IOException | RuntimeException e) {
+            if (pngFailure != null) e.addSuppressed(pngFailure);
             ApricityUI.LOGGER.error("[AUI Image] static image decode failed bytes={}", data.length, e);
             return null;
         }
+    }
+
+    private static boolean isPng(byte[] data) {
+        return data != null
+                && data.length >= 8
+                && (data[0] & 0xFF) == 0x89
+                && data[1] == 0x50
+                && data[2] == 0x4E
+                && data[3] == 0x47
+                && data[4] == 0x0D
+                && data[5] == 0x0A
+                && data[6] == 0x1A
+                && data[7] == 0x0A;
     }
 
     private static DecodedImage loadSvgTexture(byte[] data) {
