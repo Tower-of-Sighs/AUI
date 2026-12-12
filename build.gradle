@@ -25,13 +25,12 @@ def windowsHost = System.getProperty('os.name').toLowerCase().contains('windows'
 targetBuilds.each { targetName, targetBuild ->
     tasks.register(targetBuild.task, Exec) {
         group = 'build'
-        dependsOn tasks.named('spotlessCheck')
         description = "Builds ${targetName} in its independent Gradle project."
         workingDir file(targetBuild.directory)
         if (windowsHost) {
-            commandLine 'cmd', '/c', 'gradlew.bat', 'build', '-x', 'spotlessCheck', '--console', 'plain', '--no-daemon'
+            commandLine 'cmd', '/c', 'gradlew.bat', 'build', '--console', 'plain', '--no-daemon'
         } else {
-            commandLine 'sh', './gradlew', 'build', '-x', 'spotlessCheck', '--console', 'plain', '--no-daemon'
+            commandLine 'sh', './gradlew', 'build', '--console', 'plain', '--no-daemon'
         }
     }
 }

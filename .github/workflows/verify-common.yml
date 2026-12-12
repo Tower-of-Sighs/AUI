@@ -37,8 +37,65 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  spotless-check:
+    name: Spotless Check
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Run Spotless check
+        shell: pwsh
+        run: .\gradlew.bat spotlessCheck --console plain --no-daemon
+
+  change-scope:
+    name: Check Build Scope
+    runs-on: windows-latest
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Determine whether builds are needed
+        id: scope
+        shell: pwsh
+        env:
+          EVENT_BEFORE: ${{ github.event.before }}
+        run: |
+          $shouldRun = $env:GITHUB_EVENT_NAME -ne 'push' -or
+              [string]::IsNullOrWhiteSpace($env:EVENT_BEFORE) -or
+              $env:EVENT_BEFORE -match '^0+$'
+
+          if (-not $shouldRun) {
+              $changed = @(git diff --name-only $env:EVENT_BEFORE $env:GITHUB_SHA)
+              if ($LASTEXITCODE -ne 0) { throw 'Could not determine changed files for this push.' }
+
+              $patterns = @(
+                  '^common/',
+                  '^(build\.gradle|settings\.gradle|gradle\.properties)$',
+                  '^gradle/',
+                  '^gradlew[^/]*$',
+                  '^scripts/(build-target|discover-targets)\.ps1$',
+                  '^\.github/workflows/verify-common\.yml$',
+                  '^targets/[^/]+/ci\.properties$',
+                  '^targets/forge-1\.16\.5/'
+              )
+              $shouldRun = $null -ne ($changed | Where-Object {
+                  $path = $_
+                  $patterns | Where-Object { $path -match $_ } | Select-Object -First 1
+              } | Select-Object -First 1)
+          }
+
+          "run=$($shouldRun.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
   discover-targets:
     name: Discover Enabled Targets
+    needs: [spotless-check]
     runs-on: windows-latest
     outputs:
       matrix: ${{ steps.discover.outputs.matrix }}
@@ -53,6 +110,8 @@ jobs:
 
   common-tests:
     name: Common Unit Tests
+    needs: [spotless-check, change-scope]
+    if: needs.change-scope.outputs.run == 'true'
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -68,7 +127,8 @@ jobs:
 
   target-builds:
     name: ${{ matrix.target }} (JDK ${{ matrix.java }})
-    needs: [discover-targets, common-tests]
+    needs: [discover-targets, common-tests, change-scope]
+    if: needs.change-scope.outputs.run == 'true'
     runs-on: windows-latest
     timeout-minutes: 35
     strategy:

@@ -55,16 +55,7 @@ cd targets\forge-1.20.1
 .\gradlew.bat testMatrix
 ```
 
-根 wrapper 使用 Gradle 8.14.4，需要 JDK 17–24（建议 JDK 21）；目标 wrapper/JDK 要求以目标配置为准。
-
 ## 开发规范
-
-### Java 风格检查
-
-在仓库根目录用 JDK 21 运行 `./gradlew spotlessCheck`（Windows 用 `.\gradlew.bat spotlessCheck`）。
-在根目录执行 `build` 会先检查 `common` 和所有目标的手写 Java 源码及测试。直接构建某个目标时，会检查该目标和 `common`。
-类名能通过 `import` 简写时，使用简写。遇到同名类型冲突时，可以写全限定类名。删除空的私有无参构造器，有初始化逻辑的构造器可以保留。
-发现违规时检查和构建都会失败。
 
 ### 边界约定
 

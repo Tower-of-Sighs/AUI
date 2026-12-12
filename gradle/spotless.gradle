@@ -47,12 +47,6 @@ spotless {
     }
 }
 
-if (!isAggregateBuild) {
-    tasks.named('build') {
-        dependsOn tasks.named('spotlessCheck')
-    }
-}
-
 class AuiJavaStyle implements FormatterFunc, Serializable {
     @Override
     String apply(String source) {
