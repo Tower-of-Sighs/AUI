@@ -6,6 +6,7 @@ import com.sighs.apricityui.client.Client;
 import com.sighs.apricityui.client.gui.pip.ApricityUiPipRenderState;
 import com.sighs.apricityui.client.gui.pip.ApricityUiPipRenderer;
 import com.sighs.apricityui.dev.DevTools;
+import com.sighs.apricityui.screen.AuiLinkedScreen;
 import com.sighs.apricityui.style.Cursor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -84,9 +85,10 @@ public final class ApricityGuiLayers {
         int h = mc.getWindow().getGuiScaledHeight();
         // 26.3 applies the cursor per frame from the extractor (last request
         // wins); a plain Window cursor call would be reset by Gui.applyCursor.
-        CursorType cursorType =
-                Cursor.pendingType();
-        if (cursorType != null) guiGraphics.requestCursor(cursorType);
+        CursorType cursorType = Cursor.pendingType();
+        if (cursorType != null && (mc.gui.screen() instanceof AuiLinkedScreen || Cursor.isPointerOverLayer())) {
+            guiGraphics.requestCursor(cursorType);
+        }
         guiGraphics.submitPictureInPictureRenderState(
                 ApricityUiPipRenderState.cursor(0, 0, w, h, guiGraphics.peekScissorStack()));
     }
