@@ -3,14 +3,20 @@ package com.sighs.apricityui.dev.devtools;
 import com.sighs.apricityui.layout.LayoutCommit;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.LayoutMeasureCache;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.parser.HTML;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import com.sighs.apricityui.render.Drawer;
+import com.sighs.apricityui.render.RectFrameCache;
+import com.sighs.apricityui.render.TransformFrameCache;
+import com.sighs.apricityui.style.StyleFrameCache;
 import com.sighs.apricityui.task.FrameTaskScheduler;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -52,7 +58,7 @@ class DevToolsDomTreeTest {
                 playerRow.children.get(0).click();
                 assertNull(row(tool, firstSlot), "The click must defer new row layout to budgeted frames");
                 for (int frame = 0; frame < 16; frame++) {
-                    var before = new java.util.HashSet<>(tree.querySelectorAll(".dom-node"));
+                    var before = new HashSet<>(tree.querySelectorAll(".dom-node"));
                     frame(tool, controller);
                     long created = tree.querySelectorAll(".dom-node").stream().filter(view -> !before.contains(view)).count();
                     assertTrue(created <= 2, "At most two new rows may enter layout in one frame");
@@ -76,7 +82,7 @@ class DevToolsDomTreeTest {
                 tree.scrollTop = offset;
                 tree.targetScrollTop = offset;
                 tree.getLayout().invalidateScrollVersion();
-                tool.markDirty(tree, com.sighs.apricityui.render.Drawer.COMMIT_LAYOUT);
+                tool.markDirty(tree, Drawer.COMMIT_LAYOUT);
                 frame(tool, controller);
                 assertVisibleSlots(tool, tree, player);
             }
@@ -90,19 +96,19 @@ class DevToolsDomTreeTest {
                 tree.scrollTop = (step % (Math.min(slotCount, 100) - 10)) * 20;
                 tree.targetScrollTop = tree.scrollTop;
                 tree.getLayout().invalidateScrollVersion();
-                tool.markDirty(tree, com.sighs.apricityui.render.Drawer.COMMIT_LAYOUT);
+                tool.markDirty(tree, Drawer.COMMIT_LAYOUT);
                 // Let the initial pool fill before asserting steady-state reuse under CPU load.
                 if (step == 15) commit(tool, controller);
-                var previousRows = new java.util.HashSet<>(tree.querySelectorAll(".dom-node"));
-                var previousTokens = new java.util.HashSet<>(tree.querySelectorAll(".dom-content > span"));
+                var previousRows = new HashSet<>(tree.querySelectorAll(".dom-node"));
+                var previousTokens = new HashSet<>(tree.querySelectorAll(".dom-content > span"));
                 long panelLayout = tool.body.getLayout().layoutDependency();
                 frame(tool, controller);
                 assertEquals(panelLayout, tool.body.getLayout().layoutDependency(),
                         "Scrolling tree rows must not invalidate the surrounding panels' layout");
                 if (step > 15 && step < 25) {
-                    assertEquals(previousRows, new java.util.HashSet<>(tree.querySelectorAll(".dom-node")),
+                    assertEquals(previousRows, new HashSet<>(tree.querySelectorAll(".dom-node")),
                             "Continuous scrolling must reuse the existing row elements");
-                    assertEquals(previousTokens, new java.util.HashSet<>(tree.querySelectorAll(".dom-content > span")),
+                    assertEquals(previousTokens, new HashSet<>(tree.querySelectorAll(".dom-content > span")),
                             "Scrolling slots must update attribute values without rebuilding syntax spans");
                 }
                 if (step == 20) {
@@ -173,15 +179,15 @@ class DevToolsDomTreeTest {
     }
 
     private static void paint(Document tool, DevToolsController controller) {
-        com.sighs.apricityui.render.RectFrameCache.begin();
-        com.sighs.apricityui.render.TransformFrameCache.begin();
-        com.sighs.apricityui.layout.LayoutMeasureCache.begin();
-        com.sighs.apricityui.style.StyleFrameCache.begin();
+        RectFrameCache.begin();
+        TransformFrameCache.begin();
+        LayoutMeasureCache.begin();
+        StyleFrameCache.begin();
         try {
             tool.commitStyleRecalc();
             tool.commitRenderState();
             if (tool.stepScrollRender()) {
-                com.sighs.apricityui.layout.LayoutCommit.commitScrollTranslation(tool, tool.getScrollShifts());
+                LayoutCommit.commitScrollTranslation(tool, tool.getScrollShifts());
                 tool.discardScrollShifts();
             }
             if (controller.prepareRender(tool)) {
@@ -189,10 +195,10 @@ class DevToolsDomTreeTest {
                 tool.commitRenderState();
             }
         } finally {
-            com.sighs.apricityui.style.StyleFrameCache.end();
-            com.sighs.apricityui.layout.LayoutMeasureCache.end();
-            com.sighs.apricityui.render.TransformFrameCache.end();
-            com.sighs.apricityui.render.RectFrameCache.end();
+            StyleFrameCache.end();
+            LayoutMeasureCache.end();
+            TransformFrameCache.end();
+            RectFrameCache.end();
         }
     }
 

@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.render.Base;
+import com.sighs.apricityui.render.OutputTargets;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.spi.AuiModelRenderRequest;
 import com.sighs.apricityui.spi.AuiModelRenderService;
@@ -15,6 +16,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -23,12 +27,17 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.neoforged.fml.ModList;
 import org.joml.Matrix4f;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 public final class ModelRenderService implements AuiModelRenderService {
@@ -37,8 +46,6 @@ public final class ModelRenderService implements AuiModelRenderService {
             .maximumSize(256).expireAfterAccess(15, TimeUnit.MINUTES).build();
     private static final Cache<String, Boolean> WARNINGS = CacheBuilder.newBuilder().maximumSize(256).build();
     private static int generation;
-
-    private ModelRenderService() { }
 
     public static void invalidate() {
         generation++;
@@ -52,7 +59,7 @@ public final class ModelRenderService implements AuiModelRenderService {
             return switch (spec.type()) {
                 case "player" -> new Session(spec, UUID.fromString(spec.source()), null);
                 case "bakedmodel", "gecko" -> {
-                    if (spec.type().equals("gecko") && !net.neoforged.fml.ModList.get().isLoaded("geckolib"))
+                    if (spec.type().equals("gecko") && !ModList.get().isLoaded("geckolib"))
                         throw new IllegalArgumentException("GeckoLib is not loaded");
                     Identifier id = Identifier.tryParse(spec.source());
                     if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id))
@@ -81,15 +88,15 @@ public final class ModelRenderService implements AuiModelRenderService {
         Skin(UUID uuid) {
             var fallback = DefaultPlayerSkin.get(uuid);
             texture = fallback.body().texturePath();
-            slim = fallback.model() == net.minecraft.world.entity.player.PlayerModelType.SLIM;
+            slim = fallback.model() == PlayerModelType.SLIM;
             Minecraft client = Minecraft.getInstance();
-            java.util.concurrent.CompletableFuture.supplyAsync(
-                    () -> client.services().profileResolver().fetchById(uuid), net.minecraft.util.Util.backgroundExecutor())
+            CompletableFuture.supplyAsync(
+                    () -> client.services().profileResolver().fetchById(uuid), Util.backgroundExecutor())
                     .thenCompose(profile -> client.getSkinManager().get(profile.orElseGet(() -> new GameProfile(uuid, ""))))
                     .thenAcceptAsync(result -> {
                         var loaded = result.orElse(fallback);
                         texture = loaded.body().texturePath();
-                        slim = loaded.model() == net.minecraft.world.entity.player.PlayerModelType.SLIM;
+                        slim = loaded.model() == PlayerModelType.SLIM;
                         revision++;
                     }, client).exceptionally(failure -> null);
         }
@@ -164,11 +171,11 @@ public final class ModelRenderService implements AuiModelRenderService {
                         .bakeLayer(skin.slim ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER), skin.slim);
                 model.root().getAllParts().forEach(part -> part.visible = true);
                 pose.scale(1, -1, -1);
-                model.renderToBuffer(pose, output.getBuffer(net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(skin.texture)),
+                model.renderToBuffer(pose, output.getBuffer(RenderTypes.entityTranslucent(skin.texture)),
                         LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, -1);
             } else {
                 if (entity == null) {
-                    entity = entityType.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                    entity = entityType.create(level, EntitySpawnReason.COMMAND);
                     if (!(entity instanceof LivingEntity) && !source.type().equals("gecko"))
                         throw new IllegalArgumentException("Not a living entity: " + source.source());
                     entity.setCustomName(null);
@@ -192,7 +199,7 @@ public final class ModelRenderService implements AuiModelRenderService {
         }
     }
 
-    private static <S extends net.minecraft.client.renderer.entity.state.EntityRenderState> void captureNative(
+    private static <S extends EntityRenderState> void captureNative(
             EntityRenderer<? super Entity, S> renderer, Entity entity, PoseStack pose, ModelVertexCapture output, boolean gecko) {
         S state = renderer.createRenderState(entity, 0);
         state.ageInTicks = gecko ? entity.tickCount : 0;
@@ -200,7 +207,7 @@ public final class ModelRenderService implements AuiModelRenderService {
         state.nameTag = null;
         state.displayFireAnimation = false;
         NativeModelCapture submissions = new NativeModelCapture(output);
-        renderer.submit(state, pose, submissions, new net.minecraft.client.renderer.state.level.CameraRenderState());
+        renderer.submit(state, pose, submissions, new CameraRenderState());
         submissions.finish();
     }
 
@@ -212,7 +219,7 @@ public final class ModelRenderService implements AuiModelRenderService {
                 transform, PoseMatrices.normal(request.poseStack()));
         RenderType previous = null;
         Minecraft.getInstance().gameRenderer.getLighting().setupFor(Lighting.Entry.ENTITY_IN_UI);
-        var target = com.sighs.apricityui.render.OutputTargets.pushBufferTarget(Minecraft.getInstance().getMainRenderTarget());
+        var target = OutputTargets.pushBufferTarget(Minecraft.getInstance().getMainRenderTarget());
         try {
             for (var face : faces) {
                 // Preserve painter order when native translucent batches would re-sort flattened faces.

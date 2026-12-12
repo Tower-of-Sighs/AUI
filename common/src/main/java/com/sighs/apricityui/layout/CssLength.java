@@ -1,11 +1,13 @@
 package com.sighs.apricityui.layout;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import com.sighs.apricityui.style.Text;
 
 /**
  * 计算样式阶段一次性编译出来的类型化 CSS 长度。
@@ -466,7 +468,7 @@ public final class CssLength {
     public boolean dependsOnPercentage() {
         if (token != null && token.unit == UNIT_PERCENT) return true;
         if (terms != null && terms.stream().anyMatch(t -> t.unit == UNIT_PERCENT)) return true;
-        return mathArgs != null && java.util.Arrays.stream(mathArgs).anyMatch(CssLength::dependsOnPercentage);
+        return mathArgs != null && Arrays.stream(mathArgs).anyMatch(CssLength::dependsOnPercentage);
     }
 
     public boolean isPercent() {
@@ -477,7 +479,7 @@ public final class CssLength {
      * 用根字号作为 em 基准求值；不可解析返回 null。
      */
     public Double resolve(double percentBasis) {
-        return resolve(percentBasis, usesEm() ? Size.getRootFontSize() : com.sighs.apricityui.style.Text.DEFAULT_FONT_SIZE);
+        return resolve(percentBasis, usesEm() ? Size.getRootFontSize() : Text.DEFAULT_FONT_SIZE);
     }
 
     private boolean usesEm() {

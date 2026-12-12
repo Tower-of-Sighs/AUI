@@ -8,8 +8,6 @@ import java.util.List;
 
 /** Margin-box exclusions in the coordinates of one normal-flow content box. */
 final class FloatFlow {
-    private FloatFlow() {}
-
     static boolean floats(Element element) {
         Style style = element.getComputedStyle();
         if (!style.isInFlow() || "none".equals(style.cssFloat)) return false;

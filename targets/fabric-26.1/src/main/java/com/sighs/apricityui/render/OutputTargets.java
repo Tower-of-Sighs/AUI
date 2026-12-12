@@ -1,6 +1,8 @@
 package com.sighs.apricityui.render;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.sighs.apricityui.spi.AuiRenderService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
 
@@ -22,9 +24,6 @@ public final class OutputTargets {
      */
     public static final OutputTarget AUI_OUTPUT = new OutputTarget("apricityui_output", OutputTargets::currentTarget);
 
-    private OutputTargets() {
-    }
-
     public static void setCurrent(RenderTarget target) {
         current = target;
     }
@@ -34,18 +33,18 @@ public final class OutputTargets {
      * Redirect only buffer submission: keeping these overrides changed while
      * preparing filters would also redirect reads of the main/PIP backdrop.
      */
-    public static com.sighs.apricityui.spi.AuiRenderService.RenderStateScope pushBufferTarget(RenderTarget mainTarget) {
+    public static AuiRenderService.RenderStateScope pushBufferTarget(RenderTarget mainTarget) {
         RenderTarget target = current;
         if (target == null || target == mainTarget) {
-            return com.sighs.apricityui.spi.AuiRenderService.RenderStateScope.NOOP;
+            return AuiRenderService.RenderStateScope.NOOP;
         }
-        var color = com.mojang.blaze3d.systems.RenderSystem.outputColorTextureOverride;
-        var depth = com.mojang.blaze3d.systems.RenderSystem.outputDepthTextureOverride;
-        com.mojang.blaze3d.systems.RenderSystem.outputColorTextureOverride = target.getColorTextureView();
-        com.mojang.blaze3d.systems.RenderSystem.outputDepthTextureOverride = target.getDepthTextureView();
+        var color = RenderSystem.outputColorTextureOverride;
+        var depth = RenderSystem.outputDepthTextureOverride;
+        RenderSystem.outputColorTextureOverride = target.getColorTextureView();
+        RenderSystem.outputDepthTextureOverride = target.getDepthTextureView();
         return () -> {
-            com.mojang.blaze3d.systems.RenderSystem.outputColorTextureOverride = color;
-            com.mojang.blaze3d.systems.RenderSystem.outputDepthTextureOverride = depth;
+            RenderSystem.outputColorTextureOverride = color;
+            RenderSystem.outputDepthTextureOverride = depth;
         };
     }
 

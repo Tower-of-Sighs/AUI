@@ -8,6 +8,7 @@ import com.sighs.apricityui.spi.MeshBuilder;
 import com.sighs.apricityui.style.Transform;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -76,7 +77,7 @@ class PerspectiveTransformTest {
     void visualBoundsAndHitTestingUseTheProjectedPlane() {
         Element element = ground("perspective(300px) rotateX(45deg);");
         Matrix4f matrix = Base.createAndCacheWorldTransform(element);
-        var screen = matrix.transformProject(new org.joml.Vector3f(200, 720, 0));
+        var screen = matrix.transformProject(new Vector3f(200, 720, 0));
         double[] local = Base.toLocalPoint(element, screen.x, screen.y);
         assertArrayEquals(new double[]{200, 720}, local, 0.01);
         double[] bounds = Base.visualBounds(element, 0, 700, 1000, 100);

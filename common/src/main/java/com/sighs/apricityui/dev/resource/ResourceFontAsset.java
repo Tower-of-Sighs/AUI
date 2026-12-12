@@ -3,8 +3,10 @@ package com.sighs.apricityui.dev.resource;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.loader.ClientLoader;
 import com.sighs.apricityui.loader.Loader;
+import com.sighs.apricityui.render.FontDrawer;
 import com.sighs.apricityui.resource.Font;
 
+import java.awt.FontFormatException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -18,9 +20,6 @@ import java.util.UUID;
 public final class ResourceFontAsset {
     private static final Set<String> SUPPORTED_EXTENSIONS = Set.of("ttf", "otf");
     private static final String FAMILY_PREFIX = "aui-resource-font-";
-
-    private ResourceFontAsset() {
-    }
 
     public static boolean isFont(Loader.StaticResourceEntry entry) {
         return entry != null && SUPPORTED_EXTENSIONS.contains(safe(entry.extension()).toLowerCase(Locale.ROOT));
@@ -45,10 +44,10 @@ public final class ResourceFontAsset {
             Font.Registration registration = Font.registerDecodedFont(family, Font.decodeBaseFont(stream.readAllBytes()));
             // 同一资源可能被重复预览；只丢弃被替换实例的字形，不动其它字体的缓存。
             if (registration.replaced() != null) {
-                com.sighs.apricityui.render.FontDrawer.evictFontGlyphs(registration.replaced());
+                FontDrawer.evictFontGlyphs(registration.replaced());
             }
             return true;
-        } catch (IOException | java.awt.FontFormatException exception) {
+        } catch (IOException | FontFormatException exception) {
             ApricityUI.LOGGER.error("[AUI Font] preview font registration failed family={} path={}", family, path, exception);
             return false;
         }

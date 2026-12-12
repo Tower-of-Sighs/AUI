@@ -9,9 +9,6 @@ import com.mojang.blaze3d.platform.NativeImage;
  * {@code getPixelRGBA}/{@code setPixelRGBA} 逐像素自己做一遍，结果与跨图重载逐像素一致。</p>
  */
 public final class ImageRegionCopy {
-    private ImageRegionCopy() {
-    }
-
     public static void copy(NativeImage source, NativeImage target,
                             int srcX, int srcY, int dstX, int dstY,
                             int width, int height, boolean flipX, boolean flipY) {

@@ -21,6 +21,7 @@ import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -162,7 +163,7 @@ class ResourceDialogStyleTest {
         Thread.sleep(10L);
 
         Background settled = sampleMotionFrame(document, root);
-        assertEquals(0, settled.color == null ? 0 : new com.sighs.apricityui.parser.Color(settled.color).getA());
+        assertEquals(0, settled.color == null ? 0 : new Color(settled.color).getA());
         assertFalse(root.isHover);
     }
 
@@ -186,8 +187,8 @@ class ResourceDialogStyleTest {
         throw new AssertionError("BODY render node missing for " + target.tagName);
     }
 
-    private static boolean usesCssVar(java.util.Map<String, java.util.Map<String, CSS.Declaration>> cache, String var) {
-        for (java.util.Map<String, CSS.Declaration> props : cache.values()) {
+    private static boolean usesCssVar(Map<String, Map<String, CSS.Declaration>> cache, String var) {
+        for (Map<String, CSS.Declaration> props : cache.values()) {
             for (CSS.Declaration declaration : props.values()) {
                 if (var.equals(declaration.value())) return true;
             }
@@ -205,7 +206,7 @@ class ResourceDialogStyleTest {
         int styleStart = html.indexOf("<style>");
         int styleEnd = html.indexOf("</style>", styleStart);
         String css = html.substring(styleStart + "<style>".length(), styleEnd);
-        Map<String, Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS(Files.readString(GLOBAL_STYLE), cache, GLOBAL_STYLE.toString());
         CSS.readCSS(css, cache, TEMPLATE.toString());
         document.CSSCache.putAll(cache);

@@ -28,9 +28,6 @@ import java.util.Optional;
  * main target.</p>
  */
 public final class SmoothRenderType {
-    private SmoothRenderType() {
-    }
-
     public static RenderType createSmooth(Identifier location, boolean blur, boolean depthTest) {
         RenderPipeline pipeline = RenderPipeline.builder(new Snippet[]{RenderPipelines.MATRICES_PROJECTION_SNIPPET})
                 .withLocation(Identifier.fromNamespaceAndPath("apricityui", "pipeline/image_" + Integer.toHexString(location.hashCode())))

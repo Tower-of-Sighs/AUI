@@ -1,12 +1,11 @@
 package com.sighs.apricityui.layout;
 
+import java.util.Arrays;
+
 /**
  * Loader-independent automatic table column constraints, in border-box pixels.
  */
 final class TableColumns {
-    private TableColumns() {
-    }
-
     static void encompass(Column column, double minimum, double preferred, double percent, boolean constrained) {
         column.active = true;
         column.minimum = Math.max(column.minimum, minimum);
@@ -17,7 +16,7 @@ final class TableColumns {
 
     static void span(Column[] columns, int start, int count, double minimum, double preferred,
                      double percent, boolean constrained) {
-        Column[] covered = java.util.Arrays.copyOfRange(columns, start, start + count);
+        Column[] covered = Arrays.copyOfRange(columns, start, start + count);
         double existingPercent = 0, unassignedWidth = 0;
         int unassigned = 0;
         for (Column c : covered) {

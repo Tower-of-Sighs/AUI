@@ -11,6 +11,9 @@ import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Global advanced color picker. A completed empty result represents cancellation.
@@ -215,7 +218,7 @@ public final class ColorPicker {
         }
     }
 
-    private void addInput(String label, String id, String initial, boolean hex, java.util.function.Consumer<String> change) {
+    private void addInput(String label, String id, String initial, boolean hex, Consumer<String> change) {
         Element group = el("DIV", "cp-input-group" + (hex ? " hex" : ""));
         group.append(text("DIV", "cp-input-label", label));
         Element input = el("INPUT", "cp-input");
@@ -369,14 +372,14 @@ public final class ColorPicker {
                         return out;
                     }
                 }
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("rgba?\\(([^)]+)\\)").matcher(s);
+                Matcher m = Pattern.compile("rgba?\\(([^)]+)\\)").matcher(s);
                 if (m.matches()) {
                     String[] p = m.group(1).split(",");
                     out.setRgb((int) number(p[0], 0), (int) number(p[1], 0), (int) number(p[2], 0));
                     if (p.length > 3) out.a = clamp(number(p[3], 1), 0, 1);
                     return out;
                 }
-                m = java.util.regex.Pattern.compile("hsla?\\(([^)]+)\\)").matcher(s);
+                m = Pattern.compile("hsla?\\(([^)]+)\\)").matcher(s);
                 if (m.matches()) {
                     String[] p = m.group(1).replace("%", "").split(",");
                     out.setHsl(number(p[0], 0), number(p[1], 0), number(p[2], 0));

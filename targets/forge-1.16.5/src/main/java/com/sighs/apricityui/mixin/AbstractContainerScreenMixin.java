@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screen.inventory.ContainerScreen;
 import net.minecraft.inventory.container.Slot;
 import net.minecraft.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -15,13 +16,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ContainerScreen.class)
 public abstract class AbstractContainerScreenMixin implements ContainerRenderState {
-    @org.spongepowered.asm.mixin.gen.Accessor("clickedSlot")
+    @Accessor("clickedSlot")
     public abstract Slot apricityui$clickedSlot();
-    @org.spongepowered.asm.mixin.gen.Accessor("draggingItem")
+    @Accessor("draggingItem")
     public abstract ItemStack apricityui$draggingItem();
-    @org.spongepowered.asm.mixin.gen.Accessor("isSplittingStack")
+    @Accessor("isSplittingStack")
     public abstract boolean apricityui$isSplittingStack();
-    @org.spongepowered.asm.mixin.gen.Accessor("quickCraftingType")
+    @Accessor("quickCraftingType")
     public abstract int apricityui$quickCraftingType();
 
     @Invoker("recalculateQuickCraftRemaining")

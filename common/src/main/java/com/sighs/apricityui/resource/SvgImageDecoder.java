@@ -15,8 +15,10 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.util.Locale;
@@ -38,9 +40,6 @@ final class SvgImageDecoder {
      * Budget for the supersampled scratch buffer; larger sources fall back to a smaller factor.
      */
     private static final long MAX_SUPERSAMPLE_PIXELS = 16L * 1024 * 1024;
-
-    private SvgImageDecoder() {
-    }
 
     static BufferedImage rasterize(byte[] data) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
@@ -185,7 +184,7 @@ final class SvgImageDecoder {
                 yield path.asShape();
             }
             case "rect" -> rect(element);
-            case "line" -> new java.awt.geom.Line2D.Double(number(element.getAttribute("x1"), 0),
+            case "line" -> new Line2D.Double(number(element.getAttribute("x1"), 0),
                     number(element.getAttribute("y1"), 0), number(element.getAttribute("x2"), 0), number(element.getAttribute("y2"), 0));
             case "polyline", "polygon" -> points(element, "polygon".equals(name));
             case "circle" ->
@@ -270,7 +269,7 @@ final class SvgImageDecoder {
         rx = Math.min(Math.max(0, rx), width / 2);
         ry = Math.min(Math.max(0, ry), height / 2);
         if (rx == 0 || ry == 0) return new Rectangle2D.Double(x, y, width, height);
-        return new java.awt.geom.RoundRectangle2D.Double(x, y, width, height, rx * 2, ry * 2);
+        return new RoundRectangle2D.Double(x, y, width, height, rx * 2, ry * 2);
     }
 
     private static Shape points(Element element, boolean close) {
@@ -279,7 +278,7 @@ final class SvgImageDecoder {
         raw = raw.trim().replaceAll("(?<=[0-9.])(?=[+-])", " ");
         String[] values = raw.split("[,\\s]+");
         if (values.length < 4 || values.length % 2 != 0) return null;
-        java.awt.geom.Path2D.Double path = new java.awt.geom.Path2D.Double();
+        Path2D.Double path = new Path2D.Double();
         for (int i = 0; i < values.length; i += 2) {
             double x = number(values[i], Double.NaN);
             double y = number(values[i + 1], Double.NaN);

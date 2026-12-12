@@ -2,6 +2,7 @@ package com.sighs.apricityui.behavior.richtext;
 
 import com.sighs.apricityui.behavior.SelectionUnits;
 import com.sighs.apricityui.behavior.TextSelection;
+import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
@@ -59,7 +60,7 @@ public final class RichTextSelection {
 
     private static Element richTextRoot(Element element) {
         for (Element current = element; current != null; current = current.parentElement) {
-            if (current instanceof com.sighs.apricityui.element.RichText) return current;
+            if (current instanceof RichText) return current;
         }
         return null;
     }

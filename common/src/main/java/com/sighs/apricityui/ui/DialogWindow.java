@@ -5,6 +5,7 @@ import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.event.Event;
+import java.util.Locale;
 
 /**
  * Reusable document modal: title drag is always enabled; resize is opt-in.
@@ -32,7 +33,7 @@ public final class DialogWindow {
     }
 
     private static String px(double n) {
-        return String.format(java.util.Locale.ROOT, "%.2fpx", n);
+        return String.format(Locale.ROOT, "%.2fpx", n);
     }
 
     public Element content() {

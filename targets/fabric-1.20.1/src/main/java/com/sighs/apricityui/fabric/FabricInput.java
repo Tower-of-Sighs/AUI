@@ -1,22 +1,21 @@
 package com.sighs.apricityui.fabric;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.client.Client;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Defensive entry points used by the Fabric keyboard and mouse mixins.
  */
 public final class FabricInput {
-    private FabricInput() {
-    }
-
     public static boolean keyPress(int key, int scanCode, int action, int modifiers) {
-        if (action != org.lwjgl.glfw.GLFW.GLFW_PRESS
-                && action != org.lwjgl.glfw.GLFW.GLFW_REPEAT
-                && action != org.lwjgl.glfw.GLFW.GLFW_RELEASE) {
+        if (action != GLFW.GLFW_PRESS
+                && action != GLFW.GLFW_REPEAT
+                && action != GLFW.GLFW_RELEASE) {
             return false;
         }
         try {
-            return com.sighs.apricityui.client.Client.handleKeyInput(key, scanCode, action, modifiers);
+            return Client.handleKeyInput(key, scanCode, action, modifiers);
         } catch (Throwable exception) {
             ApricityUI.LOGGER.error("[AUI Fabric] keyboard dispatch failed", exception);
             return false;
@@ -25,7 +24,7 @@ public final class FabricInput {
 
     public static boolean mouseButton(int button, int action) {
         try {
-            return com.sighs.apricityui.client.Client.handleMouseButton(button, action);
+            return Client.handleMouseButton(button, action);
         } catch (Throwable exception) {
             ApricityUI.LOGGER.error("[AUI Fabric] mouse button dispatch failed", exception);
             return false;
@@ -34,7 +33,7 @@ public final class FabricInput {
 
     public static boolean mouseScroll(double delta) {
         try {
-            return com.sighs.apricityui.client.Client.handleMouseScroll(delta);
+            return Client.handleMouseScroll(delta);
         } catch (Throwable exception) {
             ApricityUI.LOGGER.error("[AUI Fabric] mouse scroll dispatch failed", exception);
             return false;

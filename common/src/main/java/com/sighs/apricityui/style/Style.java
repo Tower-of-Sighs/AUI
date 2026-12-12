@@ -9,11 +9,14 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.AbstractMap;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -66,8 +69,8 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
     );
 
     static {
-        java.util.List<Field> fields = new java.util.ArrayList<>();
-        java.util.List<String> cssNames = new java.util.ArrayList<>();
+        List<Field> fields = new ArrayList<>();
+        List<String> cssNames = new ArrayList<>();
         for (Field field : Style.class.getDeclaredFields()) {
             // 只缓存非静态的 String 类型字段
             if (field.getType() == String.class && !Modifier.isStatic(field.getModifiers())) {
@@ -537,7 +540,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
             try {
                 String current = (String) STYLE_FIELDS[i].get(this);
                 String old = (String) STYLE_FIELDS[i].get(previous);
-                if (!java.util.Objects.equals(current, old)) {
+                if (!Objects.equals(current, old)) {
                     changes.put(STYLE_FIELD_CSS_NAMES[i], current == null ? "" : current);
                 }
             } catch (IllegalAccessException ignored) {
@@ -547,7 +550,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
             if (!customProperties.containsKey(name)) changes.put(name, "");
         }
         customProperties.forEach((name, value) -> {
-            if (!java.util.Objects.equals(value, previous.customProperties.get(name))) changes.put(name, value);
+            if (!Objects.equals(value, previous.customProperties.get(name))) changes.put(name, value);
         });
         return changes;
     }
@@ -822,9 +825,9 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
         if (!customProperties.equals(previous.customProperties)) return true;
         // display 不继承，但它决定子项是不是 flex/grid 容器的 item，从而决定子项自身的
         // computed display 是否被块级化（见 ComputedStyleResolver.blockifyDisplay）。
-        if (!java.util.Objects.equals(display, previous.display)) return true;
+        if (!Objects.equals(display, previous.display)) return true;
         for (String cssName : INHERITED_PROPERTIES) {
-            if (!java.util.Objects.equals(get(cssName), previous.get(cssName))) {
+            if (!Objects.equals(get(cssName), previous.get(cssName))) {
                 return true;
             }
         }

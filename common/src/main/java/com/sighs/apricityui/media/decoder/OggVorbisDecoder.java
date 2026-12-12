@@ -16,9 +16,6 @@ import java.nio.ShortBuffer;
  * （AudioDecoder）统一捕获为"解码失败"。
  */
 public final class OggVorbisDecoder {
-    private OggVorbisDecoder() {
-    }
-
     public static DecodedAudio decode(byte[] bytes) {
         ByteBuffer encoded = BufferUtils.createByteBuffer(bytes.length);
         encoded.put(bytes);

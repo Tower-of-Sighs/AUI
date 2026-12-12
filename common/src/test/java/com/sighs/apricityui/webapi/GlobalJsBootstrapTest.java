@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.sighs.apricityui.form.FormData;
+import dev.latvian.mods.rhino.Context;
+import dev.latvian.mods.rhino.Scriptable;
 
 class GlobalJsBootstrapTest {
     @Test
@@ -163,8 +165,8 @@ class GlobalJsBootstrapTest {
                 + " observer.trackVisibility, callbackThis === observer, callbackObserver === observer,"
                 + " callbackEntry instanceof IntersectionObserverEntry, callbackEntry.isVisible, badMargin].join('|');";
 
-        dev.latvian.mods.rhino.Context context = RhinoTestSupport.enterContext();
-        dev.latvian.mods.rhino.Scriptable scope = context.initStandardObjects();
+        Context context = RhinoTestSupport.enterContext();
+        Scriptable scope = context.initStandardObjects();
         Object result = context.evaluateString(scope, script, "intersection-observer-bootstrap", 1, null);
 
         assertEquals("true|true|1in|2px|96px 96px 96px 96px|2px 2px 2px 2px|100|true|true|true|true|true|true", result);
@@ -183,8 +185,8 @@ class GlobalJsBootstrapTest {
         Document document = TestDocumentFactory.createDocument();
         Element link = document.createElement("link");
 
-        dev.latvian.mods.rhino.Context context = RhinoTestSupport.enterContext();
-        dev.latvian.mods.rhino.Scriptable scope = context.initStandardObjects();
+        Context context = RhinoTestSupport.enterContext();
+        Scriptable scope = context.initStandardObjects();
         RhinoTestSupport.put(context, scope, "el", RhinoTestSupport.wrap(context, scope, link));
 
         // 写属性不再抛；读回来与 content attribute 一致（浏览器里 .href 是解析后的绝对 URL，

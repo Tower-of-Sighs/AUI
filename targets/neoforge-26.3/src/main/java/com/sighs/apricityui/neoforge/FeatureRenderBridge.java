@@ -19,24 +19,24 @@ import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.util.FormattedCharSequence;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.sighs.apricityui.render.OutputTargets;
 import org.lwjgl.PointerBuffer;
 
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.Collection;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.Supplier;
 
 /** Immediate vanilla feature execution in the current AUI projection, depth and stencil domain. */
 public final class FeatureRenderBridge {
-    private FeatureRenderBridge() {
-    }
-
     /** Prepare glyphs with the selected Font, not the dispatcher's default Font. */
     public static void submitText(SubmitNodeCollector collector, PoseStack pose, Font font,
-                                  net.minecraft.util.FormattedCharSequence text, float x, float y,
+                                  FormattedCharSequence text, float x, float y,
                                   int color, boolean shadow) {
         font.prepareText(text, x, y, color, shadow, false, 0).visit(new Font.GlyphVisitor() {
             @Override
@@ -55,13 +55,13 @@ public final class FeatureRenderBridge {
     static void render(SubmitNodeStorage storage, RenderTarget target) {
         ScissorState scissor = RenderSystem.getScissorStateForRenderTypeDraws();
         ScissorState saved = new ScissorState(scissor);
-        RenderTarget previousTarget = com.sighs.apricityui.render.OutputTargets.explicitTarget();
+        RenderTarget previousTarget = OutputTargets.explicitTarget();
         Rect clip = intersect(saved.enabled() ? saved.x() : 0, saved.enabled() ? saved.y() : 0,
                 saved.enabled() ? saved.width() : target.width,
                 saved.enabled() ? saved.height() : target.height, target.width, target.height);
         try {
             if (target.getColorTextureView() == null || clip.empty()) return;
-            com.sighs.apricityui.render.OutputTargets.setCurrent(target);
+            OutputTargets.setCurrent(target);
             // PreparedRenderType snapshots this state during prepareFrame.
             scissor.enable(clip.x(), clip.y(), clip.width(), clip.height());
             FeatureRenderDispatcher dispatcher = Minecraft.getInstance().gameRenderer.featureRenderDispatcher();
@@ -86,7 +86,7 @@ public final class FeatureRenderBridge {
                 discard(storage);
             } finally {
                 scissor.setFrom(saved);
-                com.sighs.apricityui.render.OutputTargets.setCurrent(previousTarget);
+                OutputTargets.setCurrent(previousTarget);
             }
         }
     }
@@ -104,7 +104,7 @@ public final class FeatureRenderBridge {
             RenderPipeline adapted = RenderService.INSTANCE.adaptPipeline(source, true);
             if (previous != null) {
                 // Returning null here would let RenderSystem fall back to the UNADAPTED source.
-                return java.util.Objects.requireNonNull(previous.get(adapted),
+                return Objects.requireNonNull(previous.get(adapted),
                         "Failed to compile adapted AUI feature pipeline " + source.getLocation());
             }
             // Resolve through the fallback cache without recursing into this adapter.

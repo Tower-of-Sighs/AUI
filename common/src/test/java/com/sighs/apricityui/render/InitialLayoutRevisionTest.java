@@ -7,6 +7,7 @@ import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.parser.HTML;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,7 +34,7 @@ class InitialLayoutRevisionTest {
     }
 
     private static Map<Element, String> geometry(Document document) {
-        Map<Element, String> result = new java.util.LinkedHashMap<>();
+        Map<Element, String> result = new LinkedHashMap<>();
         for (Element target : document.getLayout().getCommitTargets()) {
             Rect rect = target.getLayout().getCommittedRect();
             if (rect == null) continue;

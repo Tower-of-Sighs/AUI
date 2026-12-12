@@ -7,6 +7,7 @@ import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.layout.Box;
+import com.sighs.apricityui.layout.Position;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -18,9 +19,6 @@ final class DebugDom {
     static final int DEFAULT_MAX_NODES = 5000;
     static final int MAX_DEPTH = 128;
     static final int MAX_NODES = 20000;
-
-    private DebugDom() {
-    }
 
     static JsonObject query(Document document, String selector) {
         Element element;
@@ -175,7 +173,7 @@ final class DebugDom {
     }
 
     private static JsonObject screenRect(Document document, double x, double y, double width, double height) {
-        var position = document.documentToScreenPosition(new com.sighs.apricityui.layout.Position(x, y));
+        var position = document.documentToScreenPosition(new Position(x, y));
         JsonObject rect = new JsonObject();
         rect.addProperty("x", position.x);
         rect.addProperty("y", position.y);

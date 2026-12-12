@@ -51,9 +51,6 @@ public final class NeoForgeChunkAssembler {
         }, 30, 30, TimeUnit.SECONDS);
     }
 
-    private NeoForgeChunkAssembler() {
-    }
-
     public static void receiveChunk(UUID sessionId, int totalSize, short chunkIndex, short totalChunks,
                                     Identifier typeId, byte[] chunkData, INetworkContext context) {
         var s = sessions.computeIfAbsent(sessionId, id -> {

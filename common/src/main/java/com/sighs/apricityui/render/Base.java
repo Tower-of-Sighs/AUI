@@ -1,11 +1,15 @@
 package com.sighs.apricityui.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.sighs.apricityui.dev.DevTools;
+import com.sighs.apricityui.dev.resource.ResourcePreviewDialog;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Window;
+import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.spi.AuiRenderService;
 import com.sighs.apricityui.spi.AuiServices;
+import com.sighs.apricityui.spi.MeshBuilder;
 import com.sighs.apricityui.task.FrameScheduler;
 import com.sighs.apricityui.style.StyleFrameCache;
 import com.sighs.apricityui.viewport.ApricityViewport;
@@ -15,15 +19,18 @@ import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.style.*;
 import net.minecraft.client.Minecraft;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -39,8 +46,8 @@ public class Base {
     private static final float GUI_FLOATING_ITEM_MODEL_Z_OFFSET = GuiItemDepths.SCREEN_FLOATING_ITEM_MODEL_Z;
     private static final float GUI_FLOATING_ITEM_DECORATION_Z_OFFSET = GuiItemDepths.SCREEN_FLOATING_ITEM_DECORATION_Z;
     private static final float FLAT_DOCUMENT_LAYER_STEP = GuiItemDepths.FLAT_DOCUMENT_LAYER_STEP;
-    private static final java.util.ArrayDeque<Float> DOCUMENT_Z_OFFSET_STACK = new java.util.ArrayDeque<>();
-    private static final java.util.ArrayDeque<GuiItemZ> GUI_ITEM_Z_STACK = new java.util.ArrayDeque<>();
+    private static final ArrayDeque<Float> DOCUMENT_Z_OFFSET_STACK = new ArrayDeque<>();
+    private static final ArrayDeque<GuiItemZ> GUI_ITEM_Z_STACK = new ArrayDeque<>();
     /**
      * paint 循环里每个 node 每帧一对 pushPose/popPose,各分配 Pose + Matrix4f +
      * Matrix3f(JFR 采样里这是渲染侧最大的分配源)。节点渲染只需"结束后恢复数值",
@@ -49,11 +56,11 @@ public class Base {
      * 渲染限定在 Render thread,静态池无需同步;嵌套文档(PIP/世界窗口)会在
      * 外层 node.render 期间进入内层循环,快照从池里逐个取用,天然支持重入。
      */
-    private static final java.util.ArrayDeque<PoseSnapshot> POSE_SNAPSHOT_POOL = new java.util.ArrayDeque<>();
-    private static final java.util.ArrayDeque<Float> DEPTH_STEP_STACK = new java.util.ArrayDeque<>();
-    private static final java.util.ArrayDeque<Boolean> DEPTH_MODE_STACK = new java.util.ArrayDeque<>();
-    private static final java.util.ArrayDeque<Float> DEPTH_CURSOR_STACK = new java.util.ArrayDeque<>();
-    private static final java.util.ArrayDeque<Boolean> DEPTH_TEST_STACK = new java.util.ArrayDeque<>();
+    private static final ArrayDeque<PoseSnapshot> POSE_SNAPSHOT_POOL = new ArrayDeque<>();
+    private static final ArrayDeque<Float> DEPTH_STEP_STACK = new ArrayDeque<>();
+    private static final ArrayDeque<Boolean> DEPTH_MODE_STACK = new ArrayDeque<>();
+    private static final ArrayDeque<Float> DEPTH_CURSOR_STACK = new ArrayDeque<>();
+    private static final ArrayDeque<Boolean> DEPTH_TEST_STACK = new ArrayDeque<>();
     /**
      * Draws a document while its document context is active. Keeping this
      * boundary inside Base makes standalone surfaces behave like overlays.
@@ -61,7 +68,7 @@ public class Base {
     // enteredSubtrees 集合池：逐帧逐文档 new IdentityHashMap 从空表扩容到全文档
     // 元素数（内部 Object[] 链，JFR 归因约 67MB），池化后 clear 保容复用。
     // 栈式池容许嵌套文档渲染的理论重入。
-    private static final java.util.ArrayDeque<Set<Element>> ENTERED_SUBTREES_POOL = new java.util.ArrayDeque<>();
+    private static final ArrayDeque<Set<Element>> ENTERED_SUBTREES_POOL = new ArrayDeque<>();
     private static float guiItemModelZ = GUI_ITEM_MODEL_Z_OFFSET;
     private static float guiItemDecorationZ = GUI_ITEM_DECORATION_Z_OFFSET;
     private static float depthStep = DEFAULT_DEPTH_STEP;
@@ -69,7 +76,7 @@ public class Base {
     private static float depthCursor = 0.0f;
     private static boolean depthTestEnabled = true;
     private static float documentZOffset = GLOBAL_DOCUMENT_Z_OFFSET;
-    private static com.sighs.apricityui.spi.MeshBuilder currentMesh;
+    private static MeshBuilder currentMesh;
 
     private static PoseSnapshot savePose(PoseStack poseStack) {
         PoseSnapshot snapshot = POSE_SNAPSHOT_POOL.pollLast();
@@ -103,7 +110,7 @@ public class Base {
                 nativeDepthPending = false;
             }
             drawOverlayDocument(poseStack, document, flatLayers.baseZOf(document));
-            com.sighs.apricityui.dev.resource.ResourcePreviewDialog.draw(poseStack, document);
+            ResourcePreviewDialog.draw(poseStack, document);
         }
     }
 
@@ -346,7 +353,7 @@ public class Base {
             FontDrawer.pushDocumentPixelScale(document.getViewport().scissorScale());
             try {
                 boolean initialCommitIncomplete = !document.prepareRender();
-                if (com.sighs.apricityui.dev.DevTools.prepareRender(document)) {
+                if (DevTools.prepareRender(document)) {
                     document.commitPendingStyleRecalcForRender();
                     document.commitRenderState();
                 }
@@ -535,11 +542,11 @@ public class Base {
     /**
      * Returns the active vertex mesh (set by the batch/immediate draw contexts).
      */
-    public static com.sighs.apricityui.spi.MeshBuilder getMesh() {
+    public static MeshBuilder getMesh() {
         return currentMesh;
     }
 
-    public static void setMesh(com.sighs.apricityui.spi.MeshBuilder mesh) {
+    public static void setMesh(MeshBuilder mesh) {
         currentMesh = mesh;
     }
 
@@ -712,8 +719,8 @@ public class Base {
             return new float[]{(float) (width / 2.0), (float) (height / 2.0)};
         }
 
-        String[] raw = com.sighs.apricityui.layout.Layout.splitTopLevelWhitespace(
-                value.trim().toLowerCase(java.util.Locale.ROOT)).toArray(String[]::new);
+        String[] raw = Layout.splitTopLevelWhitespace(
+                value.trim().toLowerCase(Locale.ROOT)).toArray(String[]::new);
         String xToken = "50%";
         String yToken = "50%";
         if (raw.length == 1) {
@@ -887,26 +894,26 @@ public class Base {
     }
 
     public static Matrix4f getProjectionMatrix() {
-        return com.sighs.apricityui.spi.AuiServices.render().getProjectionMatrix();
+        return AuiServices.render().getProjectionMatrix();
     }
 
     public static void setProjectionMatrix(Matrix4f matrix) {
-        com.sighs.apricityui.spi.AuiServices.render().setProjectionMatrix(matrix);
+        AuiServices.render().setProjectionMatrix(matrix);
     }
 
     /**
      * Binds the given shader program (loader's ShaderInstance/ShaderProgram).
      */
     public static void setShader(Object shader) {
-        com.sighs.apricityui.spi.AuiServices.render().setShader(shader);
+        AuiServices.render().setShader(shader);
     }
 
     public static void setPositionColorShader() {
-        com.sighs.apricityui.spi.AuiServices.render().setPositionColorShader();
+        AuiServices.render().setPositionColorShader();
     }
 
     public static void setShaderColor(float a, float r, float g, float b) {
-        com.sighs.apricityui.spi.AuiServices.render().setShaderColor(a, r, g, b);
+        AuiServices.render().setShaderColor(a, r, g, b);
     }
 
     /**
@@ -940,7 +947,7 @@ public class Base {
 
     private static final class PoseSnapshot {
         final Matrix4f pose = new Matrix4f();
-        final org.joml.Matrix3f normal = new org.joml.Matrix3f();
+        final Matrix3f normal = new Matrix3f();
     }
 
     /**

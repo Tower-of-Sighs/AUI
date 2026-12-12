@@ -9,7 +9,6 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = ApricityUI.MODID, value = Dist.CLIENT)
 public final class WorldWindowRenderer {
-    private WorldWindowRenderer() { }
     @SubscribeEvent public static void onRenderWorld(RenderWorldLastEvent event) {
         if (WorldWindow.windows.isEmpty()) return;
         for (WorldWindow window : WorldWindow.windows)

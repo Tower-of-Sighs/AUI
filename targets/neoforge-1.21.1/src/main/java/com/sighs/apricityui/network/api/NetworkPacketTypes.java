@@ -18,9 +18,6 @@ public final class NetworkPacketTypes {
     private static final Map<Class<?>, CustomPacketPayload.Type<?>> CACHE = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, Class<?>> REVERSE = new ConcurrentHashMap<>();
 
-    private NetworkPacketTypes() {
-    }
-
     /**
      * Creates a type descriptor from an annotated packet class.
      * <p>

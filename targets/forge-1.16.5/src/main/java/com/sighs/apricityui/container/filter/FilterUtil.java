@@ -1,7 +1,10 @@
 package com.sighs.apricityui.container.filter;
 
 import com.sighs.apricityui.registry.annotation.KJSBindings;
+import com.sighs.apricityui.spi.AuiBindingFilter;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.Tag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -13,7 +16,7 @@ import java.util.function.Predicate;
  */
 @FunctionalInterface
 @KJSBindings(value = "FilterUtil")
-public interface FilterUtil extends ItemFilter<ItemStack>, com.sighs.apricityui.spi.AuiBindingFilter {
+public interface FilterUtil extends ItemFilter<ItemStack>, AuiBindingFilter {
     FilterUtil ANY = stack -> true;
     FilterUtil NONE = stack -> false;
     FilterUtil EMPTY = stack -> stack == null || stack.isEmpty();
@@ -27,10 +30,10 @@ public interface FilterUtil extends ItemFilter<ItemStack>, com.sighs.apricityui.
         String value = tag.startsWith("#") ? tag.substring(1) : tag;
         ResourceLocation id = ResourceLocation.tryParse(value);
         return id == null ? NONE : stack -> stack != null
-                && net.minecraft.tags.ItemTags.getAllTags().getTagOrEmpty(id).contains(stack.getItem());
+                && ItemTags.getAllTags().getTagOrEmpty(id).contains(stack.getItem());
     }
 
-    static FilterUtil tag(net.minecraft.tags.Tag<Item> tag) {
+    static FilterUtil tag(Tag<Item> tag) {
         return tag == null ? NONE : stack -> stack != null && tag.contains(stack.getItem());
     }
 

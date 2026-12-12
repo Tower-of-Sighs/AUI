@@ -39,9 +39,6 @@ public final class LayoutInvalidation {
     );
     private static final String[] BORDER_SIDES = {"top", "right", "bottom", "left"};
 
-    private LayoutInvalidation() {
-    }
-
     public static boolean motionAffectsLayout(Style base, Style animated) {
         return affectsLayout(base, animated, properties -> differsAny(base, animated, properties));
     }
@@ -67,10 +64,10 @@ public final class LayoutInvalidation {
         return false;
     }
 
-    private static com.sighs.apricityui.layout.Box.SideBorder borderSide(Style style, String side) {
+    private static Box.SideBorder borderSide(Style style, String side) {
         String value = style.get("border-" + side);
         if (value == null || "unset".equals(value)) value = style.border;
-        return com.sighs.apricityui.layout.Box.parseSideBorder(value);
+        return Box.parseSideBorder(value);
     }
 
     public static void refreshMetrics(Element root) {

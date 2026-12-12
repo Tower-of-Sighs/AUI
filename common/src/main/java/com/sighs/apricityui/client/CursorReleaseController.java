@@ -12,9 +12,6 @@ public final class CursorReleaseController {
     private static boolean active;
     private static boolean restoreMouseGrab;
 
-    private CursorReleaseController() {
-    }
-
     public static void tick() {
         Minecraft minecraft = Minecraft.getInstance();
         MouseHandler mouseHandler = minecraft.mouseHandler;

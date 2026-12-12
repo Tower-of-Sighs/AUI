@@ -7,6 +7,7 @@ import com.sighs.apricityui.render.RectFrameCache;
 import com.sighs.apricityui.render.RenderBatchStats;
 import com.sighs.apricityui.render.RenderNode;
 import com.sighs.apricityui.render.TransformFrameCache;
+import com.sighs.apricityui.style.Filter;
 import com.sighs.apricityui.style.StyleFrameCache;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
 import org.junit.jupiter.api.Test;
@@ -136,8 +137,8 @@ class AnimationFirstFrameTest {
             assertFalse(paints(document, oldCard));
             for (Element card : cards) {
                 assertEquals(0.0, Double.parseDouble(card.getComputedStyle().opacity), 0.001);
-                assertEquals(0.0, com.sighs.apricityui.style.Filter.getFilterOf(card).opacity(), 0.001);
-                assertFalse(com.sighs.apricityui.style.Filter.isDisabled(card));
+                assertEquals(0.0, Filter.getFilterOf(card).opacity(), 0.001);
+                assertFalse(Filter.isDisabled(card));
                 assertTrue(card.getComputedStyle().transform.contains("20"), card.getComputedStyle().transform);
                 assertTrue(card.getComputedStyle().transform.contains("0.95"), card.getComputedStyle().transform);
                 var paintList = document.getPaintList();

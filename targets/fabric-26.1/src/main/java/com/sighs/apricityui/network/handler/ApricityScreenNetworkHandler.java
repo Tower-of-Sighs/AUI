@@ -15,6 +15,9 @@ import com.sighs.apricityui.util.common.NormalizeUtil;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -23,9 +26,6 @@ import java.util.Map;
 import java.util.Optional;
 
 public final class ApricityScreenNetworkHandler {
-    private ApricityScreenNetworkHandler() {
-    }
-
     public static void openScreen(ServerPlayer player, String templatePath, List<ContainerDeclaration> declarations) {
         openScreen(player, templatePath, declarations, Map.of(), Map.of());
     }
@@ -165,7 +165,7 @@ public final class ApricityScreenNetworkHandler {
                 return Component.empty();
             }
 
-            public net.minecraft.world.inventory.AbstractContainerMenu createMenu(int id, net.minecraft.world.entity.player.Inventory inventory, net.minecraft.world.entity.player.Player ignored) {
+            public AbstractContainerMenu createMenu(int id, Inventory inventory, Player ignored) {
                 return new ApricityContainerMenu(id, inventory, layout, sources, filtersBySelector, player);
             }
         };

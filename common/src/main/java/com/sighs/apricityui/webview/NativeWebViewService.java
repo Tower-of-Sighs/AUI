@@ -62,9 +62,6 @@ public final class NativeWebViewService implements AuiWebViewService {
     private static final int WHEEL_DELTA = 120;
     private static final int MAX_WHEEL_NOTCHES = 10;
 
-    private NativeWebViewService() {
-    }
-
     /**
      * A per-installation profile directory so cookies and local storage survive a
      * restart, and so every iframe in one game process shares a single browser

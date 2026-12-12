@@ -18,9 +18,6 @@ import com.sighs.apricityui.init.Element;
  * 只读 Element 的公开成员与传入的 customValidityMessage，无副作用。
  */
 public final class ConstraintValidator {
-    private ConstraintValidator() {
-    }
-
     public static ValidationResult state(Element element, String customValidityMessage) {
         ValidationResult result = new ValidationResult();
         if (!element.isWillValidate()) return result;

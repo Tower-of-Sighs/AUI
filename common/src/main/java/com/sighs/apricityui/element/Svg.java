@@ -20,6 +20,7 @@ import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.style.Style;
 
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -28,6 +29,7 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
@@ -219,9 +221,9 @@ public class Svg extends Canvas {
             return;
         }
         renderOperation(graphics -> {
-            graphics.setComposite(java.awt.AlphaComposite.Clear);
+            graphics.setComposite(AlphaComposite.Clear);
             graphics.fill(new Rectangle2D.Double(0, 0, getBitmapWidth(), getBitmapHeight()));
-            graphics.setComposite(java.awt.AlphaComposite.SrcOver);
+            graphics.setComposite(AlphaComposite.SrcOver);
             double surfaceWidth = getBitmapWidth();
             double surfaceHeight = getBitmapHeight();
             if (surfaceWidth <= 0 || surfaceHeight <= 0) {
@@ -366,7 +368,7 @@ public class Svg extends Canvas {
         rx = Math.min(Math.max(0, rx), width / 2);
         ry = Math.min(Math.max(0, ry), height / 2);
         if (rx == 0 || ry == 0) return new Rectangle2D.Double(x, y, width, height);
-        return new java.awt.geom.RoundRectangle2D.Double(x, y, width, height, rx * 2, ry * 2);
+        return new RoundRectangle2D.Double(x, y, width, height, rx * 2, ry * 2);
     }
 
     private Shape lineShape(Element element) {

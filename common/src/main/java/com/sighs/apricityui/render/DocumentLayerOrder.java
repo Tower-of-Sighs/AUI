@@ -17,9 +17,6 @@ import java.util.Map;
  * Orders top-level documents by the transforms applied to their root chain.
  */
 public final class DocumentLayerOrder {
-    private DocumentLayerOrder() {
-    }
-
     public static List<Document> backToFront(Collection<Document> documents) {
         List<Document> ordered = copyNonNull(documents);
         if (ordered.size() < 2) return ordered;

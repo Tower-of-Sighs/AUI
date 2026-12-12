@@ -13,9 +13,6 @@ public final class FrameTaskScheduler {
     private static final Queue<DeferredTask> deferredTasks = new PriorityQueue<>(Comparator.comparingLong(DeferredTask::targetFrame));
     private static long frameIndex;
 
-    private FrameTaskScheduler() {
-    }
-
     public static void schedule(FrameTask task) {
         if (task == null) return;
         tasks.add(task);

@@ -7,6 +7,7 @@ import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Position;
+import com.sighs.apricityui.layout.Size;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -306,7 +307,7 @@ class ContentEditableTest {
         document.body.appendChild(ce);
 
         // 点击文本中段（默认左对齐时文本紧贴内容盒左缘）：光标应落在值的中段。
-        double textWidth = com.sighs.apricityui.layout.Size.measureText(ce, "hello");
+        double textWidth = Size.measureText(ce, "hello");
         mousedown(ce, textWidth / 2.0, 30);
 
         int cursor = ce.getCursor();

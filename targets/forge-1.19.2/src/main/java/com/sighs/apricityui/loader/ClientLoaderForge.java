@@ -17,9 +17,6 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.MOD, modid = ApricityUI.MODID, value = Dist.CLIENT)
 public final class ClientLoaderForge {
-    private ClientLoaderForge() {
-    }
-
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
         // 初始加载时不调用 ApricityJS.reload()，因为此时其他模组的客户端资源

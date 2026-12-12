@@ -1,6 +1,7 @@
 package com.sighs.apricityui.container.filter;
 
 import com.sighs.apricityui.registry.annotation.KJSBindings;
+import com.sighs.apricityui.spi.AuiBindingFilter;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -15,7 +16,7 @@ import java.util.function.Predicate;
  */
 @FunctionalInterface
 @KJSBindings(value = "FilterUtil")
-public interface FilterUtil extends ItemFilter<ItemStack>, com.sighs.apricityui.spi.AuiBindingFilter {
+public interface FilterUtil extends ItemFilter<ItemStack>, AuiBindingFilter {
     FilterUtil ANY = stack -> true;
     FilterUtil NONE = stack -> false;
     FilterUtil EMPTY = stack -> stack == null || stack.isEmpty();

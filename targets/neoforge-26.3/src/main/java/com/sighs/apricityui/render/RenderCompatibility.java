@@ -7,9 +7,6 @@ import java.nio.ByteBuffer;
 
 /** Pure matrix/buffer/state operations shared by the 26.3 render bridge. */
 public final class RenderCompatibility {
-    private RenderCompatibility() {
-    }
-
     public static Matrix4f projection(Matrix4f matrix, boolean zeroToOne, boolean reverse) {
         Matrix4f out = new Matrix4f(matrix);
         float scale = reverse ? -1 : 1;

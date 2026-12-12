@@ -14,6 +14,7 @@ import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayDeque;
 import java.util.Stack;
+import java.util.function.Consumer;
 
 import com.sighs.apricityui.parser.CSS;
 
@@ -31,7 +32,7 @@ public class Mask {
      * space; {@code null} = scissor disabled) and no GL/Window calls happen.
      * Lets headless tests observe which clip was active for each submission.
      */
-    public static java.util.function.Consumer<AABB> testScissorSink = null;
+    public static Consumer<AABB> testScissorSink = null;
     private static int depth = 0;
     private static AABB currentScissor = null;
     private static AABB currentClip = new AABB(0, 0, 100000, 100000); // 默认全屏可见
@@ -297,7 +298,7 @@ public class Mask {
     }
 
     private static void drawToStencil(Matrix4f matrix, float x, float y, float width, float height, float[] radii) {
-        MeshBuilder mesh = com.sighs.apricityui.spi.AuiServices.render().beginMesh(MeshMode.TRIANGLES, MeshFormat.POSITION);
+        MeshBuilder mesh = AuiServices.render().beginMesh(MeshMode.TRIANGLES, MeshFormat.POSITION);
         Base.setMesh(mesh);
         Base.setPositionColorShader();
         Graph.addUnifiedRoundedRectVertices(mesh, matrix, x, y, width, height, radii, 0xFFFFFFFF);
@@ -438,7 +439,7 @@ public class Mask {
     }
 
     private static void drawClipToStencil(Matrix4f matrix, float x, float y, float width, float height, String clipPath) {
-        MeshBuilder mesh = com.sighs.apricityui.spi.AuiServices.render().beginMesh(MeshMode.TRIANGLES, MeshFormat.POSITION);
+        MeshBuilder mesh = AuiServices.render().beginMesh(MeshMode.TRIANGLES, MeshFormat.POSITION);
         Base.setMesh(mesh);
         Base.setPositionColorShader();
         ClipPath.drawToStencil(matrix, x, y, width, height, clipPath);

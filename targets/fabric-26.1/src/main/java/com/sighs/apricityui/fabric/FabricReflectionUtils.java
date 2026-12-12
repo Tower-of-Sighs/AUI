@@ -31,9 +31,6 @@ import java.util.function.Predicate;
 public final class FabricReflectionUtils {
     private static final Set<String> SCAN_PACKAGES = new LinkedHashSet<>();
 
-    private FabricReflectionUtils() {
-    }
-
     public static void addScanPackage(String basePackage) {
         if (basePackage != null && !basePackage.isBlank()) SCAN_PACKAGES.add(basePackage);
     }

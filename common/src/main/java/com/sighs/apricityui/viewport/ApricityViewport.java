@@ -340,7 +340,7 @@ public record ApricityViewport(
     }
 
     private static Path configDir() {
-        Path dir = com.sighs.apricityui.spi.AuiServices.client().getConfigDirectory();
+        Path dir = AuiServices.client().getConfigDirectory();
         return dir != null ? dir : Path.of("config").toAbsolutePath().normalize();
     }
 

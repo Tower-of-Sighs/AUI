@@ -10,6 +10,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -20,9 +21,6 @@ import java.util.Locale;
  * 仅解析单一 ItemStack 的文本表示。
  */
 public final class ItemStackExpressionCompiler {
-    private ItemStackExpressionCompiler() {
-    }
-
     public static ItemStack parse(String rawLiteral) {
         String literal = normalize(rawLiteral);
         if (literal.isBlank() || "minecraft:air".equals(literal)) return ItemStack.EMPTY;
@@ -89,7 +87,7 @@ public final class ItemStackExpressionCompiler {
      * （issue #99）。
      */
     static DynamicOps<JsonElement> ingredientOps() {
-        return net.minecraft.resources.RegistryOps.create(JsonOps.INSTANCE, lookupProvider());
+        return RegistryOps.create(JsonOps.INSTANCE, lookupProvider());
     }
 
     private static HolderLookup.Provider lookupProvider() {

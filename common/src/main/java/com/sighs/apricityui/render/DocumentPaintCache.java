@@ -2,11 +2,14 @@ package com.sighs.apricityui.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.init.Document;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /** Optional screen-owned cache for a document's pixel output. */
 @FunctionalInterface
 public interface DocumentPaintCache {
-    java.util.Map<Document, DocumentPaintCache> REGISTRY = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    Map<Document, DocumentPaintCache> REGISTRY = Collections.synchronizedMap(new WeakHashMap<>());
 
     /** Runs the paint action when required, then presents the retained result. */
     boolean render(Document document, PoseStack poseStack, Runnable paint);

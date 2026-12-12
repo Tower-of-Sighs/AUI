@@ -10,14 +10,12 @@ import com.sighs.apricityui.layout.Size;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import org.joml.Matrix4f;
 
 /**
  * Shared access to layout geometry committed for the current document frame.
  */
 public final class CommittedGeometry {
-    private CommittedGeometry() {
-    }
-
     public static Window.IntersectionRect borderBox(Element element) {
         Bounds bounds = box(element, false);
         if (bounds == null) return null;
@@ -63,7 +61,7 @@ public final class CommittedGeometry {
 
     static AABB transformedBounds(Element element, double x, double y, double width, double height) {
         var matrix = element.getLayout().getCommittedWorldTransformIfValid();
-        if (matrix == null || (matrix.properties() & org.joml.Matrix4f.PROPERTY_IDENTITY) != 0) return null;
+        if (matrix == null || (matrix.properties() & Matrix4f.PROPERTY_IDENTITY) != 0) return null;
         double[] visual = Base.projectBounds(matrix, x, y, width, height);
         return new AABB((float) visual[0], (float) visual[1], (float) visual[2], (float) visual[3]);
     }

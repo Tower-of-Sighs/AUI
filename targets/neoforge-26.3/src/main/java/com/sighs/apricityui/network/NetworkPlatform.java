@@ -10,9 +10,6 @@ import java.util.function.Supplier;
 public final class NetworkPlatform {
     private static volatile Supplier<MinecraftServer> currentServer = () -> null;
 
-    private NetworkPlatform() {
-    }
-
     public static MinecraftServer currentServer() {
         return currentServer.get();
     }

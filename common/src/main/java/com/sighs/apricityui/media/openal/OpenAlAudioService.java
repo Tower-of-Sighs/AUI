@@ -3,12 +3,14 @@ package com.sighs.apricityui.media.openal;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.media.DecodedAudio;
 import com.sighs.apricityui.spi.AuiAudioService;
+import org.lwjgl.BufferUtils;
 import org.lwjgl.openal.AL;
 import org.lwjgl.openal.ALC;
 import org.lwjgl.openal.ALC10;
 import org.lwjgl.openal.AL10;
 import org.lwjgl.openal.ALCCapabilities;
 
+import java.nio.ByteBuffer;
 import java.util.function.DoubleSupplier;
 
 /**
@@ -51,7 +53,7 @@ public final class OpenAlAudioService implements AuiAudioService {
         makeCurrent();
         int bufferId = AL10.alGenBuffers();
         int format = audio.channels == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16;
-        java.nio.ByteBuffer pcm = org.lwjgl.BufferUtils.createByteBuffer(audio.pcm.length);
+        ByteBuffer pcm = BufferUtils.createByteBuffer(audio.pcm.length);
         pcm.put(audio.pcm);
         pcm.flip();
         AL10.alBufferData(bufferId, format, pcm, audio.sampleRate);

@@ -9,9 +9,6 @@ public final class StyleFrameCache {
     private static final ThreadLocal<Map<Element, Style>> CACHE = new ThreadLocal<>();
     private static final ThreadLocal<Integer> DEPTH = ThreadLocal.withInitial(() -> 0);
 
-    private StyleFrameCache() {
-    }
-
     public static void begin() {
         int depth = DEPTH.get();
         if (depth == 0) {

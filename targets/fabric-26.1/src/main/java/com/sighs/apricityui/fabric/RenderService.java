@@ -5,6 +5,7 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.opengl.GlTexture;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -25,6 +26,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.sighs.apricityui.render.BackgroundUniforms;
 import com.sighs.apricityui.render.OutputTargets;
 import com.sighs.apricityui.render.RenderBatchStats;
 import com.sighs.apricityui.render.PipelineCache;
@@ -50,6 +52,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.ARBDirectStateAccess;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
@@ -149,9 +152,6 @@ public final class RenderService implements AuiRenderService {
     private float directionX;
     private float directionY;
     private float blendMode;
-
-    private RenderService() {
-    }
 
     @Override
     public Matrix4f getModelViewMatrix() {
@@ -472,7 +472,7 @@ public final class RenderService implements AuiRenderService {
     public void setShaderUniform3f(String name, float a, float b, float c) {
     }
 
-    private final com.sighs.apricityui.render.BackgroundUniforms backgroundUniforms = new com.sighs.apricityui.render.BackgroundUniforms();
+    private final BackgroundUniforms backgroundUniforms = new BackgroundUniforms();
     private GpuBuffer backgroundUniformBuffer;
 
     @Override
@@ -502,7 +502,7 @@ public final class RenderService implements AuiRenderService {
     }
 
     private GpuBuffer updateBackgroundUniforms() {
-        int size = com.sighs.apricityui.render.BackgroundUniforms.VECTOR_COUNT * 16;
+        int size = BackgroundUniforms.VECTOR_COUNT * 16;
         GpuDevice device = RenderSystem.getDevice();
         if (backgroundUniformBuffer == null) {
             backgroundUniformBuffer = device.createBuffer(() -> "apricityui_background_uniforms",
@@ -903,19 +903,19 @@ public final class RenderService implements AuiRenderService {
     private boolean blitRegionHardware(GpuTextureView sourceView, GpuTexture sourceTexture,
                                        RenderTarget destination, int srcX0, int srcY0,
                                        int srcX1, int srcY1) {
-        if (!(sourceTexture instanceof com.mojang.blaze3d.opengl.GlTexture glSrc)) return false;
+        if (!(sourceTexture instanceof GlTexture glSrc)) return false;
         GpuTexture destinationTexture = destination.getColorTexture();
-        if (!(destinationTexture instanceof com.mojang.blaze3d.opengl.GlTexture glDst)) return false;
+        if (!(destinationTexture instanceof GlTexture glDst)) return false;
         int dstW = destination.width;
         int dstH = destination.height;
         if (dstW <= 0 || dstH <= 0) return false;
 
         int readFbo = blitReadFbo();
         int drawFbo = blitDrawFbo();
-        org.lwjgl.opengl.ARBDirectStateAccess.glNamedFramebufferTexture(readFbo, 36064, glSrc.glId(), 0);
-        org.lwjgl.opengl.ARBDirectStateAccess.glNamedFramebufferTexture(drawFbo, 36064, glDst.glId(), 0);
-        if (org.lwjgl.opengl.ARBDirectStateAccess.glCheckNamedFramebufferStatus(readFbo, 36009) != 36053
-                || org.lwjgl.opengl.ARBDirectStateAccess.glCheckNamedFramebufferStatus(drawFbo, 36009) != 36053) {
+        ARBDirectStateAccess.glNamedFramebufferTexture(readFbo, 36064, glSrc.glId(), 0);
+        ARBDirectStateAccess.glNamedFramebufferTexture(drawFbo, 36064, glDst.glId(), 0);
+        if (ARBDirectStateAccess.glCheckNamedFramebufferStatus(readFbo, 36009) != 36053
+                || ARBDirectStateAccess.glCheckNamedFramebufferStatus(drawFbo, 36009) != 36053) {
             return false;
         }
 
@@ -923,7 +923,7 @@ public final class RenderService implements AuiRenderService {
         if (previous.enabled()) RenderSystem.disableScissorForRenderTypeDraws();
         try {
             // 36009 = GL_FRAMEBUFFER, 0x4000 = GL_COLOR_BUFFER_BIT, 0x2601 = GL_LINEAR
-            org.lwjgl.opengl.ARBDirectStateAccess.glBlitNamedFramebuffer(
+            ARBDirectStateAccess.glBlitNamedFramebuffer(
                     readFbo, drawFbo, srcX0, srcY0, srcX1, srcY1, 0, 0, dstW, dstH, 0x4000, 0x2601);
             resolveBlitDestination(drawFbo, dstW / 2, dstH / 2);
             return true;
@@ -963,12 +963,12 @@ public final class RenderService implements AuiRenderService {
     }
 
     private int blitReadFbo() {
-        if (blitReadFbo == 0) blitReadFbo = org.lwjgl.opengl.ARBDirectStateAccess.glCreateFramebuffers();
+        if (blitReadFbo == 0) blitReadFbo = ARBDirectStateAccess.glCreateFramebuffers();
         return blitReadFbo;
     }
 
     private int blitDrawFbo() {
-        if (blitDrawFbo == 0) blitDrawFbo = org.lwjgl.opengl.ARBDirectStateAccess.glCreateFramebuffers();
+        if (blitDrawFbo == 0) blitDrawFbo = ARBDirectStateAccess.glCreateFramebuffers();
         return blitDrawFbo;
     }
 
@@ -982,9 +982,9 @@ public final class RenderService implements AuiRenderService {
         if (target == null) return;
         RenderTarget renderTarget = target.as();
         GpuTexture color = renderTarget.getColorTexture();
-        if (!(color instanceof com.mojang.blaze3d.opengl.GlTexture glColor)) return;
+        if (!(color instanceof GlTexture glColor)) return;
         int drawFbo = blitDrawFbo();
-        org.lwjgl.opengl.ARBDirectStateAccess.glNamedFramebufferTexture(
+        ARBDirectStateAccess.glNamedFramebufferTexture(
                 drawFbo, 36064, glColor.glId(), 0);
         int halfW = Math.max(0, target.width / 2);
         int halfH = Math.max(0, target.height / 2);
@@ -1041,9 +1041,9 @@ public final class RenderService implements AuiRenderService {
             // same frame can still read its previous contents (blend/shadow/backdrop sources
             // then paint stale pixels, e.g. a black rectangle where an element sits). Resolve
             // the destination before returning.
-            if (destinationTexture instanceof com.mojang.blaze3d.opengl.GlTexture glDst) {
+            if (destinationTexture instanceof GlTexture glDst) {
                 int drawFbo = blitDrawFbo();
-                org.lwjgl.opengl.ARBDirectStateAccess.glNamedFramebufferTexture(
+                ARBDirectStateAccess.glNamedFramebufferTexture(
                         drawFbo, 36064, glDst.glId(), 0);
                 resolveBlitDestination(drawFbo, Math.max(0, copyW / 2), Math.max(0, copyH / 2));
             }

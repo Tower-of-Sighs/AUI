@@ -15,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
+import java.util.function.Supplier;
 
 /**
  * 方块实体物品槽数据源。
@@ -56,7 +57,7 @@ public final class BlockEntityDataSource implements ContainerDataSource {
     }
 
     @Override
-    public Slot createSlot(int slotIndex, int x, int y, java.util.function.Supplier<FilterUtil> filterSupplier) {
+    public Slot createSlot(int slotIndex, int x, int y, Supplier<FilterUtil> filterSupplier) {
         return itemHandler != null
                 ? new FilterableSlotItemHandler(itemHandler, slotIndex, x, y, filterSupplier)
                 : new Slot(FilteredContainer.of(container, filterSupplier), slotIndex, x, y);

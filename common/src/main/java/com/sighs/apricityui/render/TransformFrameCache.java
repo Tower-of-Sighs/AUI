@@ -9,9 +9,6 @@ import java.util.Map;
 public final class TransformFrameCache {
     private static final ThreadLocal<State> STATE = ThreadLocal.withInitial(State::new);
 
-    private TransformFrameCache() {
-    }
-
     public static void begin() {
         State state = STATE.get();
         if (state.depth == 0) {

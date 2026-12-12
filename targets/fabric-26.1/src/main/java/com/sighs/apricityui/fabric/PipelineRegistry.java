@@ -35,9 +35,6 @@ public final class PipelineRegistry {
     private static volatile RenderPipeline filterMaskSubtractPipeline;
     private static volatile RenderPipeline filterMaskExcludePipeline;
 
-    private PipelineRegistry() {
-    }
-
     /**
      * Builds every pipeline up front so their shaders are compiled before the
      * first frame. Fabric has no pipeline-registration event; 26.1 compiles a

@@ -7,7 +7,11 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Base64;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 public final class StartupLoadingOverlay {
     private static final Logger LOGGER = LoggerFactory.getLogger("apricityui/startup");
@@ -64,14 +68,11 @@ public final class StartupLoadingOverlay {
 
     private static volatile boolean suppressed;
 
-    private static final java.util.Queue<String> PENDING_SCRIPTS =
-            new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static final Queue<String> PENDING_SCRIPTS =
+            new ConcurrentLinkedQueue<>();
     private static final int MAX_PENDING_SCRIPTS = 32;
 
     private static volatile Runnable firstDrawAction;
-
-    private StartupLoadingOverlay() {
-    }
 
     public static void runOnceOnFirstDraw(Runnable action) {
         firstDrawAction = action;
@@ -337,12 +338,12 @@ public final class StartupLoadingOverlay {
 
     private static String profileDirectory() {
         try {
-            java.nio.file.Path directory = AuiServices.client().getGameDirectory();
+            Path directory = AuiServices.client().getGameDirectory();
             if (directory == null) {
                 return null;
             }
-            java.nio.file.Path resolved = directory.resolve("apricity").resolve(".cache").resolve("webview");
-            java.nio.file.Files.createDirectories(resolved);
+            Path resolved = directory.resolve("apricity").resolve(".cache").resolve("webview");
+            Files.createDirectories(resolved);
             return resolved.toString();
         } catch (Throwable ignored) {
             return null;
@@ -359,17 +360,17 @@ public final class StartupLoadingOverlay {
 
     private static String userPageUrl() {
         try {
-            final java.nio.file.Path directory = AuiServices.client().getGameDirectory();
+            final Path directory = AuiServices.client().getGameDirectory();
             if (directory == null) {
                 return null;
             }
-            final java.nio.file.Path root = directory.resolve("apricity");
-            final java.nio.file.Path index = root.resolve("startup").resolve("index.html");
-            if (java.nio.file.Files.isRegularFile(index)) {
+            final Path root = directory.resolve("apricity");
+            final Path index = root.resolve("startup").resolve("index.html");
+            if (Files.isRegularFile(index)) {
                 return index.toAbsolutePath().toUri().toString();
             }
-            final java.nio.file.Path single = root.resolve("startup.html");
-            if (java.nio.file.Files.isRegularFile(single)) {
+            final Path single = root.resolve("startup.html");
+            if (Files.isRegularFile(single)) {
                 return single.toAbsolutePath().toUri().toString();
             }
             return null;

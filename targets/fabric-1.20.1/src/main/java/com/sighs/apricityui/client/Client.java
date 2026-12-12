@@ -7,6 +7,7 @@ import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.dev.DevTools;
 import com.sighs.apricityui.dev.ResourceManager;
 import com.sighs.apricityui.dev.resource.ResourcePreviewDialog;
+import com.sighs.apricityui.event.KeyEvent;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.layout.Position;
@@ -27,6 +28,7 @@ import com.sighs.apricityui.world.WorldWindow;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -44,9 +46,6 @@ public final class Client {
     private static int lastFramebufferWidth = -1;
     private static int lastFramebufferHeight = -1;
     private static double lastGuiScale = -1;
-
-    private Client() {
-    }
 
     public static void tick() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -131,8 +130,8 @@ public final class Client {
                 modifiers,
                 action == GLFW.GLFW_REPEAT,
                 screenEvent
-                        ? com.sighs.apricityui.event.KeyEvent.Source.SCREEN_EVENT
-                        : com.sighs.apricityui.event.KeyEvent.Source.INPUT_EVENT
+                        ? KeyEvent.Source.SCREEN_EVENT
+                        : KeyEvent.Source.INPUT_EVENT
         );
     }
 
@@ -261,7 +260,7 @@ public final class Client {
         if (text.isStrikethrough()) component.withStyle(ChatFormatting.STRIKETHROUGH);
         Minecraft.getInstance().font.drawInBatch(component.getVisualOrderText(), 0, 0, text.color.getValue(), false,
                 pose.last().pose(), Minecraft.getInstance().renderBuffers().bufferSource(),
-                net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, 15728880);
+                Font.DisplayMode.NORMAL, 0, 15728880);
         pose.popPose();
     }
 

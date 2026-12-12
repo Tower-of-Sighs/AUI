@@ -1,6 +1,7 @@
 package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.behavior.richtext.RichTextEditing;
+import com.sighs.apricityui.behavior.richtext.RichTextRange;
 import com.sighs.apricityui.behavior.richtext.RichTextSelection;
 import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.init.Document;
@@ -254,7 +255,7 @@ class RichTextClipboardTest {
     private static final class RichTextRangeCopy {
         static void copy(RichText rich, RichTextSelection sel) {
             Operation.setClipboardText(sel.getSelectedText());
-            com.sighs.apricityui.behavior.richtext.RichTextRange range = sel.toRange();
+            RichTextRange range = sel.toRange();
             Operation.setInternalClipboardHtml(range == null ? null : range.toHtml());
         }
     }

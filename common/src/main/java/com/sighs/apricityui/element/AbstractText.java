@@ -6,12 +6,15 @@ import com.sighs.apricityui.layout.Size;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.layout.TextFlowGeometry;
+import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.render.Rect;
+import com.sighs.apricityui.resource.Font;
 import com.sighs.apricityui.style.*;
 import com.sighs.apricityui.util.TextMetrics;
 
@@ -19,6 +22,7 @@ import java.util.*;
 
 import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.style.Text;
+import dev.latvian.mods.rhino.util.HideFromJS;
 
 public abstract class AbstractText extends Element {
     protected static final int MAX_UNDO_STACK = 128;
@@ -469,36 +473,36 @@ public abstract class AbstractText extends Element {
         }
         var layout = getLayout();
         long key = layout.layoutDependency() * 31 + layout.textDependency();
-        key = key * 31 + com.sighs.apricityui.resource.Font.getMetricsRevision();
+        key = key * 31 + Font.getMetricsRevision();
         if (controlTextLayout != null && key == controlLayoutKey && content.equals(controlLayoutContent)) {
             return controlTextLayout;
         }
         Text text = Text.of(this);
         double width = Box.of(this).innerSize().width();
         Text.WrappedText wrapped = supportsMultilineInput()
-                ? Text.wrap(TextMetrics.cloneTextForSegment(text, content, com.sighs.apricityui.parser.Color.BLACK), width)
+                ? Text.wrap(TextMetrics.cloneTextForSegment(text, content, Color.BLACK), width)
                 : new Text.WrappedText(List.of(content), new int[]{0}, Text.measureLine(text, content));
-        var advances = new ArrayList<com.sighs.apricityui.layout.TextFlowGeometry.Advances>(wrapped.lines().size());
+        var advances = new ArrayList<TextFlowGeometry.Advances>(wrapped.lines().size());
         double[] alignment = new double[wrapped.lines().size()];
         for (int i = 0; i < wrapped.lines().size(); i++) {
             String line = wrapped.lines().get(i);
             double lineWidth = Text.measureLine(text, line);
-            advances.add(com.sighs.apricityui.layout.TextFlowGeometry.Advances.measure(text, line, lineWidth));
+            advances.add(TextFlowGeometry.Advances.measure(text, line, lineWidth));
             alignment[i] = line.isEmpty() || lineWidth > width ? 0 : TextMetrics.computeAlignedX(text, width, lineWidth, i == 0);
         }
         controlLayoutContent = content;
         controlLayoutKey = layout.layoutDependency() * 31 + layout.textDependency();
-        controlLayoutKey = controlLayoutKey * 31 + com.sighs.apricityui.resource.Font.getMetricsRevision();
+        controlLayoutKey = controlLayoutKey * 31 + Font.getMetricsRevision();
         return controlTextLayout = new ControlTextLayout(content, wrapped, List.copyOf(advances), alignment);
     }
 
     protected record ControlTextLayout(String content, Text.WrappedText wrapped,
-            List<com.sighs.apricityui.layout.TextFlowGeometry.Advances> advances, double[] alignment) {
+            List<TextFlowGeometry.Advances> advances, double[] alignment) {
         public double xAt(int line, int offset) { return advances.get(line).xAt(offset); }
         public double align(int line) { return alignment[line]; }
     }
 
-    @dev.latvian.mods.rhino.util.HideFromJS
+    @HideFromJS
     public Size measureControlScrollContent() {
         var wrapped = controlTextLayout().wrapped();
         return new Size(wrapped.width(), wrapped.height(Text.of(this).lineHeight));

@@ -20,9 +20,6 @@ import com.sighs.apricityui.parser.HTML;
  * Resolves DevTools documents and stylesheets to existing, writable Apricity resources.
  */
 final class DevToolsDocumentStore {
-    private DevToolsDocumentStore() {
-    }
-
     static Resolution resolve(Document document) {
         if (document == null) return Resolution.failure("No document selected");
         try {

@@ -2,13 +2,11 @@ package com.sighs.apricityui.render;
 
 import com.sighs.apricityui.spi.AuiRenderService;
 import com.sighs.apricityui.spi.FboHandle;
+import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
 public final class LegacyBackgroundTarget {
-    private LegacyBackgroundTarget() {
-    }
-
     public static void destroy(AuiRenderService render, FboHandle target) {
         int draw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
@@ -30,8 +28,8 @@ public final class LegacyBackgroundTarget {
         boolean scissorEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         boolean stencilEnabled = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
         AuiRenderService.RenderStateScope state = render.pushFilterRenderState();
-        org.joml.Matrix4f modelView = new org.joml.Matrix4f(render.getModelViewMatrix());
-        render.setModelViewMatrix(new org.joml.Matrix4f());
+        Matrix4f modelView = new Matrix4f(render.getModelViewMatrix());
+        render.setModelViewMatrix(new Matrix4f());
         if (target != null) render.bindWrite(target, true);
         render.disableScissorTest();
         render.disableStencilTest();

@@ -911,7 +911,7 @@ public class WorldWindow {
      */
     public Position getRealPos() {
         // A grabbed cursor reports virtual look coordinates; world picking uses the crosshair.
-        return getRealPos(com.sighs.apricityui.spi.AuiServices.client().getMousePositionForWorldInteraction());
+        return getRealPos(AuiServices.client().getMousePositionForWorldInteraction());
     }
 
     /**

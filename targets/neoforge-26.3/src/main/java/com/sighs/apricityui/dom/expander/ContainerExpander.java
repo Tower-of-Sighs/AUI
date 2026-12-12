@@ -4,9 +4,9 @@ import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.element.Container;
-import com.sighs.apricityui.element.Item;
-import com.sighs.apricityui.element.Recipe;
-import com.sighs.apricityui.element.Slot;
+import com.sighs.apricityui.element.AUIItem;
+import com.sighs.apricityui.element.AUIRecipe;
+import com.sighs.apricityui.element.AUISlot;
 
 import java.util.*;
 
@@ -29,7 +29,7 @@ public final class ContainerExpander {
     }
 
     private static void expandSingleContainer(Document document, Container container) {
-        List<Slot> ownedSlots = collectOwnedSlots(document, container);
+        List<AUISlot> ownedSlots = collectOwnedSlots(document, container);
         materializeRepeatedSlots(ownedSlots);
         ownedSlots = collectOwnedSlots(document, container);
 
@@ -48,11 +48,11 @@ public final class ContainerExpander {
         injectDefaultColumnsIfNeeded(container, ownedSlots.size());
     }
 
-    private static void materializeRepeatedSlots(List<Slot> slots) {
+    private static void materializeRepeatedSlots(List<AUISlot> slots) {
         if (slots == null || slots.isEmpty()) return;
 
         int nextImplicitIndex = 0;
-        for (Slot source : new ArrayList<>(slots)) {
+        for (AUISlot source : new ArrayList<>(slots)) {
             int repeatCount = source.getRepeatCount();
             int requestedIndex = source.getSlotIndex();
             int startIndex = requestedIndex >= 0 ? requestedIndex : nextImplicitIndex;
@@ -63,10 +63,10 @@ public final class ContainerExpander {
             ensureIndexAttributes(source, startIndex);
             source.removeAttribute("repeat");
 
-            Slot insertionPoint = source;
+            AUISlot insertionPoint = source;
             for (int offset = 1; offset < repeatCount; offset++) {
                 Element clonedElement = source.cloneNode(true);
-                if (!(clonedElement instanceof Slot clone)) {
+                if (!(clonedElement instanceof AUISlot clone)) {
                     throw new IllegalStateException("Repeated container slot clone is not a Slot");
                 }
 
@@ -82,7 +82,7 @@ public final class ContainerExpander {
     private static void appendAutoSlots(Document document, Container container, int count, boolean playerAuto) {
         int safeCount = Math.max(0, count);
         for (int index = 0; index < safeCount; index++) {
-            Slot slot = new Slot(document);
+            AUISlot slot = new AUISlot(document);
             LinkedHashMap<String, String> attrs = new LinkedHashMap<>();
             attrs.put("index", String.valueOf(index));
             attrs.put("slot-index", String.valueOf(index));
@@ -91,19 +91,19 @@ public final class ContainerExpander {
                 attrs.put("part", index < 27 ? "inv" : "hotbar");
             }
             slot.setAttributesBatch(attrs, true);
-            Item item = new Item(document);
+            AUIItem item = new AUIItem(document);
             item.setTextContent("minecraft:air");
             slot.appendChild(item);
             container.append(slot);
         }
     }
 
-    private static List<Slot> collectOwnedSlots(Document document, Container container) {
-        ArrayList<Slot> result = new ArrayList<>();
+    private static List<AUISlot> collectOwnedSlots(Document document, Container container) {
+        ArrayList<AUISlot> result = new ArrayList<>();
         if (document == null || container == null) return result;
         for (Element element : document.getElements()) {
-            if (!(element instanceof Slot slot)) continue;
-            if (slot.findAncestor(Recipe.class) != null) continue;
+            if (!(element instanceof AUISlot slot)) continue;
+            if (slot.findAncestor(AUIRecipe.class) != null) continue;
             Container owner = slot.findAncestor(Container.class);
             if (owner != container) continue;
             result.add(slot);
@@ -111,11 +111,11 @@ public final class ContainerExpander {
         return result;
     }
 
-    private static void normalizeSlotIndices(List<Slot> slots, Document document, Container container) {
+    private static void normalizeSlotIndices(List<AUISlot> slots, Document document, Container container) {
         if (slots == null || slots.isEmpty()) return;
         Set<Integer> usedIndices = new HashSet<>();
-        ArrayList<Slot> missing = new ArrayList<>();
-        for (Slot slot : slots) {
+        ArrayList<AUISlot> missing = new ArrayList<>();
+        for (AUISlot slot : slots) {
             int slotIndex = slot.getSlotIndex();
             if (slotIndex >= 0) {
                 usedIndices.add(slotIndex);
@@ -125,7 +125,7 @@ public final class ContainerExpander {
             }
         }
         int nextIndex = 0;
-        for (Slot slot : missing) {
+        for (AUISlot slot : missing) {
             while (usedIndices.contains(nextIndex)) nextIndex++;
             int assigned = nextIndex;
             usedIndices.add(assigned);
@@ -139,7 +139,7 @@ public final class ContainerExpander {
         }
     }
 
-    private static void ensureIndexAttributes(Slot slot, int index) {
+    private static void ensureIndexAttributes(AUISlot slot, int index) {
         if (slot == null || index < 0) return;
         String target = String.valueOf(index);
         if (!target.equals(slot.getAttribute("index"))) {

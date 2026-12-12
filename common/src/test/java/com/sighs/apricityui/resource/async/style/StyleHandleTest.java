@@ -2,7 +2,12 @@ package com.sighs.apricityui.resource.async.style;
 
 import org.junit.jupiter.api.Test;
 
+import java.awt.Font;
+import java.util.List;
 import java.util.UUID;
+import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.webapi.TestDocumentFactory;
+import java.util.concurrent.CompletionException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,14 +67,14 @@ class StyleHandleTest {
     @Test
     void coalescerDrainsEachDocumentOnceAndCanDropOne() {
         StyleAsyncHandler.DocumentCoalescer coalescer = new StyleAsyncHandler.DocumentCoalescer();
-        com.sighs.apricityui.init.Document document =
-                com.sighs.apricityui.webapi.TestDocumentFactory.createDocument();
+        Document document =
+                TestDocumentFactory.createDocument();
         try {
             coalescer.add(document);
             coalescer.add(document);
             coalescer.add(null);
             assertFalse(coalescer.isEmpty());
-            java.util.List<com.sighs.apricityui.init.Document> batch = coalescer.drain();
+            List<Document> batch = coalescer.drain();
             assertEquals(1, batch.size(), "同一批内重复到达只能重建/重排一次");
             assertSame(document, batch.get(0));
             assertTrue(coalescer.drain().isEmpty());
@@ -86,10 +91,10 @@ class StyleHandleTest {
     @Test
     void coalescerKeepsDistinctDocumentsAndDropsThemOnReload() {
         StyleAsyncHandler.DocumentCoalescer coalescer = new StyleAsyncHandler.DocumentCoalescer();
-        com.sighs.apricityui.init.Document first =
-                com.sighs.apricityui.webapi.TestDocumentFactory.createDocument();
-        com.sighs.apricityui.init.Document second =
-                com.sighs.apricityui.webapi.TestDocumentFactory.createDocument();
+        Document first =
+                TestDocumentFactory.createDocument();
+        Document second =
+                TestDocumentFactory.createDocument();
         try {
             coalescer.add(first);
             coalescer.add(second);
@@ -114,7 +119,7 @@ class StyleHandleTest {
         assertFalse(second.owner(), "同代际同路径共享同一个解码结果");
         assertSame(first.future(), second.future());
 
-        java.awt.Font decoded = new java.awt.Font("Dialog", java.awt.Font.PLAIN, 16);
+        Font decoded = new Font("Dialog", Font.PLAIN, 16);
         first.future().complete(decoded);
         StyleAsyncHandler.FontDecodeCache.Claim later = cache.claim(1L, "t01-ore/fonts/a.otf");
         assertFalse(later.owner());
@@ -132,7 +137,7 @@ class StyleHandleTest {
         StyleAsyncHandler.FontDecodeCache.Claim waiter = cache.claim(3L, "missing.otf");
         IllegalStateException failure = new IllegalStateException("decode failed");
         owner.future().completeExceptionally(failure);
-        assertSame(failure, assertThrows(java.util.concurrent.CompletionException.class,
+        assertSame(failure, assertThrows(CompletionException.class,
                 () -> waiter.future().join()).getCause());
     }
 }

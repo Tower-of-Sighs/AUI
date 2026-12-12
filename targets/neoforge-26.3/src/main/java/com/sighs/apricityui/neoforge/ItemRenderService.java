@@ -36,9 +36,6 @@ public final class ItemRenderService implements AuiItemRenderService {
     /** Full-bright packed light coordinates; GUI items are never lit by the level. */
     private static final int FULL_BRIGHT = 15728880;
 
-    private ItemRenderService() {
-    }
-
     private static void rasterise(SubmitNodeStorage storage, RenderTarget target, boolean usesBlockLight) {
         Lighting lighting = Minecraft.getInstance().gameRenderer.lighting();
         try {

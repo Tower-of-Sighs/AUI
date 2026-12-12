@@ -2,16 +2,20 @@ package com.sighs.apricityui.behavior;
 
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.element.AbstractText;
+import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.layout.NormalFlow;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.style.Text;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * 文档级文字选择的“单元”模型。
@@ -34,13 +38,10 @@ public final class SelectionUnits {
      * 文本永远归最近的块单元。判定不依赖 computed style(布局未就绪时 display 判错,
      * 会把 u/strong 误当成单元,导致光标锚在行内元素上)。
      */
-    private static final java.util.Set<String> INLINE_MARKUP_TAGS = java.util.Set.of(
+    private static final Set<String> INLINE_MARKUP_TAGS = Set.of(
             "U", "STRONG", "EM", "S", "B", "I", "SPAN", "A", "CODE", "MARK", "SMALL",
             "SUB", "SUP", "INS", "DEL", "Q", "ABBR", "CITE", "DFN", "KBD", "SAMP",
             "TIME", "VAR", "FONT");
-
-    private SelectionUnits() {
-    }
 
     /**
      * 是否为富文本中的原子对象节点（替换/绘制元素，编辑模型中占一个原子单位）。
@@ -53,7 +54,7 @@ public final class SelectionUnits {
         };
         if (!supportedTag) return false;
         for (Element current = element.parentElement; current != null; current = current.parentElement) {
-            if (current instanceof com.sighs.apricityui.element.RichText) return true;
+            if (current instanceof RichText) return true;
         }
         return false;
     }
@@ -65,7 +66,7 @@ public final class SelectionUnits {
      */
     public static boolean isSelectionUnit(Element element) {
         if (element == null || element instanceof AbstractText) return false;
-        if (INLINE_MARKUP_TAGS.contains(element.tagName.toUpperCase(java.util.Locale.ROOT))) return false;
+        if (INLINE_MARKUP_TAGS.contains(element.tagName.toUpperCase(Locale.ROOT))) return false;
         if (NormalFlow.isInlineTextPaintedByAncestor(element)) return false;
         if (!Interaction.isUserSelectable(element)) return false;
         return !flattenedSelectableText(element).isEmpty();
@@ -222,7 +223,7 @@ public final class SelectionUnits {
         if (element.getRenderChildNodes().isEmpty()) return false;
         String display = element.getComputedStyle().display;
         if (Layout.isFlexDisplay(display) || Layout.isGridDisplay(display)) {
-            return !com.sighs.apricityui.layout.TextFlowGeometry.of(element).direct().isEmpty();
+            return !TextFlowGeometry.of(element).direct().isEmpty();
         }
         if (element.getRenderChildren().isEmpty()) {
             for (Node child : element.getRenderChildNodes()) {
@@ -231,7 +232,7 @@ public final class SelectionUnits {
                 }
             }
         }
-        return !com.sighs.apricityui.layout.TextFlowGeometry.of(element).lines().isEmpty();
+        return !TextFlowGeometry.of(element).lines().isEmpty();
     }
 
     /**

@@ -9,9 +9,6 @@ import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.layout.Position;
 
 final class DebugInput {
-    private DebugInput() {
-    }
-
     static JsonObject hover(Document document, Element element) {
         Position screen = actionableCenter(document, element, false);
         MouseEvent.tiggerEvent(mouseEvent("mousemove", screen, -1, 0), document);

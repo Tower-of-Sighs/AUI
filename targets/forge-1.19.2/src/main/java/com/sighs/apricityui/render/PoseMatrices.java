@@ -1,6 +1,7 @@
 package com.sighs.apricityui.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Quaternion;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -17,9 +18,6 @@ import org.joml.Quaternionf;
  * {@link #mulPoseMatrix}，它们只覆盖数值、不替换 {@code PoseStack.Pose} 持有的实例。</p>
  */
 public final class PoseMatrices {
-    private PoseMatrices() {
-    }
-
     /**
      * 当前 pose 的模型矩阵；返回的是副本，调用方只读。
      */
@@ -67,7 +65,7 @@ public final class PoseMatrices {
      */
     public static void mulPose(PoseStack poseStack, Quaternionf quaternion) {
         // com.mojang.math.Quaternion 的 (i, j, k, r) 就是 org.joml 的 (x, y, z, w)。
-        poseStack.mulPose(new com.mojang.math.Quaternion(
+        poseStack.mulPose(new Quaternion(
                 quaternion.x(), quaternion.y(), quaternion.z(), quaternion.w()));
     }
 }

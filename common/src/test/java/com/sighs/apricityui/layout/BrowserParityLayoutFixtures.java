@@ -1,9 +1,6 @@
 package com.sighs.apricityui.layout;
 
 final class BrowserParityLayoutFixtures {
-    private BrowserParityLayoutFixtures() {
-    }
-
     static String source(String name) {
         return switch (name) {
             case "flex-row-wrap-order" -> """

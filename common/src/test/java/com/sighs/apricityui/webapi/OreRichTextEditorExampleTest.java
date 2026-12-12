@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import dev.latvian.mods.rhino.Context;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -47,7 +48,7 @@ class OreRichTextEditorExampleTest {
     @Test
     void inlineScriptCompilesOnTheTargetRhino() throws Exception {
         String script = inlineScript(readResource());
-        dev.latvian.mods.rhino.Context context = RhinoTestSupport.enterContext();
+        Context context = RhinoTestSupport.enterContext();
         assertNotNull(context.compileString(script, "richtext-editor.html", 1, null),
                 "the target Rhino compiler accepts the current editor script");
     }

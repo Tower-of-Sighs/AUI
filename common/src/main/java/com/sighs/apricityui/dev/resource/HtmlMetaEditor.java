@@ -23,9 +23,6 @@ public final class HtmlMetaEditor {
             "param", "source", "track", "wbr"
     );
 
-    private HtmlMetaEditor() {
-    }
-
     public static LoadResult load(Path path) {
         String error = validateTarget(path);
         if (!error.isBlank()) return LoadResult.failure(error);

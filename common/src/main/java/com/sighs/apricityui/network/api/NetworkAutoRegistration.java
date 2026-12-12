@@ -16,9 +16,6 @@ public final class NetworkAutoRegistration {
     private static final Set<Class<? extends INetworkPacket<?>>> REGISTERED_PACKET_CLASSES = ConcurrentHashMap.newKeySet();
     private static final CopyOnWriteArrayList<Consumer<Class<? extends INetworkPacket<?>>>> PACKET_LISTENERS = new CopyOnWriteArrayList<>();
 
-    private NetworkAutoRegistration() {
-    }
-
     /**
      * Registers a callback that will be invoked whenever a new {@link INetworkPacket}
      * class is discovered via the loader metadata scan.

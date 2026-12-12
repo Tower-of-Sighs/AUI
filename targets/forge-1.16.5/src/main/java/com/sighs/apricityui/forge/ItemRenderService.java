@@ -19,7 +19,6 @@ import org.joml.Matrix4f;
 
 public final class ItemRenderService implements AuiItemRenderService {
     public static final ItemRenderService INSTANCE = new ItemRenderService();
-    private ItemRenderService() { }
     private static boolean hasText(String text) { return text != null && !text.isBlank(); }
 
     @Override public boolean isEmptyStack(Object stack) { return !(stack instanceof ItemStack item) || item.isEmpty(); }

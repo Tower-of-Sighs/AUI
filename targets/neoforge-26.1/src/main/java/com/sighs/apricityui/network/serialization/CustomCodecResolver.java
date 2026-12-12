@@ -30,9 +30,6 @@ final class CustomCodecResolver {
     private static final ConcurrentHashMap<RegistryCacheKey, StreamCodec<RegistryFriendlyByteBuf, Object>> REGISTRY_CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<JsonCacheKey, StreamCodec<RegistryFriendlyByteBuf, Object>> JSON_CACHE = new ConcurrentHashMap<>();
 
-    private CustomCodecResolver() {
-    }
-
     /**
      * Resolves a custom codec for the given record component, if annotated.
      *

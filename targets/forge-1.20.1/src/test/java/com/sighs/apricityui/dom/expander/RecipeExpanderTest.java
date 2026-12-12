@@ -1,26 +1,31 @@
 package com.sighs.apricityui.dom.expander;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.AfterAll;
-import com.sighs.apricityui.element.Recipe;
+import com.sighs.apricityui.element.AUIRecipe;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class RecipeExpanderTest {
-    private static java.util.Map<?, ?> registrations;
+    private static Map<?, ?> registrations;
 
     @BeforeAll
     static void bootstrap() throws Exception {
         Field registry = Element.class.getDeclaredField("REGISTRY");
         registry.setAccessible(true);
-        registrations = new java.util.HashMap<>((java.util.Map<?, ?>) registry.get(null));
+        registrations = new HashMap<>((Map<?, ?>) registry.get(null));
         Class.forName("net.minecraft.SharedConstants").getMethod("tryDetectVersion").invoke(null);
         Class.forName("net.minecraft.server.Bootstrap").getMethod("bootStrap").invoke(null);
         Class<?> serializerType = Class.forName("net.minecraftforge.common.crafting.IIngredientSerializer");
@@ -35,7 +40,7 @@ class RecipeExpanderTest {
     static void restoreRegistrations() throws Exception {
         Field registry = Element.class.getDeclaredField("REGISTRY");
         registry.setAccessible(true);
-        java.util.Map current = (java.util.Map) registry.get(null);
+        Map current = (Map) registry.get(null);
         current.clear();
         current.putAll(registrations);
     }
@@ -62,7 +67,7 @@ class RecipeExpanderTest {
         assertTrue(expressions(previews.get(0)).get(0).contains("iron_nugget"));
         assertTrue(expressions(previews.get(1)).get(0).contains("iron_block"));
         assertStack(expressions(previews.get(1)).get(9), "minecraft:iron_ingot", 9);
-        Recipe element = new Recipe(TestDocumentFactory.createDocument());
+        AUIRecipe element = new AUIRecipe(TestDocumentFactory.createDocument());
         element.setAttribute("type", "crafting_shaped");
         element.setTextContent("minecraft:iron_ingot");
         element.previewState.update(element, 0L, false);
@@ -140,7 +145,7 @@ class RecipeExpanderTest {
 
     @Test
     void runtimeChangesAndRecipeReloadResetCandidatesWithoutRepeatedRebuilds() throws Exception {
-        Recipe recipe = new Recipe(TestDocumentFactory.createDocument());
+        AUIRecipe recipe = new AUIRecipe(TestDocumentFactory.createDocument());
         recipe.setAttribute("type", "crafting_shaped");
         recipe.setTextContent("minecraft:iron_ingot");
         recipe.previewState.update(recipe, 0L, false);
@@ -175,7 +180,7 @@ class RecipeExpanderTest {
     }
 
     private static List<String> expressions(Object preview) throws Exception {
-        java.util.ArrayList<String> expressions = new java.util.ArrayList<>();
+        ArrayList<String> expressions = new ArrayList<>();
         for (Object entry : (List<?>) invoke(preview, "entries")) expressions.add((String) invoke(entry, "slotExpression"));
         return expressions;
     }
@@ -194,7 +199,7 @@ class RecipeExpanderTest {
 
     private static Object recipe(String id, String json) throws Exception {
         return Class.forName("net.minecraft.world.item.crafting.RecipeManager")
-                .getMethod("fromJson", Class.forName("net.minecraft.resources.ResourceLocation"), com.google.gson.JsonObject.class)
+                .getMethod("fromJson", Class.forName("net.minecraft.resources.ResourceLocation"), JsonObject.class)
                 .invoke(null, itemId(id), JsonParser.parseString(json).getAsJsonObject());
     }
 
@@ -207,7 +212,7 @@ class RecipeExpanderTest {
         Class<?> declaredType = Class.forName(resolver.getName() + "$DeclaredType");
         Method valueOf = declaredType.getMethod("valueOf", String.class);
         valueOf.setAccessible(true);
-        Method find = resolver.getDeclaredMethod("findPreviews", java.util.Collection.class,
+        Method find = resolver.getDeclaredMethod("findPreviews", Collection.class,
                 Class.forName("net.minecraft.core.RegistryAccess"), itemId(output).getClass(), declaredType);
         find.setAccessible(true);
         Object registryAccess = Class.forName("net.minecraft.core.RegistryAccess").getField("EMPTY").get(null);

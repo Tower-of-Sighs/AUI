@@ -3,6 +3,8 @@ package com.sighs.apricityui.style;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.style.Style;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -410,7 +412,7 @@ public interface Transform {
             sb.append(v > 0 ? "Infinity" : "-Infinity");
             return;
         }
-        java.math.BigDecimal bd = new java.math.BigDecimal(v).setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal bd = new BigDecimal(v).setScale(2, RoundingMode.HALF_UP);
         if (bd.signum() == 0 && Double.doubleToRawLongBits(v) < 0) sb.append('-');
         sb.append(bd.toPlainString());
     }

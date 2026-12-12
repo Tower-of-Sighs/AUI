@@ -4,30 +4,32 @@ import com.sighs.apricityui.container.bind.ContainerBindType;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 容器槽位布局描述，用于客户端/服务端之间传递容器结构信息。
  */
 public record SlotLayout(String templatePath,
                          List<ContainerEntry> containers,
-                         java.util.Map<String, List<String>> filterSelectorsByContainer) {
+                         Map<String, List<String>> filterSelectorsByContainer) {
 
     public SlotLayout {
         templatePath = templatePath == null ? "" : templatePath;
         containers = containers == null ? List.of() : List.copyOf(containers);
-        java.util.LinkedHashMap<String, List<String>> selectors = new java.util.LinkedHashMap<>();
+        LinkedHashMap<String, List<String>> selectors = new LinkedHashMap<>();
         if (filterSelectorsByContainer != null) {
             filterSelectorsByContainer.forEach((containerId, values) -> {
                 if (containerId == null || containerId.isBlank() || values == null || values.isEmpty()) return;
                 selectors.put(containerId, List.copyOf(values));
             });
         }
-        filterSelectorsByContainer = java.util.Map.copyOf(selectors);
+        filterSelectorsByContainer = Map.copyOf(selectors);
     }
 
     public SlotLayout(String templatePath, List < ContainerEntry > containers) {
-        this(templatePath, containers, java.util.Map.of());
+        this(templatePath, containers, Map.of());
     }
 
     /**
@@ -89,7 +91,7 @@ public record SlotLayout(String templatePath,
             buf.writeBoolean(entry.primary());
         }
         buf.writeVarInt(filterSelectorsByContainer.size());
-        for (java.util.Map.Entry<String, List<String>> entry : filterSelectorsByContainer.entrySet()) {
+        for (Map.Entry<String, List<String>> entry : filterSelectorsByContainer.entrySet()) {
             buf.writeUtf(entry.getKey());
             buf.writeVarInt(entry.getValue().size());
             for (String selector : entry.getValue()) buf.writeUtf(selector);
@@ -114,7 +116,7 @@ public record SlotLayout(String templatePath,
             entries.add(new ContainerEntry(id, bindType, baseIndex, capacity, primary));
         }
         int selectorContainerCount = buf.readVarInt();
-        java.util.LinkedHashMap<String, List<String>> selectors = new java.util.LinkedHashMap<>();
+        LinkedHashMap<String, List<String>> selectors = new LinkedHashMap<>();
         for (int i = 0; i < selectorContainerCount; i++) {
             String containerId = buf.readUtf();
             int selectorCount = buf.readVarInt();

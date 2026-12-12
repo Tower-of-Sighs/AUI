@@ -14,6 +14,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * NeoForge 1.21.1 entry point.
@@ -30,7 +31,7 @@ public final class ApricityUINeoForge {
         // Register the loader SPI implementations before any common code touches
         // them; otherwise AuiServices falls back to its headless defaults.
         AuiServicesBootstrap.init();
-        NetworkPlatform.setCurrentServerSupplier(net.neoforged.neoforge.server.ServerLifecycleHooks::getCurrentServer);
+        NetworkPlatform.setCurrentServerSupplier(ServerLifecycleHooks::getCurrentServer);
         if (dist == Dist.CLIENT) {
             ClientServicesBootstrap.init(modEventBus);
         }

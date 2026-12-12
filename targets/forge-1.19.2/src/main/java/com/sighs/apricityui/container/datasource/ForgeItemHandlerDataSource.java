@@ -8,6 +8,7 @@ import net.minecraftforge.items.IItemHandler;
 
 import java.util.Objects;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * 基于 Forge IItemHandler 的通用数据源（block_entity/entity）。
@@ -41,7 +42,7 @@ public final class ForgeItemHandlerDataSource implements ContainerDataSource {
     }
 
     @Override
-    public Slot createSlot(int slotIndex, int x, int y, java.util.function.Supplier<FilterUtil> filterSupplier) {
+    public Slot createSlot(int slotIndex, int x, int y, Supplier<FilterUtil> filterSupplier) {
         return new FilterableSlotItemHandler(handler, slotIndex, x, y, filterSupplier);
     }
 

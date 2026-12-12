@@ -2,7 +2,9 @@ package com.sighs.apricityui.forge;
 
 import com.sighs.apricityui.render.LegacyShader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.IReloadableResourceManager;
 import net.minecraft.resources.IResourceManager;
+import net.minecraft.resources.IResourceManagerReloadListener;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -10,8 +12,6 @@ import java.util.Map;
 
 public final class ShaderRegistry {
     private static Map<String, LegacyShader> shaders = new HashMap<>();
-
-    private ShaderRegistry() { }
 
     public static void init(IResourceManager resources) throws IOException {
         Map<String, LegacyShader> loaded = new HashMap<>();
@@ -32,8 +32,8 @@ public final class ShaderRegistry {
 
     public static void register(IResourceManager resources) {
         if (registeredResources == resources) return;
-        if (resources instanceof net.minecraft.resources.IReloadableResourceManager reloadable) {
-            reloadable.registerReloadListener((net.minecraft.resources.IResourceManagerReloadListener) manager -> {
+        if (resources instanceof IReloadableResourceManager reloadable) {
+            reloadable.registerReloadListener((IResourceManagerReloadListener) manager -> {
                 try { init(manager); }
                 catch (IOException failure) { throw new IllegalStateException("Cannot reload AUI shaders", failure); }
             });

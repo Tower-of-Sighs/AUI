@@ -15,9 +15,6 @@ public final class UiTranslations {
     private static final Pattern JSON_ENTRY = Pattern.compile("\\\"((?:\\\\.|[^\\\"])*)\\\"\\s*:\\s*\\\"((?:\\\\.|[^\\\"])*)\\\"");
     private static final Map<String, String> FALLBACK_TRANSLATIONS = loadFallbackTranslations();
 
-    private UiTranslations() {
-    }
-
     public static String translate(String key) {
         String translated = minecraftTranslation(key);
         return translated == null ? FALLBACK_TRANSLATIONS.getOrDefault(key, key) : translated;

@@ -17,9 +17,6 @@ public final class Table {
     private static final ThreadLocal<Set<Element>> RESOLVING = ThreadLocal.withInitial(
             () -> Collections.newSetFromMap(new IdentityHashMap<>()));
 
-    private Table() {
-    }
-
     public static boolean isStructure(String display) {
         return "table".equals(display) || isGroup(display) || "table-row".equals(display);
     }

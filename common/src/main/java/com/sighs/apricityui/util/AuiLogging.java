@@ -27,9 +27,6 @@ public final class AuiLogging {
             "[%d{ddMMMyyyy HH:mm:ss.SSS}] [%t/%level] [%logger/%markerSimpleName]: %msg%n%xEx";
     private static final Object INSTALL_LOCK = new Object();
 
-    private AuiLogging() {
-    }
-
     /**
      * Installs the current-run AUI log while preserving propagation to Minecraft's root loggers.
      */

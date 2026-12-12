@@ -2,6 +2,7 @@ package com.sighs.apricityui.neoforge;
 
 import com.sighs.apricityui.config.ApricityUIConfig;
 import com.sighs.apricityui.spi.AuiConfigService;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * Forge implementation of {@link AuiConfigService}, backed by
@@ -10,14 +11,11 @@ import com.sighs.apricityui.spi.AuiConfigService;
 public final class ConfigService implements AuiConfigService {
     public static final ConfigService INSTANCE = new ConfigService();
 
-    private ConfigService() {
-    }
-
     private static ApricityUIConfig.Client client() {
         return ApricityUIConfig.CLIENT;
     }
 
-    private static <T> T value(net.neoforged.neoforge.common.ModConfigSpec.ConfigValue<T> configValue) {
+    private static <T> T value(ModConfigSpec.ConfigValue<T> configValue) {
         return ApricityUIConfig.get(configValue);
     }
 

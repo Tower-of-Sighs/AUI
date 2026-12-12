@@ -41,9 +41,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class PipelineCache {
     private static final Map<Key, RenderPipeline> PIPELINES = new ConcurrentHashMap<>();
 
-    private PipelineCache() {
-    }
-
     public static RenderPipeline pipeline(VertexFormat format, VertexFormat.Mode mode,
                                           boolean depthTest, int depthFunc, boolean depthMask,
                                           boolean blend, int srcRgb, int dstRgb, int srcAlpha, int dstAlpha,

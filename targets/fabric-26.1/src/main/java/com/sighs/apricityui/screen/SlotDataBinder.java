@@ -1,20 +1,27 @@
 package com.sighs.apricityui.screen;
 
+import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.container.SlotLayout;
+import com.sighs.apricityui.container.bind.ContainerBindType;
 import com.sighs.apricityui.dom.SlotContentRules;
 import com.sighs.apricityui.element.Container;
-import com.sighs.apricityui.element.Recipe;
+import com.sighs.apricityui.element.AUIRecipe;
 import com.sighs.apricityui.network.packet.ResolveSlotFiltersPacket;
-import com.sighs.apricityui.element.Item;
-import com.sighs.apricityui.element.Slot;
+import com.sighs.apricityui.element.AUIItem;
+import com.sighs.apricityui.element.AUISlot;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Position;
+import com.sighs.apricityui.util.common.NormalizeUtil;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.inventory.Slot;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -23,7 +30,7 @@ import java.util.Objects;
 public final class SlotDataBinder {
     private final ApricityContainerMenu menu;
     private final LinkedHashMap<Integer, SlotBinding> bindingsByGlobalIndex = new LinkedHashMap<>();
-    private final ArrayList<Slot> displaySlots = new ArrayList<>();
+    private final ArrayList<AUISlot> displaySlots = new ArrayList<>();
     private int lastBindSlotCount = -1;
     private long lastBindGeneration = -1L;
     private double viewportScaleX = 1.0D;
@@ -46,7 +53,7 @@ public final class SlotDataBinder {
             if (!(element instanceof Container container)) continue;
             if (container.findAncestor(Container.class) != null) continue;
             String rawId = container.getAttribute("id");
-            String resolvedId = com.sighs.apricityui.util.common.NormalizeUtil.normalizeContainerId(rawId);
+            String resolvedId = NormalizeUtil.normalizeContainerId(rawId);
             if (resolvedId == null) resolvedId = "c" + topLevelIndex;
             if (resolvedId.equals(containerId)) return container;
             topLevelIndex++;
@@ -54,15 +61,15 @@ public final class SlotDataBinder {
         return null;
     }
 
-    private static Item directItem(Slot slot) {
-        return SlotContentRules.getSlotContent(slot) instanceof Item item ? item : null;
+    private static AUIItem directItem(AUISlot slot) {
+        return SlotContentRules.getSlotContent(slot) instanceof AUIItem item ? item : null;
     }
 
     private static int countSlotElements(Document document) {
         if (document == null) return 0;
         int count = 0;
         for (Element element : document.getElements()) {
-            if (element instanceof Slot) count++;
+            if (element instanceof AUISlot) count++;
         }
         return count;
     }
@@ -82,7 +89,7 @@ public final class SlotDataBinder {
 
         boolean uiOnly = menu.getLayout().isUiOnly();
         for (Element element : document.getElements()) {
-            if (!(element instanceof Slot slotElement)) continue;
+            if (!(element instanceof AUISlot slotElement)) continue;
 
             if (uiOnly) {
                 displaySlots.add(slotElement);
@@ -95,7 +102,7 @@ public final class SlotDataBinder {
                 continue;
             }
 
-            Item itemElement = directItem(slotElement);
+            AUIItem itemElement = directItem(slotElement);
             if (itemElement == null) {
                 // Ingredient 仅作为展示内容，不能覆盖真实菜单槽位。
                 displaySlots.add(slotElement);
@@ -139,9 +146,9 @@ public final class SlotDataBinder {
         }
         for (SlotBinding binding : bindingsByGlobalIndex.values()) {
             if (binding.globalIndex() < 0 || binding.globalIndex() >= menu.slots.size()) continue;
-            net.minecraft.world.inventory.Slot menuSlot = menu.slots.get(binding.globalIndex());
+            Slot menuSlot = menu.slots.get(binding.globalIndex());
 
-            Slot slotElement = binding.slotElement();
+            AUISlot slotElement = binding.slotElement();
             Element.DOMRect visualBounds = slotElement.getSlotVisualBounds();
             int elementX = (int) Math.round(visualBounds.x * viewportScaleX) - leftPos;
             int elementY = (int) Math.round(visualBounds.y * viewportScaleY) - topPos;
@@ -176,37 +183,37 @@ public final class SlotDataBinder {
      */
     public ResolveSlotFiltersPacket resolveSlotFilters(Document document, int menuId) {
         if (document == null || menu.getLayout().isUiOnly()) {
-            return new ResolveSlotFiltersPacket(menuId, java.util.Map.of());
+            return new ResolveSlotFiltersPacket(menuId, Map.of());
         }
-        LinkedHashMap<String, java.util.Map<String, List<Integer>>> resolved = new LinkedHashMap<>();
-        for (com.sighs.apricityui.container.SlotLayout.ContainerEntry entry : menu.getLayout().containers()) {
+        LinkedHashMap<String, Map<String, List<Integer>>> resolved = new LinkedHashMap<>();
+        for (SlotLayout.ContainerEntry entry : menu.getLayout().containers()) {
             List<String> selectors = menu.getLayout().filterSelectors(entry.id());
             if (selectors.isEmpty()) continue;
-            if (entry.bindType() == com.sighs.apricityui.container.bind.ContainerBindType.PLAYER) continue;
+            if (entry.bindType() == ContainerBindType.PLAYER) continue;
             Container container = findContainer(document, entry.id());
             if (container == null) continue;
             LinkedHashMap<String, List<Integer>> selectorMatches = new LinkedHashMap<>();
             for (String selector : selectors) {
                 try {
-                    java.util.LinkedHashSet<Integer> indices = new java.util.LinkedHashSet<>();
+                    LinkedHashSet<Integer> indices = new LinkedHashSet<>();
                     for (Element element : container.querySelectorAll(selector)) {
-                        if (!(element instanceof Slot slot) || slot.findAncestor(Container.class) != container)
+                        if (!(element instanceof AUISlot slot) || slot.findAncestor(Container.class) != container)
                             continue;
-                        if (slot.findAncestor(Recipe.class) != null) continue;
+                        if (slot.findAncestor(AUIRecipe.class) != null) continue;
                         int localIndex = slot.getSlotIndex();
                         if (localIndex < 0 || localIndex >= entry.capacity()) continue;
                         if (menu.resolveGlobalSlotIndex(entry.id(), localIndex) != null) indices.add(localIndex);
                     }
                     if (!indices.isEmpty()) selectorMatches.put(selector, List.copyOf(indices));
                 } catch (RuntimeException exception) {
-                    com.sighs.apricityui.ApricityUI.LOGGER.warn(
+                    ApricityUI.LOGGER.warn(
                             "Open screen filter selector ignored: path={} / container={} / selector={}",
                             document.getPath(), entry.id(), selector, exception);
                 }
             }
-            if (!selectorMatches.isEmpty()) resolved.put(entry.id(), java.util.Map.copyOf(selectorMatches));
+            if (!selectorMatches.isEmpty()) resolved.put(entry.id(), Map.copyOf(selectorMatches));
         }
-        return new ResolveSlotFiltersPacket(menuId, java.util.Map.copyOf(resolved));
+        return new ResolveSlotFiltersPacket(menuId, Map.copyOf(resolved));
     }
 
     /**
@@ -220,7 +227,7 @@ public final class SlotDataBinder {
         ArrayList<SlotBinding> bindings = new ArrayList<>(bindingsByGlobalIndex.values());
         for (int index = bindings.size() - 1; index >= 0; index--) {
             SlotBinding binding = bindings.get(index);
-            Slot slotElement = binding.slotElement();
+            AUISlot slotElement = binding.slotElement();
             if (slotElement.canOperateBoundMenuSlot()
                     && slotElement.containsSlotPoint(documentMouse.x, documentMouse.y)) {
                 return binding.globalIndex();
@@ -232,7 +239,7 @@ public final class SlotDataBinder {
     /**
      * 判断菜单槽位是否可交互。
      */
-    public boolean isSlotPointerInteractable(net.minecraft.world.inventory.Slot slot) {
+    public boolean isSlotPointerInteractable(Slot slot) {
         if (slot == null) return false;
         int index = menu.slots.indexOf(slot);
         if (index < 0) return false;
@@ -242,11 +249,11 @@ public final class SlotDataBinder {
         return binding.slotElement().canOperateBoundMenuSlot();
     }
 
-    public boolean isSlotBound(net.minecraft.world.inventory.Slot slot) {
+    public boolean isSlotBound(Slot slot) {
         return slot != null && bindingsByGlobalIndex.containsKey(menu.slots.indexOf(slot));
     }
 
-    public boolean isBoundElementHovered(net.minecraft.world.inventory.Slot slot, double mouseX, double mouseY) {
+    public boolean isBoundElementHovered(Slot slot, double mouseX, double mouseY) {
         if (slot == null) return false;
         SlotBinding binding = bindingsByGlobalIndex.get(menu.slots.indexOf(slot));
         if (binding == null || !binding.slotElement().canOperateBoundMenuSlot()) return false;
@@ -259,7 +266,7 @@ public final class SlotDataBinder {
     /**
      * 获取槽位的视觉属性。
      */
-    public SlotVisual resolveSlotVisual(net.minecraft.world.inventory.Slot slot) {
+    public SlotVisual resolveSlotVisual(Slot slot) {
         if (slot == null) return SlotVisual.DEFAULT;
         int index = menu.slots.indexOf(slot);
         if (index < 0) return SlotVisual.DEFAULT;
@@ -267,7 +274,7 @@ public final class SlotDataBinder {
         SlotBinding binding = bindingsByGlobalIndex.get(index);
         if (binding == null) return SlotVisual.DEFAULT;
 
-        Slot slotElement = binding.slotElement();
+        AUISlot slotElement = binding.slotElement();
         return new SlotVisual(
                 !slotElement.shouldRenderItem(),
                 slotElement.isDisabled(),
@@ -281,17 +288,17 @@ public final class SlotDataBinder {
     /**
      * 获取未绑定到菜单的展示型 Slot 元素列表。
      */
-    public List<Slot> getDisplaySlots() {
+    public List<AUISlot> getDisplaySlots() {
         return Collections.unmodifiableList(displaySlots);
     }
 
-    public Slot getBoundElement(net.minecraft.world.inventory.Slot slot) {
+    public AUISlot getBoundElement(Slot slot) {
         if (slot == null) return null;
         SlotBinding binding = bindingsByGlobalIndex.get(menu.slots.indexOf(slot));
         return binding == null ? null : binding.slotElement();
     }
 
-    public Item getBoundItem(net.minecraft.world.inventory.Slot slot) {
+    public AUIItem getBoundItem(Slot slot) {
         if (slot == null) return null;
         SlotBinding binding = bindingsByGlobalIndex.get(menu.slots.indexOf(slot));
         return binding == null ? null : binding.itemElement();
@@ -303,7 +310,7 @@ public final class SlotDataBinder {
     public void clear() {
         for (SlotBinding binding : bindingsByGlobalIndex.values()) {
             binding.slotElement().clearMenuSlotBinding();
-            binding.itemElement().clearDrivenState(Item.Source.MENU);
+            binding.itemElement().clearDrivenState(AUIItem.Source.MENU);
         }
         bindingsByGlobalIndex.clear();
         displaySlots.clear();
@@ -316,7 +323,7 @@ public final class SlotDataBinder {
         for (SlotBinding binding : bindingsByGlobalIndex.values()) {
             if (binding.globalIndex() < 0 || binding.globalIndex() >= menu.slots.size()) continue;
 
-            net.minecraft.world.inventory.Slot menuSlot = menu.slots.get(binding.globalIndex());
+            Slot menuSlot = menu.slots.get(binding.globalIndex());
             SlotItemState state = resolveDisplayState(menuSlot);
             boolean hidden = !menuSlot.isActive();
             boolean disabled = binding.slotElement().isExplicitlyDisabled();
@@ -331,7 +338,7 @@ public final class SlotDataBinder {
                     state.overlayText(),
                     hidden,
                     disabled,
-                    Item.Source.MENU
+                    AUIItem.Source.MENU
             );
         }
     }
@@ -342,7 +349,7 @@ public final class SlotDataBinder {
     public void syncBoundSlotHoverStates(double mouseX, double mouseY) {
         Position documentMouse = documentPositionAt(mouseX, mouseY);
         for (SlotBinding binding : bindingsByGlobalIndex.values()) {
-            Slot slotElement = binding.slotElement();
+            AUISlot slotElement = binding.slotElement();
             boolean hovered = documentMouse != null
                     && slotElement.canOperateBoundMenuSlot()
                     && slotElement.containsSlotPoint(documentMouse.x, documentMouse.y);
@@ -372,7 +379,7 @@ public final class SlotDataBinder {
         return "c0";
     }
 
-    private SlotItemState resolveDisplayState(net.minecraft.world.inventory.Slot menuSlot) {
+    private SlotItemState resolveDisplayState(Slot menuSlot) {
         SlotItemState state = displayStateResolver.resolve(menuSlot);
         return state == null ? new SlotItemState(menuSlot.getItem(), null, false) : state;
     }
@@ -397,11 +404,11 @@ public final class SlotDataBinder {
         public static final SlotVisual DEFAULT = new SlotVisual(false, false, true, 16, 1.0F, 0);
     }
 
-    private record SlotBinding(Slot slotElement, Item itemElement, int globalIndex, int localIndex) {
+    private record SlotBinding(AUISlot slotElement, AUIItem itemElement, int globalIndex, int localIndex) {
     }
 
     @FunctionalInterface
     public interface DisplayStateResolver {
-        SlotItemState resolve(net.minecraft.world.inventory.Slot slot);
+        SlotItemState resolve(Slot slot);
     }
 }

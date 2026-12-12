@@ -2,9 +2,11 @@ package com.sighs.apricityui.dom.expander;
 
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.dom.SlotContentRules;
-import com.sighs.apricityui.element.Item;
-import com.sighs.apricityui.element.Recipe;
-import com.sighs.apricityui.element.Slot;
+import com.sighs.apricityui.element.AUIItem;
+import com.sighs.apricityui.element.AUIRecipe;
+import com.sighs.apricityui.element.AUISlot;
+import com.sighs.apricityui.element.AUIIngredient;
+
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.render.Drawer;
@@ -17,7 +19,9 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RecipesUpdatedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -33,12 +37,12 @@ public final class RecipeExpander {
         if (document == null) return;
         ArrayList<Element> snapshot = new ArrayList<>(document.getElements());
         for (Element element : snapshot) {
-            if (!(element instanceof Recipe recipe)) continue;
+            if (!(element instanceof AUIRecipe recipe)) continue;
             recipe.previewState.update(recipe, System.nanoTime() / 1_000_000L, true);
         }
     }
 
-    private static void renderPreview(Recipe recipe, RecipeResolver.DeclaredType type,
+    private static void renderPreview(AUIRecipe recipe, RecipeResolver.DeclaredType type,
                                       RecipeResolver.ResolveResult preview, String message) {
         boolean changed = recipe.clearGeneratedRecipeSlots();
         changed |= setAttributeIfChanged(recipe, "data-recipe-type", type == null ? "" : type.id());
@@ -86,12 +90,12 @@ public final class RecipeExpander {
 
     private static void appendPreviewSlot(
             Document document,
-            Recipe recipe,
+            AUIRecipe recipe,
             RecipeResolver.PreviewEntry entry,
             int roleIndex
     ) {
         if (entry == null) return;
-        Slot slot = new Slot(document);
+        AUISlot slot = new AUISlot(document);
         String roleName = entry.role().name().toLowerCase(Locale.ROOT);
         slot.applyRecipeSlotMeta(
                 buildPreviewSlotClassName(entry.role()),
@@ -108,18 +112,18 @@ public final class RecipeExpander {
         recipe.append(slot);
     }
 
-    private static void appendPreviewContent(Document document, Slot slot, RecipeResolver.PreviewEntry entry) {
+    private static void appendPreviewContent(Document document, AUISlot slot, RecipeResolver.PreviewEntry entry) {
         String expression = entry.slotExpression() == null ? "minecraft:air" : entry.slotExpression();
         if (usesIngredientContent(entry)) {
-            com.sighs.apricityui.element.Ingredient ingredient =
-                    new com.sighs.apricityui.element.Ingredient(document);
+            AUIIngredient ingredient =
+                    new AUIIngredient(document);
             ingredient.setTextContent(expression);
             SlotContentRules.ensureControlledItem(ingredient);
             slot.appendChild(ingredient);
             return;
         }
 
-        Item item = new Item(document);
+        AUIItem item = new AUIItem(document);
         item.setTextContent(expression);
         slot.appendChild(item);
     }
@@ -129,7 +133,7 @@ public final class RecipeExpander {
                 && !"minecraft:air".equals(ItemStackExpressionCompiler.normalize(entry.slotExpression()));
     }
 
-    private static boolean setAttributeIfChanged(Recipe recipe, String key, String value) {
+    private static boolean setAttributeIfChanged(AUIRecipe recipe, String key, String value) {
         String normalized = value == null ? "" : value;
         if (Objects.equals(recipe.getAttribute(key), normalized)) return false;
         recipe.setAttribute(key, normalized);
@@ -151,7 +155,7 @@ public final class RecipeExpander {
             invalidated = true;
         }
 
-        public void update(Recipe recipe, long now, boolean force) {
+        public void update(AUIRecipe recipe, long now, boolean force) {
             Minecraft minecraft = Minecraft.getInstance();
             Object currentLevel = minecraft == null ? null : minecraft.level;
             String currentExpression = recipe.getOutputItemExpression();
@@ -214,9 +218,6 @@ public final class RecipeExpander {
                 };
         private static volatile long revision;
         private static Object cachedLevel;
-        private RecipeResolver() {
-        }
-
         public static synchronized ResolveBatch resolve(ResourceLocation outputItemId, DeclaredType declaredType) {
             Minecraft minecraft = Minecraft.getInstance();
             if (minecraft == null || minecraft.level == null) {
@@ -243,7 +244,7 @@ public final class RecipeExpander {
         }
 
         private static ResolveBatch findPreviews(
-                Collection<net.minecraft.world.item.crafting.Recipe<?>> recipes,
+                Collection<Recipe<?>> recipes,
                 RegistryAccess registryAccess, ResourceLocation outputItemId, DeclaredType declaredType) {
             ArrayList<ResolveResult> previews = new ArrayList<>();
             recipes.stream().filter(declaredType::matches)
@@ -258,7 +259,7 @@ public final class RecipeExpander {
                     : new ResolveBatch(List.copyOf(previews), "");
         }
 
-        private static ResolveResult buildPreview(net.minecraft.world.item.crafting.Recipe<?> recipe, DeclaredType declaredType, RegistryAccess registryAccess) {
+        private static ResolveResult buildPreview(Recipe<?> recipe, DeclaredType declaredType, RegistryAccess registryAccess) {
             ArrayList<PreviewEntry> absoluteEntries = new ArrayList<>();
             LayoutKind layoutKind = declaredType.layoutKind();
 
@@ -392,7 +393,7 @@ public final class RecipeExpander {
         }
 
         private static void buildFallbackEntries(
-                net.minecraft.world.item.crafting.Recipe<?> recipe,
+                Recipe<?> recipe,
                 List<PreviewEntry> output,
                 RegistryAccess registryAccess
         ) {
@@ -496,55 +497,55 @@ public final class RecipeExpander {
         public enum DeclaredType {
             CRAFTING_SHAPED("crafting_shaped", LayoutKind.CRAFTING_SHAPED) {
                 @Override
-                boolean matches(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+                boolean matches(Recipe<?> recipe) {
                     return recipe instanceof ShapedRecipe;
                 }
             },
             CRAFTING_SHAPELESS("crafting_shapeless", LayoutKind.CRAFTING_SHAPELESS) {
                 @Override
-                boolean matches(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+                boolean matches(Recipe<?> recipe) {
                     return recipe instanceof CraftingRecipe && !(recipe instanceof ShapedRecipe);
                 }
             },
             SMELTING("smelting", LayoutKind.SMELTING_FAMILY) {
                 @Override
-                boolean matches(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+                boolean matches(Recipe<?> recipe) {
                     return recipe instanceof AbstractCookingRecipe && recipe.getType() == RecipeType.SMELTING;
                 }
             },
             BLASTING("blasting", LayoutKind.SMELTING_FAMILY) {
                 @Override
-                boolean matches(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+                boolean matches(Recipe<?> recipe) {
                     return recipe instanceof AbstractCookingRecipe && recipe.getType() == RecipeType.BLASTING;
                 }
             },
             SMOKING("smoking", LayoutKind.SMELTING_FAMILY) {
                 @Override
-                boolean matches(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+                boolean matches(Recipe<?> recipe) {
                     return recipe instanceof AbstractCookingRecipe && recipe.getType() == RecipeType.SMOKING;
                 }
             },
             CAMPFIRE_COOKING("campfire_cooking", LayoutKind.SMELTING_FAMILY) {
                 @Override
-                boolean matches(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+                boolean matches(Recipe<?> recipe) {
                     return recipe instanceof AbstractCookingRecipe && recipe.getType() == RecipeType.CAMPFIRE_COOKING;
                 }
             },
             STONECUTTING("stonecutting", LayoutKind.STONECUTTING) {
                 @Override
-                boolean matches(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+                boolean matches(Recipe<?> recipe) {
                     return recipe instanceof StonecutterRecipe;
                 }
             },
             SMITHING("smithing", LayoutKind.SMITHING) {
                 @Override
-                boolean matches(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+                boolean matches(Recipe<?> recipe) {
                     return recipe instanceof UpgradeRecipe;
                 }
             },
             FALLBACK("fallback", LayoutKind.FALLBACK) {
                 @Override
-                boolean matches(net.minecraft.world.item.crafting.Recipe<?> recipe) {
+                boolean matches(Recipe<?> recipe) {
                     return recipe != null;
                 }
             };
@@ -574,7 +575,7 @@ public final class RecipeExpander {
                 return layoutKind;
             }
 
-            abstract boolean matches(net.minecraft.world.item.crafting.Recipe<?> recipe);
+            abstract boolean matches(Recipe<?> recipe);
         }
 
         @Mod.EventBusSubscriber(modid = ApricityUI.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)

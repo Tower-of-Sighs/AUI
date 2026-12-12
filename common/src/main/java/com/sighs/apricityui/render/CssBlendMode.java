@@ -6,9 +6,6 @@ import java.util.Locale;
  * CSS Compositing and Blending Level 1 operators.
  */
 public final class CssBlendMode {
-    private CssBlendMode() {
-    }
-
     public static Mode parse(String value) {
         if (value == null) return Mode.NORMAL;
         return switch (value.trim().toLowerCase(Locale.ROOT)) {

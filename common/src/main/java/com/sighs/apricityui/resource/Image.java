@@ -3,6 +3,10 @@ package com.sighs.apricityui.resource;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.resource.async.image.DecodedImage;
+import com.sighs.apricityui.spi.AuiRenderService;
+import com.sighs.apricityui.spi.AuiResourceService;
+import com.sighs.apricityui.spi.AuiServices;
+import com.sighs.apricityui.spi.TextureKey;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
@@ -19,6 +23,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class Image {
     public static DecodedImage decode(String cacheKey, byte[] data) {
@@ -26,7 +31,7 @@ public class Image {
             ApricityUI.LOGGER.warn("[AUI Image] image data is empty path={}", cacheKey);
             return null;
         }
-        String fileName = cacheKey == null ? "" : cacheKey.toLowerCase(java.util.Locale.ROOT).split("[?#]", 2)[0];
+        String fileName = cacheKey == null ? "" : cacheKey.toLowerCase(Locale.ROOT).split("[?#]", 2)[0];
         DecodedImage decoded;
         String format;
         if (fileName.endsWith(".svg")) {
@@ -283,7 +288,7 @@ public class Image {
             int pixel = argb[i];
             abgr[i] = (pixel & 0xFF00FF00) | ((pixel >>> 16) & 0xFF) | ((pixel & 0xFF) << 16);
         }
-        com.sighs.apricityui.spi.AuiServices.render().writeImagePixels(nativeImage, 0, 0, w, h, abgr);
+        AuiServices.render().writeImagePixels(nativeImage, 0, 0, w, h, abgr);
         return nativeImage;
     }
 
@@ -444,7 +449,7 @@ public class Image {
                     }
                 }
                 int abgr = (a << 24) | (b << 16) | (g << 8) | r;
-                com.sighs.apricityui.spi.AuiServices.render().setImagePixel(image, x, y, abgr);
+                AuiServices.render().setImagePixel(image, x, y, abgr);
             }
         }
 
@@ -504,11 +509,11 @@ public class Image {
     }
 
     private static TextureInfo uploadImage(String cacheKey, NativeImage image) {
-        com.sighs.apricityui.spi.AuiRenderService render = com.sighs.apricityui.spi.AuiServices.render();
-        com.sighs.apricityui.spi.AuiResourceService resources = com.sighs.apricityui.spi.AuiServices.resources();
+        AuiRenderService render = AuiServices.render();
+        AuiResourceService resources = AuiServices.resources();
         Object texture = render.createDynamicTexture(cacheKey, image, false);
         render.uploadTextureRegion(texture, image, 0, 0, image.getWidth(), image.getHeight(), false);
-        com.sighs.apricityui.spi.TextureKey key = resources.locationOf(cacheKey);
+        TextureKey key = resources.locationOf(cacheKey);
         render.registerTexture(texture, resources.textureLocation(key));
         return new TextureInfo(texture, cacheKey, image.getWidth(), image.getHeight());
     }
@@ -579,8 +584,8 @@ public class Image {
         @Override
         public void destroy() {
             Object texture = this.texture;
-            com.sighs.apricityui.spi.AuiServices.render().recordRenderCall(() ->
-                    com.sighs.apricityui.spi.AuiServices.render().closeTexture(texture));
+            AuiServices.render().recordRenderCall(() ->
+                    AuiServices.render().closeTexture(texture));
         }
     }
 
@@ -638,8 +643,8 @@ public class Image {
         public void destroy() {
             for (Frame frame : frames) {
                 Object texture = frame.texture();
-                com.sighs.apricityui.spi.AuiServices.render().recordRenderCall(() ->
-                        com.sighs.apricityui.spi.AuiServices.render().closeTexture(texture));
+                AuiServices.render().recordRenderCall(() ->
+                        AuiServices.render().closeTexture(texture));
             }
         }
 

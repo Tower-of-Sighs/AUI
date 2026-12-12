@@ -3,6 +3,8 @@ package com.sighs.apricityui.neoforge;
 import com.sighs.apricityui.registry.Keybindings;
 import com.sighs.apricityui.spi.AuiKeyService;
 import com.sighs.apricityui.spi.PhysicalKeyState;
+import net.minecraft.client.KeyMapping;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Forge implementation of {@link AuiKeyService}, backed by the loader's
@@ -11,15 +13,12 @@ import com.sighs.apricityui.spi.PhysicalKeyState;
 public final class KeyService implements AuiKeyService {
     public static final KeyService INSTANCE = new KeyService();
 
-    private KeyService() {
-    }
-
-    private static int keyCodeOrUnknown(net.minecraft.client.KeyMapping mapping) {
+    private static int keyCodeOrUnknown(KeyMapping mapping) {
         int value = mapping.getKey().getValue();
         // An unbound KeyMapping reports GLFW_KEY_UNKNOWN (-1). Return the same
         // sentinel as the headless AuiKeyService so shortcut comparisons never
         // match a real key code.
-        return value == org.lwjgl.glfw.GLFW.GLFW_KEY_UNKNOWN ? -1 : value;
+        return value == GLFW.GLFW_KEY_UNKNOWN ? -1 : value;
     }
 
     // 按住释放鼠标直接读物理按键（GLFW），不走 KeyMapping.isDown() 的 Minecraft

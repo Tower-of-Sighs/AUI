@@ -21,9 +21,6 @@ import javax.imageio.ImageIO;
 public final class CanvasImageSupport {
     private static final Set<String> REPORTED = ConcurrentHashMap.newKeySet();
 
-    private CanvasImageSupport() {
-    }
-
     private static void warnOnce(String key, String message, Object... args) {
         if (REPORTED.add(key)) {
             ApricityUI.LOGGER.warn(message, args);

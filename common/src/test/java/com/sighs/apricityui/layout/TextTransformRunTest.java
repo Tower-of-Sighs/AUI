@@ -1,8 +1,11 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -12,7 +15,7 @@ class TextTransformRunTest {
         Document document = TestDocumentFactory.createDocument();
         Element element = document.createElement("div");
         element.setAttribute("style", "width:500px;" + style);
-        element.appendChild(new com.sighs.apricityui.dom.TextNode(document, text));
+        element.appendChild(new TextNode(document, text));
         document.body.appendChild(element);
         return element;
     }
@@ -64,7 +67,7 @@ class TextTransformRunTest {
         Element element = element("text-transform:uppercase;", "Token");
         var layout = TextFlowGeometry.of(element);
         assertEquals("TOKEN", layout.leaf().get(0).content());
-        org.junit.jupiter.api.Assertions.assertSame(layout, TextFlowGeometry.of(element));
+        Assertions.assertSame(layout, TextFlowGeometry.of(element));
         assertEquals("Token", element.getTextContent());
     }
 
@@ -72,10 +75,10 @@ class TextTransformRunTest {
     void changingTransformInvalidatesTextAndRunCaches() {
         Element element = element("text-transform:none;", "Token");
         element.document.commitRenderState();
-        assertEquals("Token", com.sighs.apricityui.style.Text.of(element).content);
+        assertEquals("Token", Text.of(element).content);
         element.setAttribute("style", "width:500px;text-transform:uppercase;");
         element.document.commitRenderState();
-        assertEquals("TOKEN", com.sighs.apricityui.style.Text.of(element).content);
+        assertEquals("TOKEN", Text.of(element).content);
         assertEquals("TOKEN", NormalFlow.computeTextRuns(element).get(0).text().content);
     }
 

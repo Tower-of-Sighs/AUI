@@ -3,19 +3,23 @@ package com.sighs.apricityui.render;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricityui.spi.AuiClientService;
 import com.sighs.apricityui.spi.AuiRenderService;
 import com.sighs.apricityui.spi.AuiServices;
+import com.sighs.apricityui.spi.FboHandle;
 import com.sighs.apricityui.spi.MeshBuilder;
 import com.sighs.apricityui.style.StyleFrameCache;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -76,8 +80,8 @@ class OpacityFilterRenderStateTest {
     private static final class FboTrace {
         final List<Object> bound = new ArrayList<>();       // bindWrite 目标序列（离屏句柄）
         final List<Integer> depthOverTime = new ArrayList<>(); // 每次绑定时的离屏深度
-        final com.sighs.apricityui.spi.FboHandle mainTarget =
-                com.sighs.apricityui.spi.FboHandle.of(new Object(), 800, 600);
+        final FboHandle mainTarget =
+                FboHandle.of(new Object(), 800, 600);
         int offscreenCreated;
         int depth = 0;
         int maxDepth = 0;
@@ -85,10 +89,10 @@ class OpacityFilterRenderStateTest {
         /** 每次刷新加载器共享顶点缓冲时，当前绑定的目标（默认字体文本落地的去处）。 */
         final List<Object> sharedFlushTargets = new ArrayList<>();
 
-        static com.sighs.apricityui.spi.AuiClientService client() {
-            return (com.sighs.apricityui.spi.AuiClientService) Proxy.newProxyInstance(
-                    com.sighs.apricityui.spi.AuiClientService.class.getClassLoader(),
-                    new Class<?>[]{com.sighs.apricityui.spi.AuiClientService.class},
+        static AuiClientService client() {
+            return (AuiClientService) Proxy.newProxyInstance(
+                    AuiClientService.class.getClassLoader(),
+                    new Class<?>[]{AuiClientService.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "getWindowWidth", "getWindowHeight" -> 800.0d;
                         case "getScaledWidth", "getScaledHeight" -> 800;
@@ -112,13 +116,13 @@ class OpacityFilterRenderStateTest {
                     (proxy, method, args) -> switch (method.getName()) {
                         case "createOffscreenTarget" -> {
                             offscreenCreated++;
-                            yield com.sighs.apricityui.spi.FboHandle.of(
+                            yield FboHandle.of(
                                     new Object(), (int) args[0], (int) args[1]);
                         }
                         case "getMainRenderTarget" -> mainTarget;
                         case "bindWrite" -> {
-                            com.sighs.apricityui.spi.FboHandle target =
-                                    (com.sighs.apricityui.spi.FboHandle) args[0];
+                            FboHandle target =
+                                    (FboHandle) args[0];
                             bound.add(target);
                             yield null;
                         }
@@ -165,7 +169,7 @@ class OpacityFilterRenderStateTest {
 
     /** 同上，并在每个节点渲染完成后回调（用于观察该节点所在的离屏合成层）。 */
     private static void walk(Document document, Object poseStack,
-                             java.util.function.Consumer<RenderNode> observer) {
+                             Consumer<RenderNode> observer) {
         Element skippedSubtree = null;
         Set<Element> enteredSubtrees = new HashSet<>();
         for (RenderNode node : document.getPaintList()) {
@@ -256,9 +260,9 @@ class OpacityFilterRenderStateTest {
     /** 反射读取 FilterRenderer 的离屏合成栈深度（同包，避免为测试改动生产代码）。 */
     private static int offscreenDepth() {
         try {
-            java.lang.reflect.Field f = FilterRenderer.class.getDeclaredField("fboStack");
+            Field f = FilterRenderer.class.getDeclaredField("fboStack");
             f.setAccessible(true);
-            return ((java.util.List<?>) f.get(null)).size();
+            return ((List<?>) f.get(null)).size();
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }
@@ -268,7 +272,7 @@ class OpacityFilterRenderStateTest {
     void compositingPassesBindAndReleaseTheirOffscreenTargetOnEveryFrame() {
         Document document = buildReproDocument();
         AuiRenderService previous = AuiServices.render();
-        com.sighs.apricityui.spi.AuiClientService previousClient = AuiServices.client();
+        AuiClientService previousClient = AuiServices.client();
         AuiServices.setRender(new FboTrace().install());
         AuiServices.setClient(FboTrace.client());
         try {
@@ -299,7 +303,7 @@ class OpacityFilterRenderStateTest {
     void plainCardNeverEntersTheOffscreenPath() {
         Document document = buildReproDocument();
         AuiRenderService previous = AuiServices.render();
-        com.sighs.apricityui.spi.AuiClientService previousClient = AuiServices.client();
+        AuiClientService previousClient = AuiServices.client();
         AuiServices.setRender(new FboTrace().install());
         AuiServices.setClient(FboTrace.client());
         try {
@@ -324,7 +328,7 @@ class OpacityFilterRenderStateTest {
     void compositingLayerFlushesSharedVertexBufferBeforeItIsComposited() {
         Document document = buildReproDocument();
         AuiRenderService previous = AuiServices.render();
-        com.sighs.apricityui.spi.AuiClientService previousClient = AuiServices.client();
+        AuiClientService previousClient = AuiServices.client();
         FboTrace trace = new FboTrace();
         AuiServices.setRender(trace.install());
         AuiServices.setClient(FboTrace.client());

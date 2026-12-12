@@ -4,10 +4,20 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.client.gui.ApricityGuiLayers;
 import com.sighs.apricityui.dev.DevTools;
 import com.sighs.apricityui.dev.ResourceManager;
+import com.sighs.apricityui.dev.debug.ExternalDebugServer;
+import com.sighs.apricityui.event.KeyEvent;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.loader.ClientLoaderForge;
+import com.sighs.apricityui.neoforge.FeatureRenderBridge;
+import com.sighs.apricityui.neoforge.ItemRenderService;
+import com.sighs.apricityui.render.FrameTimingHud;
+import com.sighs.apricityui.render.OutputTargets;
+import com.sighs.apricityui.screen.AuiLinkedScreen;
+import com.sighs.apricityui.spi.PhysicalKeyState;
 import com.sighs.apricityui.task.FrameScheduler;
 import com.sighs.apricityui.task.MouseMoveEngine;
 import com.sighs.apricityui.render.Operation;
@@ -17,6 +27,7 @@ import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.style.Text;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.StringUtil;
 import net.minecraft.client.Minecraft;
@@ -36,10 +47,12 @@ import org.lwjgl.sdl.SDLMouse;
 import org.lwjgl.sdl.SDLScancode;
 import org.lwjgl.system.MemoryStack;
 
+import java.awt.Canvas;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
 
 import com.sighs.apricityui.config.ApricityUIConfig;
+import com.sighs.apricityui.ui.Tooltip;
 import com.sighs.apricityui.world.WorldWindow;
 
 @EventBusSubscriber(modid = ApricityUI.MODID, value = Dist.CLIENT)
@@ -157,7 +170,7 @@ public class Client {
     @SubscribeEvent
     public static void updateTooltipPosition(ScreenEvent.Render.Pre event) {
         Position mousePosition = new Position(event.getMouseX(), event.getMouseY());
-        com.sighs.apricityui.ui.Tooltip.moveActiveFromScreen(mousePosition);
+        Tooltip.moveActiveFromScreen(mousePosition);
         DevTools.handleInspectMouseMove(mousePosition);
     }
 
@@ -180,7 +193,7 @@ public class Client {
                 action,
                 event.getModifiers(),
                 action == InputConstants.REPEAT,
-                com.sighs.apricityui.event.KeyEvent.Source.INPUT_EVENT
+                KeyEvent.Source.INPUT_EVENT
         );
 //        if (canceled) event.setCanceled(true);
     }
@@ -198,7 +211,7 @@ public class Client {
                 action,
                 event.getModifiers(),
                 false,
-                com.sighs.apricityui.event.KeyEvent.Source.SCREEN_EVENT
+                KeyEvent.Source.SCREEN_EVENT
         );
         if (canceled) event.setCanceled(true);
     }
@@ -266,7 +279,7 @@ public class Client {
                 action,
                 event.getModifiers(),
                 false,
-                com.sighs.apricityui.event.KeyEvent.Source.SCREEN_EVENT
+                KeyEvent.Source.SCREEN_EVENT
         );
     }
 
@@ -278,17 +291,17 @@ public class Client {
      */
     @SubscribeEvent
     public static void drawScreen(ScreenEvent.Render.Post event) {
-        com.sighs.apricityui.render.FrameTimingHud.beginFrame();
+        FrameTimingHud.beginFrame();
         try {
             // AuiLinkedScreens submit the UI PIP state during extraction so
             // frame-local floating items join the same document pass. Other
             // screens submit the normal document state here.
-            if (!(Minecraft.getInstance().gui.screen() instanceof com.sighs.apricityui.screen.AuiLinkedScreen)) {
-                com.sighs.apricityui.client.gui.ApricityGuiLayers.submitUi(event.getGuiGraphics());
+            if (!(Minecraft.getInstance().gui.screen() instanceof AuiLinkedScreen)) {
+                ApricityGuiLayers.submitUi(event.getGuiGraphics());
             }
-            com.sighs.apricityui.client.gui.ApricityGuiLayers.submitCursor(event.getGuiGraphics());
+            ApricityGuiLayers.submitCursor(event.getGuiGraphics());
         } finally {
-            com.sighs.apricityui.render.FrameTimingHud.endFrame();
+            FrameTimingHud.endFrame();
             drawFrameTimingHud(event.getGuiGraphics());
         }
     }
@@ -297,11 +310,11 @@ public class Client {
     public static void tick(ClientTickEvent.Pre event) {
         CursorReleaseController.tick();
         ClientRuntimeSelfTest.tick();
-        com.sighs.apricityui.loader.ClientLoaderForge.tickTemplateScanRetry();
+        ClientLoaderForge.tickTemplateScanRetry();
         if (ApricityUIConfig.consumeClientReloadPending()) {
-            com.sighs.apricityui.dev.debug.ExternalDebugServer.reconcileConfiguration();
+            ExternalDebugServer.reconcileConfiguration();
         }
-        com.sighs.apricityui.dev.debug.ExternalDebugServer.tick();
+        ExternalDebugServer.tick();
         FrameScheduler.tick();
         DebugReloadWatcher.tick();
         DevTools.drainLogs();
@@ -403,7 +416,7 @@ public class Client {
             Minecraft minecraft = Minecraft.getInstance();
             Window window = minecraft.getWindow();
             if (window == null || window.handle() == 0L) return false;
-            return com.sighs.apricityui.spi.PhysicalKeyState.isDown(InputConstants.getKey(keyName));
+            return PhysicalKeyState.isDown(InputConstants.getKey(keyName));
         } catch (RuntimeException | LinkageError e) {
             // Unknown names throw IllegalArgumentException; SDL state reads are
             // only safe on the main thread.
@@ -440,7 +453,7 @@ public class Client {
             if (bold) fontStyle |= java.awt.Font.BOLD;
             if (oblique) fontStyle |= java.awt.Font.ITALIC;
             java.awt.Font fallbackFont = new java.awt.Font("Microsoft YaHei", fontStyle, 16);
-            int width = new java.awt.Canvas().getFontMetrics(fallbackFont).stringWidth(text == null ? "" : text);
+            int width = new Canvas().getFontMetrics(fallbackFont).stringWidth(text == null ? "" : text);
             return (int) Math.ceil(width + stroke);
         }
         if (!bold && !oblique) return (int) Math.ceil(minecraft.font.width(text) + stroke);
@@ -454,8 +467,8 @@ public class Client {
     public static void drawDefaultFont(PoseStack poseStack, Text text, String content, Position position) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft == null || minecraft.font == null) return;
-        com.sighs.apricityui.neoforge.ItemRenderService.submitImmediately(
-                com.sighs.apricityui.render.OutputTargets.currentTarget(),
+        ItemRenderService.submitImmediately(
+                OutputTargets.currentTarget(),
                 immediate -> submitDefaultFont(immediate, poseStack, text, content, position));
     }
 
@@ -481,12 +494,12 @@ public class Client {
                     for (int oy = -stroke; oy <= stroke; oy++) {
                         if (ox == 0 && oy == 0) continue;
                         if (ox * ox + oy * oy > stroke * stroke) continue;
-                        com.sighs.apricityui.neoforge.FeatureRenderBridge.submitText(
+                        FeatureRenderBridge.submitText(
                                 collector, poseStack, font, sequence, ox, oy, strokeColor, false);
                     }
                 }
             }
-            com.sighs.apricityui.neoforge.FeatureRenderBridge.submitText(
+            FeatureRenderBridge.submitText(
                     collector, poseStack, font, sequence, 0, 0, text.color.getValue(), false);
         } finally {
             poseStack.popPose();
@@ -500,9 +513,9 @@ public class Client {
     /**
      * Draws the frame-timing HUD overlay, if enabled.
      */
-    public static void drawFrameTimingHud(net.minecraft.client.gui.GuiGraphicsExtractor guiGraphics) {
-        if (guiGraphics == null || !com.sighs.apricityui.render.FrameTimingHud.isEnabled()) return;
-        String text = com.sighs.apricityui.render.FrameTimingHud.frameStatsText();
+    public static void drawFrameTimingHud(GuiGraphicsExtractor guiGraphics) {
+        if (guiGraphics == null || !FrameTimingHud.isEnabled()) return;
+        String text = FrameTimingHud.frameStatsText();
         if (text == null) return;
         Minecraft minecraft = Minecraft.getInstance();
         int width = minecraft.font.width(text) + 8;

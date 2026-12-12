@@ -17,9 +17,6 @@ import java.lang.reflect.Modifier;
  * tests are written against the modern form, so every call goes through this helper.</p>
  */
 final class RhinoTestSupport {
-    private RhinoTestSupport() {
-    }
-
     static Context enterContext() {
         try {
             Method legacyEnter = Context.class.getMethod("enter");

@@ -10,6 +10,8 @@ import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.style.StyleFrameCache;
 
 import java.util.*;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.parser.CSS;
@@ -272,7 +274,7 @@ public record Transition(String name, double start, double end, double duration,
         return anyActiveTransitionMatches(element, Transition::isRectProperty);
     }
 
-    private static boolean anyActiveTransitionMatches(Element element, java.util.function.Predicate<String> predicate) {
+    private static boolean anyActiveTransitionMatches(Element element, Predicate<String> predicate) {
         if (element == null || predicate == null) return false;
         synchronized (LOCK) {
             List<Transition> transitions = workList.get(element.uuid);
@@ -775,7 +777,7 @@ public record Transition(String name, double start, double end, double duration,
         return result.toString();
     }
 
-    private static final java.util.regex.Pattern GRID_FRACTION = java.util.regex.Pattern.compile(
+    private static final Pattern GRID_FRACTION = Pattern.compile(
             "[+]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(e[+-]?[0-9]+)?fr");
 
     private static GridTrackValue parseGridValue(String token) {

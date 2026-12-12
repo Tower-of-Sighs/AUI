@@ -10,8 +10,12 @@ import com.sighs.apricityui.dom.TextNode;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 
 import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.parser.CSS;
@@ -22,8 +26,8 @@ public class Flex {
      * {@code closeWrappedRowLine → Size.box → Size.of → resolveItemUsedSize → resolveWrappedLineCrossSize}
      * 这条环。
      */
-    private static final ThreadLocal<java.util.Set<Element>> WRAPPED_LINE_CROSS_SIZE_IN_PROGRESS =
-            ThreadLocal.withInitial(java.util.HashSet::new);
+    private static final ThreadLocal<Set<Element>> WRAPPED_LINE_CROSS_SIZE_IN_PROGRESS =
+            ThreadLocal.withInitial(HashSet::new);
     public KeywordValue flexDirection;
     public KeywordValue flexWrap;
     public KeywordValue alignContent;
@@ -57,7 +61,7 @@ public class Flex {
     }
 
     private static boolean keywordEquals(KeywordValue keyword, String value) {
-        return java.util.Objects.equals(keyword.value, value);
+        return Objects.equals(keyword.value, value);
     }
 
     /**
@@ -80,7 +84,7 @@ public class Flex {
         // 行高的计算本身要读项的天然/已用尺寸，而读已用尺寸又会回到这里（closeWrappedRowLine
         // → Size.box → Size.of → resolveItemUsedSize → 本方法）。重入时返回 -1 表示
         // "这一趟拿不到"，调用方应保持项自己的内容高，不能退回容器内容高。
-        java.util.Set<Element> inProgress = WRAPPED_LINE_CROSS_SIZE_IN_PROGRESS.get();
+        Set<Element> inProgress = WRAPPED_LINE_CROSS_SIZE_IN_PROGRESS.get();
         if (!inProgress.add(parent)) return -1;
         try {
             List<WrappedRowLine> lines = buildWrappedRowLines(parent, sortItemsByOrder(getFlowItems(parent.getRenderChildren())),
@@ -1399,7 +1403,7 @@ public class Flex {
      */
     private static boolean isBaselineKeyword(String align) {
         if (align == null) return false;
-        String value = align.trim().toLowerCase(java.util.Locale.ROOT);
+        String value = align.trim().toLowerCase(Locale.ROOT);
         return "baseline".equals(value) || "first baseline".equals(value) || "last baseline".equals(value);
     }
 
@@ -1778,7 +1782,7 @@ public class Flex {
         String raw = flex.justifyContent.value;
         if (raw == null) return flex.justifyContent;
         boolean rowMainAxis = flex.flexDirection.contains("row");
-        String normalized = switch (raw.trim().toLowerCase(java.util.Locale.ROOT)) {
+        String normalized = switch (raw.trim().toLowerCase(Locale.ROOT)) {
             case "end" -> "flex-end";
             case "start", "normal", "left" -> "flex-start";
             case "right" -> rowMainAxis ? "flex-end" : "flex-start";

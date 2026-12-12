@@ -1,5 +1,6 @@
 package com.sighs.apricityui.render;
 
+import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.render.RenderNode;
 
 import java.util.ArrayList;
@@ -187,7 +188,7 @@ public final class RenderQueue {
         return globalDirtyMask;
     }
 
-    public Element hitTest(com.sighs.apricityui.layout.Position position) {
+    public Element hitTest(Position position) {
         return hitTestCache.hitTest(position, paintList);
     }
 

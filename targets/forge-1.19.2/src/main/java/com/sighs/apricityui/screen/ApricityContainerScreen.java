@@ -1,13 +1,17 @@
 package com.sighs.apricityui.screen;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.sighs.apricityui.dev.resource.ResourcePreviewDialog;
 import com.sighs.apricityui.dom.SlotContentRules;
-import com.sighs.apricityui.element.Item;
+import com.sighs.apricityui.element.AUIItem;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.network.client.ApricityClientNetwork;
 import com.sighs.apricityui.screen.AuiLinkedScreen;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.element.MinecraftElement;
+import com.sighs.apricityui.element.AUISlot;
+
 import com.sighs.apricityui.screen.SlotDataBinder;
 import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.DocumentLayerOrder;
@@ -19,10 +23,13 @@ import com.sighs.apricityui.style.Cursor;
 import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
@@ -73,27 +80,27 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         return slotBinder.findSlotIndexAt(mouseX, mouseY, leftPos, topPos);
     }
 
-    public boolean isSlotPointerInteractable(net.minecraft.world.inventory.Slot slot) {
+    public boolean isSlotPointerInteractable(Slot slot) {
         if (slotBinder == null) return false;
         return slotBinder.isSlotPointerInteractable(slot);
     }
 
-    public boolean isSlotBound(net.minecraft.world.inventory.Slot slot) {
+    public boolean isSlotBound(Slot slot) {
         return slotBinder != null && slotBinder.isSlotBound(slot);
     }
 
-    public boolean isBoundElementHovered(net.minecraft.world.inventory.Slot slot, double mouseX, double mouseY) {
+    public boolean isBoundElementHovered(Slot slot, double mouseX, double mouseY) {
         return slotBinder != null && slotBinder.isBoundElementHovered(slot, mouseX, mouseY);
     }
 
-    public boolean pruneInvalidQuickCraftSlot(net.minecraft.world.inventory.Slot slot) {
+    public boolean pruneInvalidQuickCraftSlot(Slot slot) {
         if (!isQuickCrafting || quickCraftSlots == null || quickCraftSlots.size() <= 1 || !quickCraftSlots.contains(slot)) {
             return false;
         }
 
         ItemStack carried = menu.getCarried();
         if (carried.isEmpty()
-                || (net.minecraft.world.inventory.AbstractContainerMenu.canItemQuickReplace(slot, carried, true)
+                || (AbstractContainerMenu.canItemQuickReplace(slot, carried, true)
                 && menu.canDragTo(slot))) {
             return false;
         }
@@ -109,12 +116,12 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         int screenX = relativeX + leftPos;
         int screenY = relativeY + topPos;
         ItemStack snapshot = stack.copy();
-        com.sighs.apricityui.layout.Position position = linkedDocument.screenToDocumentPosition(
-                new com.sighs.apricityui.layout.Position(screenX, screenY)
+        Position position = linkedDocument.screenToDocumentPosition(
+                new Position(screenX, screenY)
         );
         int decorationScreenOffset = draggingItem.isEmpty() ? 0 : -8;
-        com.sighs.apricityui.layout.Position decorationPosition = linkedDocument.screenToDocumentPosition(
-                new com.sighs.apricityui.layout.Position(screenX, screenY + decorationScreenOffset)
+        Position decorationPosition = linkedDocument.screenToDocumentPosition(
+                new Position(screenX, screenY + decorationScreenOffset)
         );
         floatingItemNodes.add(RenderNode.ItemNode.positioned(
                 () -> snapshot,
@@ -150,7 +157,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
             slotBinder = new SlotDataBinder(menu);
             slotBinder.setDisplayStateResolver(this::resolveMenuSlotDisplayState);
             slotBinder.bindSlotsFromDocument(linkedDocument);
-            com.sighs.apricityui.network.client.ApricityClientNetwork.resolveSlotFilters(
+            ApricityClientNetwork.resolveSlotFilters(
                     slotBinder.resolveSlotFilters(linkedDocument, menu.containerId)
             );
         }
@@ -204,7 +211,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
                 if (slotBinder.shouldRebindSlotsFromDom(linkedDocument)) {
                     slotBinder.bindSlotsFromDocument(linkedDocument);
                     slotBinder.syncAllSlotPositions(linkedDocument, leftPos, topPos, true);
-                    com.sighs.apricityui.network.client.ApricityClientNetwork.resolveSlotFilters(
+                    ApricityClientNetwork.resolveSlotFilters(
                             slotBinder.resolveSlotFilters(linkedDocument, menu.containerId)
                     );
                 } else {
@@ -216,7 +223,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
 
             super.render(poseStack, mouseX, mouseY, partialTick);
             drawLinkedDocument(poseStack);
-            com.sighs.apricityui.dev.resource.ResourcePreviewDialog.draw(poseStack, linkedDocument);
+            ResourcePreviewDialog.draw(poseStack, linkedDocument);
             drawSlotHoverTooltipByElement(poseStack, mouseX, mouseY);
             Base.drawPersistentScreenDocuments(poseStack, linkedDocument);
             Minecraft.getInstance().renderBuffers().bufferSource().endBatch();
@@ -253,7 +260,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    private SlotDataBinder.SlotItemState resolveMenuSlotDisplayState(net.minecraft.world.inventory.Slot slot) {
+    private SlotDataBinder.SlotItemState resolveMenuSlotDisplayState(Slot slot) {
         if (slot == null || !slot.isActive()) {
             return new SlotDataBinder.SlotItemState(ItemStack.EMPTY, null, false);
         }
@@ -276,7 +283,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         if (quickCraftSlots.size() <= 1) {
             return new SlotDataBinder.SlotItemState(ItemStack.EMPTY, null, false);
         }
-        if (!net.minecraft.world.inventory.AbstractContainerMenu.canItemQuickReplace(slot, carried, true)
+        if (!AbstractContainerMenu.canItemQuickReplace(slot, carried, true)
                 || !menu.canDragTo(slot)) {
             return new SlotDataBinder.SlotItemState(renderStack, null, false);
         }
@@ -284,7 +291,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         // 1.19.2 只有就地改写数量的 getQuickCraftSlotCount(slots, type, stack, amount)，
         // 在副本上跑一遍再取数量，等价于 1.20.1 的 getQuickCraftPlaceCount。
         ItemStack quickCraftProbe = carried.copy();
-        net.minecraft.world.inventory.AbstractContainerMenu.getQuickCraftSlotCount(
+        AbstractContainerMenu.getQuickCraftSlotCount(
                 quickCraftSlots,
                 quickCraftingType,
                 quickCraftProbe,
@@ -297,7 +304,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         String overlayText = null;
         if (placeCount > maxStackSize) {
             placeCount = maxStackSize;
-            overlayText = net.minecraft.ChatFormatting.YELLOW + String.valueOf(maxStackSize);
+            overlayText = ChatFormatting.YELLOW + String.valueOf(maxStackSize);
         }
         return new SlotDataBinder.SlotItemState(copyWithCount(carried, placeCount), overlayText, true);
     }
@@ -313,7 +320,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         List<Element> elements = linkedDocument.getElements();
         for (int index = elements.size() - 1; index >= 0; index--) {
             Element element = elements.get(index);
-            if (!(element instanceof com.sighs.apricityui.element.Slot slot)) continue;
+            if (!(element instanceof AUISlot slot)) continue;
             if (!Interaction.isDisplayed(slot)
                     || !slot.isVisible
                     || !slot.canShowItemTooltip()
@@ -321,7 +328,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
                 continue;
             }
 
-            Item item = SlotContentRules.getDisplayItem(slot);
+            AUIItem item = SlotContentRules.getDisplayItem(slot);
             ItemStack stack = item == null ? ItemStack.EMPTY : item.getTooltipStack();
             if (stack.isEmpty()) continue;
             Base.drawFlatTooltip(poseStack, () -> item.renderTooltip(poseStack, mouseX, mouseY));
@@ -332,7 +339,7 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
         for (int index = elements.size() - 1; index >= 0; index--) {
             Element element = elements.get(index);
             if (!(element instanceof MinecraftElement minecraftElement)
-                    || element instanceof com.sighs.apricityui.element.Slot
+                    || element instanceof AUISlot
                     || !minecraftElement.isHover) {
                 continue;
             }
@@ -345,9 +352,9 @@ public class ApricityContainerScreen<M extends ApricityContainerMenu> extends Ab
 
         // 若原版已经算出 hoveredSlot，绑定槽仍从对应 DOM Slot 的统一状态读取。
         if (hoveredSlot != null && hoveredSlot.isActive()) {
-            com.sighs.apricityui.element.Slot boundElement =
+            AUISlot boundElement =
                     slotBinder == null ? null : slotBinder.getBoundElement(hoveredSlot);
-            Item boundItem = slotBinder == null ? null : slotBinder.getBoundItem(hoveredSlot);
+            AUIItem boundItem = slotBinder == null ? null : slotBinder.getBoundItem(hoveredSlot);
             if (boundElement != null && boundElement.canShowItemTooltip() && boundItem != null) {
                 ItemStack stack = boundItem.getTooltipStack();
                 if (!stack.isEmpty()) {

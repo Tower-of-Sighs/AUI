@@ -26,9 +26,6 @@ import java.nio.FloatBuffer;
  * main-thread APIs — callers on other threads keep their existing guards.</p>
  */
 public final class PhysicalKeyState {
-    private PhysicalKeyState() {
-    }
-
     /**
      * @param key a binding's key as reported by the loader's {@code KeyMapping}
      * @return whether that key is physically held right now; a {@code null} or

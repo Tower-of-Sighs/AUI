@@ -1,10 +1,16 @@
 package com.sighs.apricityui.resource;
 
+import com.sighs.apricityui.resource.Font;
 import org.junit.jupiter.api.Test;
 
+import java.awt.font.FontRenderContext;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import com.sighs.apricityui.render.FontDrawer;
+import com.sighs.apricityui.render.GlyphCache;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -69,12 +75,12 @@ class FontRegistrationCacheTest {
 
     @Test
     void decodingOffThreadDoesNotPublishToGlobalFontTable() throws Exception {
-        byte[] bytes = java.nio.file.Files.readAllBytes(ORE_FONT);
+        byte[] bytes = Files.readAllBytes(ORE_FONT);
         String family = "DecodeOffThreadFamily";
         assertFalse(Font.isRegistered(family), "测试前提：该族尚未注册");
 
-        java.util.concurrent.atomic.AtomicReference<java.awt.Font> decoded = new java.util.concurrent.atomic.AtomicReference<>();
-        java.util.concurrent.atomic.AtomicReference<Throwable> failure = new java.util.concurrent.atomic.AtomicReference<>();
+        AtomicReference<java.awt.Font> decoded = new AtomicReference<>();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
         Thread worker = new Thread(() -> {
             try {
                 decoded.set(Font.decodeBaseFont(bytes));
@@ -89,12 +95,12 @@ class FontRegistrationCacheTest {
         assertNotNull(decoded.get());
         assertFalse(Font.isRegistered(family), "解码阶段不得写入全局字体表");
         assertTrue(decoded.get().createGlyphVector(
-                new java.awt.font.FontRenderContext(null, true, true), "A").getNumGlyphs() > 0);
+                new FontRenderContext(null, true, true), "A").getNumGlyphs() > 0);
     }
 
     @Test
     void registrationDistinguishesNewRepeatedAndReplacedFont() throws Exception {
-        byte[] bytes = java.nio.file.Files.readAllBytes(ORE_FONT);
+        byte[] bytes = Files.readAllBytes(ORE_FONT);
         java.awt.Font first = Font.decodeBaseFont(bytes);
         java.awt.Font second = Font.decodeBaseFont(bytes);
         String family = "RegistrationReportFamily";
@@ -116,25 +122,25 @@ class FontRegistrationCacheTest {
 
     @Test
     void newFontArrivalKeepsOtherFamiliesGlyphs() {
-        com.sighs.apricityui.render.GlyphCache.clear();
+        GlyphCache.clear();
         java.awt.Font keep = new java.awt.Font("Dialog", java.awt.Font.PLAIN, 37);
         java.awt.Font arrive = new java.awt.Font("Serif", java.awt.Font.PLAIN, 37);
         // 空格无 ink：只走度量，不触发纹理上传。
-        com.sighs.apricityui.render.GlyphCache.entry(keep, ' ', 0);
-        com.sighs.apricityui.render.GlyphCache.Glyph arriveEntry =
-                com.sighs.apricityui.render.GlyphCache.entry(arrive, ' ', 0);
-        int before = com.sighs.apricityui.render.GlyphCache.cachedGlyphs();
+        GlyphCache.entry(keep, ' ', 0);
+        GlyphCache.Glyph arriveEntry =
+                GlyphCache.entry(arrive, ' ', 0);
+        int before = GlyphCache.cachedGlyphs();
 
         Font.registerDecodedFont("ArrivingFamily", new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 48));
-        assertEquals(before, com.sighs.apricityui.render.GlyphCache.cachedGlyphs(),
+        assertEquals(before, GlyphCache.cachedGlyphs(),
                 "单个字体就绪不得清空其它字体的字形");
 
-        com.sighs.apricityui.render.GlyphCache.Glyph keptEntry =
-                com.sighs.apricityui.render.GlyphCache.entry(keep, ' ', 0);
-        int removed = com.sighs.apricityui.render.FontDrawer.evictFontGlyphs(keep);
+        GlyphCache.Glyph keptEntry =
+                GlyphCache.entry(keep, ' ', 0);
+        int removed = FontDrawer.evictFontGlyphs(keep);
         assertTrue(removed >= 1, "被替换实例自己的字形必须被移除");
-        assertNotSame(keptEntry, com.sighs.apricityui.render.GlyphCache.entry(keep, ' ', 0));
-        assertSame(arriveEntry, com.sighs.apricityui.render.GlyphCache.entry(arrive, ' ', 0),
+        assertNotSame(keptEntry, GlyphCache.entry(keep, ' ', 0));
+        assertSame(arriveEntry, GlyphCache.entry(arrive, ' ', 0),
                 "其它字体仍可命中缓存");
     }
 }

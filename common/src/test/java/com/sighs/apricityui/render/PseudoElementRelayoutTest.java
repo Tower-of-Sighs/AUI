@@ -3,6 +3,7 @@ package com.sighs.apricityui.render;
 import com.sighs.apricityui.layout.LayoutCommit;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.style.StyleFrameCache;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
 import org.junit.jupiter.api.Test;
 
@@ -84,11 +85,11 @@ class PseudoElementRelayoutTest {
         assertFalse(pseudo.hasDirtyFlag(Drawer.RELAYOUT),
                 "the active pseudo transition is committed through its motion subtree");
 
-        com.sighs.apricityui.style.StyleFrameCache.begin();
+        StyleFrameCache.begin();
         try {
             assertTrue(document.stepMotionRender());
         } finally {
-            com.sighs.apricityui.style.StyleFrameCache.end();
+            StyleFrameCache.end();
         }
         assertTrue(document.drainMotionSubtreeLayoutRoots().contains(pseudo),
                 "absolute pseudo geometry must still receive a targeted layout commit");

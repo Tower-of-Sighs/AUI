@@ -9,9 +9,6 @@ package com.sighs.apricityui.render;
  * whole device pixels before they are drawn.</p>
  */
 public final class DevicePixelGrid {
-    private DevicePixelGrid() {
-    }
-
     /**
      * Rounds a document-space coordinate onto the device pixel grid.
      *

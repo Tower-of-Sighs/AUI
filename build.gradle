@@ -1,3 +1,5 @@
+apply from: 'gradle/spotless.gradle'
+
 def targetBuilds = [
         'forge-1.20.1': [directory: 'targets/forge-1.20.1', task: 'buildForge1201'],
         'forge-1.19.2': [directory: 'targets/forge-1.19.2', task: 'buildForge1192'],
@@ -35,7 +37,7 @@ targetBuilds.each { targetName, targetBuild ->
 
 // common/ is a shared source tree that also compiles standalone
 // (`gradlew -p common build`); the root build orchestrates the target builds.
-tasks.register('build') {
+tasks.named('build') {
     group = 'build'
     description = 'Builds the selected target (defaults to forge-1.20.1).'
 

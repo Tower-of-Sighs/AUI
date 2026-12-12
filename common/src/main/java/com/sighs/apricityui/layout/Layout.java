@@ -1,26 +1,29 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.dom.TextTransform;
+import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.style.*;
 
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.style.Style;
+import com.sighs.apricityui.util.TextMetrics;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public final class Layout {
     private static final int SPLIT_CACHE_LIMIT = 1024;
-    private static final java.util.Map<String, List<String>> SPLIT_CACHE =
-            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(128, 0.75f, true) {
+    private static final Map<String, List<String>> SPLIT_CACHE =
+            Collections.synchronizedMap(new LinkedHashMap<>(128, 0.75f, true) {
                 @Override
-                protected boolean removeEldestEntry(java.util.Map.Entry<String, List<String>> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<String, List<String>> eldest) {
                     return size() > SPLIT_CACHE_LIMIT;
                 }
             });
-
-    private Layout() {
-    }
 
     static Size resolveAssignedSize(Element element) {
         if (Size.isNaturalMeasurementContext()) return null;
@@ -87,7 +90,7 @@ public final class Layout {
                 if ("flex-end".equals(justify) || "end".equals(justify)) return contentWidth - lineWidth;
             }
         }
-        String align = text == null || text.textAlign == null ? "start" : com.sighs.apricityui.util.TextMetrics.resolveLogicalTextAlign(text);
+        String align = text == null || text.textAlign == null ? "start" : TextMetrics.resolveLogicalTextAlign(text);
         if ("center".equals(align)) return (contentWidth - lineWidth) / 2.0;
         if ("right".equals(align)) return contentWidth - lineWidth;
         return 0;
@@ -120,10 +123,10 @@ public final class Layout {
         if (normalized == null || normalized.isBlank()) return null;
         Text base = Text.of(parent);
         Text text = new Text();
-        com.sighs.apricityui.util.TextMetrics.copyTextForRun(base, text);
-        text.color = base.color == null ? com.sighs.apricityui.parser.Color.BLACK : base.color;
-        text.strokeColor = base.strokeColor == null ? com.sighs.apricityui.parser.Color.BLACK : base.strokeColor;
-        text.content = com.sighs.apricityui.dom.TextTransform.apply(normalized, parent);
+        TextMetrics.copyTextForRun(base, text);
+        text.color = base.color == null ? Color.BLACK : base.color;
+        text.strokeColor = base.strokeColor == null ? Color.BLACK : base.strokeColor;
+        text.content = TextTransform.apply(normalized, parent);
         text.flexDirect = true;
         return text;
     }

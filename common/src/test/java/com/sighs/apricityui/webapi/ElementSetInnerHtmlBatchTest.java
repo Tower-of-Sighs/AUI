@@ -1,6 +1,7 @@
 package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.dom.DocumentExpander;
+import com.sighs.apricityui.element.Input;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
@@ -9,8 +10,12 @@ import com.sighs.apricityui.spi.AuiServices;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.BiFunction;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -127,13 +132,13 @@ class ElementSetInnerHtmlBatchTest {
     void detachedReplacementKeepsInitializedMixedNodesDetachedAndObserverSilent() throws ReflectiveOperationException {
         // Headless tests do not run the loader's @ElementRegister scan. Install
         // the real Input factory locally and restore the exact previous mapping.
-        java.lang.reflect.Field field = Element.class.getDeclaredField("REGISTRY");
+        Field field = Element.class.getDeclaredField("REGISTRY");
         field.setAccessible(true);
         @SuppressWarnings("unchecked")
-        java.util.Map<String, java.util.function.BiFunction<Document, String, ? extends Element>> registry =
-                (java.util.Map<String, java.util.function.BiFunction<Document, String, ? extends Element>>) field.get(null);
+        Map<String, BiFunction<Document, String, ? extends Element>> registry =
+                (Map<String, BiFunction<Document, String, ? extends Element>>) field.get(null);
         var previous = registry.get("INPUT");
-        Element.register("INPUT", (owner, tag) -> new com.sighs.apricityui.element.Input(owner));
+        Element.register("INPUT", (owner, tag) -> new Input(owner));
         try {
             Document document = createDocumentWithHost("");
             Element host = document.createHTML("<div><b>old</b></div>");
@@ -145,7 +150,7 @@ class ElementSetInnerHtmlBatchTest {
             assertEquals(4, host.childNodes.size());
             assertEquals(Node.TEXT_NODE, host.childNodes.get(0).getNodeType());
             assertEquals(Node.COMMENT_NODE, host.childNodes.get(1).getNodeType());
-            assertTrue(host.children.get(0) instanceof com.sighs.apricityui.element.Input);
+            assertTrue(host.children.get(0) instanceof Input);
             assertTrue(host.children.get(0).hasAttribute("required"));
             assertEquals("value", host.children.get(0).getPlaceholder());
             assertFalse(document.getElementById("detached-input").isConnected());
@@ -355,7 +360,7 @@ class ElementSetInnerHtmlBatchTest {
     }
 
     private Document createDocumentWithHost(String initialChildren) {
-        String path = "test://inner-html-batch/" + java.util.UUID.randomUUID();
+        String path = "test://inner-html-batch/" + UUID.randomUUID();
         HTML.putTemple(path, "<html><head></head><body><div id='host'>" + initialChildren + "</div></body></html>");
         document = Document.create(path);
         return document;

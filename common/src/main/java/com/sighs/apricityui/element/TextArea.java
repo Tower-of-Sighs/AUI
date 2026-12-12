@@ -19,6 +19,7 @@ import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.style.*;
 
 import java.util.List;
+import java.util.Locale;
 
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.style.Text;
@@ -42,7 +43,7 @@ public class TextArea extends AbstractText {
     }
 
     private static String px(double value) {
-        return String.format(java.util.Locale.ROOT, "%.2fpx", value);
+        return String.format(Locale.ROOT, "%.2fpx", value);
     }
 
     @Override
@@ -358,7 +359,7 @@ public class TextArea extends AbstractText {
     private String normalizedResize() {
         String resize = getComputedStyle().resize;
         if (resize == null) return "none";
-        resize = resize.trim().toLowerCase(java.util.Locale.ROOT);
+        resize = resize.trim().toLowerCase(Locale.ROOT);
         return switch (resize) {
             case "both", "horizontal", "vertical", "block", "inline" -> resize;
             default -> "none";

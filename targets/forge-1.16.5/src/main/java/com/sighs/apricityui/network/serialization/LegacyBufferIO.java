@@ -19,9 +19,6 @@ import java.util.function.Function;
 import java.util.function.IntFunction;
 
 final class LegacyBufferIO {
-    private LegacyBufferIO() {
-    }
-
     private static int readSize(FriendlyByteBuf buf) {
         int size = buf.readVarInt();
         if (size < 0 || size > 1_048_576) throw new DecoderException("Invalid collection size: " + size);

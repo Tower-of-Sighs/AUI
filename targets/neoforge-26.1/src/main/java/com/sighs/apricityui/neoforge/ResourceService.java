@@ -1,5 +1,6 @@
 package com.sighs.apricityui.neoforge;
 
+import com.sighs.apricityui.render.SmoothRenderType;
 import com.sighs.apricityui.spi.AuiResourceService;
 import com.sighs.apricityui.spi.RenderHandle;
 import com.sighs.apricityui.spi.TextureKey;
@@ -8,6 +9,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -20,9 +22,6 @@ import java.util.Optional;
  */
 public final class ResourceService implements AuiResourceService {
     public static final ResourceService INSTANCE = new ResourceService();
-
-    private ResourceService() {
-    }
 
     private static Identifier parseLocation(String value) {
         int colon = value.indexOf(':');
@@ -51,7 +50,7 @@ public final class ResourceService implements AuiResourceService {
             return resource.map(r -> {
                 try {
                     return (InputStream) r.open();
-                } catch (java.io.IOException ignored) {
+                } catch (IOException ignored) {
                     return null;
                 }
             });
@@ -108,6 +107,6 @@ public final class ResourceService implements AuiResourceService {
     public RenderHandle smoothRenderType(TextureKey key, boolean blur, boolean depthTest) {
         Identifier location = parseLocation(key.value());
         if (location == null) return RenderHandle.of(null);
-        return RenderHandle.of(com.sighs.apricityui.render.SmoothRenderType.createSmooth(location, blur, depthTest));
+        return RenderHandle.of(SmoothRenderType.createSmooth(location, blur, depthTest));
     }
 }

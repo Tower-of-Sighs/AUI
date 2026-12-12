@@ -2,6 +2,7 @@ package com.sighs.apricityui.dom;
 
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Node;
+import java.util.ArrayList;
 
 public class DocumentFragment extends Node {
     public static final short DOCUMENT_FRAGMENT_NODE = 11;
@@ -33,7 +34,7 @@ public class DocumentFragment extends Node {
 
     @Override
     public void setTextContent(String value) {
-        for (Node child : new java.util.ArrayList<>(childNodes)) {
+        for (Node child : new ArrayList<>(childNodes)) {
             removeChild(child);
         }
         if (value == null || value.isEmpty()) return;

@@ -1,6 +1,7 @@
 package com.sighs.apricityui.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.resource.Font;
@@ -9,7 +10,11 @@ import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.style.Text;
 
 import java.awt.font.LineMetrics;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 自定义字体的绘制后端。
@@ -54,10 +59,10 @@ public class FontDrawer {
      * 当前文档的像素缩放（物理像素 / 逻辑像素）。字形按 {@code renderedFontSize * pixelScale} 光栅，
      * 绘制时再除以它，于是屏幕上恒为 1:1。
      */
-    private static final ThreadLocal<java.util.ArrayDeque<Double>> PIXEL_SCALE_STACK =
-            ThreadLocal.withInitial(java.util.ArrayDeque::new);
-    private static final ThreadLocal<java.util.ArrayDeque<Boolean>> PAINT_COMPLETENESS =
-            ThreadLocal.withInitial(java.util.ArrayDeque::new);
+    private static final ThreadLocal<ArrayDeque<Double>> PIXEL_SCALE_STACK =
+            ThreadLocal.withInitial(ArrayDeque::new);
+    private static final ThreadLocal<ArrayDeque<Boolean>> PAINT_COMPLETENESS =
+            ThreadLocal.withInitial(ArrayDeque::new);
     /**
      * 一行的临时数组池。绘制只在渲染线程发生，所以按线程持有即可；容量只增不减，
      * 长行偶发一次扩容后即可长期复用。
@@ -69,17 +74,17 @@ public class FontDrawer {
     }
 
     private static void warnRetiredTuning() {
-        java.util.ArrayList<String> set = new java.util.ArrayList<>();
+        ArrayList<String> set = new ArrayList<>();
         for (String key : RETIRED_PROPERTIES) {
             String value = System.getProperty(key);
             if (value == null || value.isBlank()) {
-                value = System.getenv(key.replace('.', '_').toUpperCase(java.util.Locale.ROOT));
+                value = System.getenv(key.replace('.', '_').toUpperCase(Locale.ROOT));
             }
             if (value != null && !value.isBlank()) set.add(key);
         }
         if (!set.isEmpty()) {
             String atlas = System.getProperty("apricityui.fontRaster.atlasSize");
-            com.sighs.apricityui.ApricityUI.LOGGER.warn(
+            ApricityUI.LOGGER.warn(
                     "[AUI Font] these font raster tunables no longer take effect (glyphs are now cached per-glyph"
                             + " and rasterized 1:1 at their on-screen size): {}{}",
                     set,
@@ -92,14 +97,14 @@ public class FontDrawer {
     }
 
     public static void markPaintIncomplete() {
-        java.util.ArrayDeque<Boolean> stack = PAINT_COMPLETENESS.get();
+        ArrayDeque<Boolean> stack = PAINT_COMPLETENESS.get();
         if (stack.isEmpty()) return;
         stack.pop();
         stack.push(Boolean.FALSE);
     }
 
     public static boolean endPaintCompletenessTracking() {
-        java.util.ArrayDeque<Boolean> stack = PAINT_COMPLETENESS.get();
+        ArrayDeque<Boolean> stack = PAINT_COMPLETENESS.get();
         if (stack.isEmpty()) return false;
         boolean complete = stack.pop();
         if (stack.isEmpty()) PAINT_COMPLETENESS.remove();
@@ -112,12 +117,12 @@ public class FontDrawer {
     }
 
     public static void popDocumentPixelScale() {
-        java.util.ArrayDeque<Double> stack = PIXEL_SCALE_STACK.get();
+        ArrayDeque<Double> stack = PIXEL_SCALE_STACK.get();
         if (!stack.isEmpty()) stack.pop();
     }
 
     private static double currentPixelScale() {
-        java.util.ArrayDeque<Double> stack = PIXEL_SCALE_STACK.get();
+        ArrayDeque<Double> stack = PIXEL_SCALE_STACK.get();
         if (stack.isEmpty()) return 1.0d;
         Double scale = stack.peek();
         return scale != null && scale > 0 && Double.isFinite(scale) ? scale : 1.0d;
@@ -487,13 +492,13 @@ public class FontDrawer {
 
         GlyphCache.Glyph[] fills(int count) {
             if (fills.length < count) fills = new GlyphCache.Glyph[count];
-            java.util.Arrays.fill(fills, 0, count, null);
+            Arrays.fill(fills, 0, count, null);
             return fills;
         }
 
         GlyphCache.Glyph[] strokes(int count) {
             if (strokes.length < count) strokes = new GlyphCache.Glyph[count];
-            java.util.Arrays.fill(strokes, 0, count, null);
+            Arrays.fill(strokes, 0, count, null);
             return strokes;
         }
 

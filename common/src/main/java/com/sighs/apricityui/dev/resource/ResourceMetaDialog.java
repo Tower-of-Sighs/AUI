@@ -86,7 +86,7 @@ public final class ResourceMetaDialog {
             ToastManager.show(loaded.message());
             return;
         }
-        openEditor(document, "EDIT META / " + ResourcePath.fileName(resourcePath).toUpperCase(java.util.Locale.ROOT),
+        openEditor(document, "EDIT META / " + ResourcePath.fileName(resourcePath).toUpperCase(Locale.ROOT),
                 target, afterSave, HtmlMetaEditor.parseSettings(loaded.metaMarkup()), null,
                 Double.NaN, null);
     }
@@ -103,7 +103,7 @@ public final class ResourceMetaDialog {
             ToastManager.show(loaded.message());
             return;
         }
-        openEditor(document, "EDIT META / " + ResourcePath.fileName(resourcePath).toUpperCase(java.util.Locale.ROOT),
+        openEditor(document, "EDIT META / " + ResourcePath.fileName(resourcePath).toUpperCase(Locale.ROOT),
                 target, afterSave, HtmlMetaEditor.parseSettings(loaded.metaMarkup()), null,
                 currentZoom, onZoomSave);
     }

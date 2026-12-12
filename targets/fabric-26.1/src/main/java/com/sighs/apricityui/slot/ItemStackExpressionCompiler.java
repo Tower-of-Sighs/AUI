@@ -23,9 +23,6 @@ import java.util.Locale;
  * 仅解析单一 ItemStack 的文本表示。
  */
 public final class ItemStackExpressionCompiler {
-    private ItemStackExpressionCompiler() {
-    }
-
     public static ItemStack parse(String rawLiteral) {
         String literal = normalize(rawLiteral);
         if (literal.isBlank() || "minecraft:air".equals(literal)) return ItemStack.EMPTY;

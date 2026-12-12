@@ -15,9 +15,6 @@ public final class ApricityUIConfig {
         CLIENT_SPEC = builder.build();
     }
 
-    private ApricityUIConfig() {
-    }
-
     /**
      * Client ticks can run during the loading overlay before NeoForge loads the client config.
      * {@code ConfigValue.get()} throws in that window and kills the game.

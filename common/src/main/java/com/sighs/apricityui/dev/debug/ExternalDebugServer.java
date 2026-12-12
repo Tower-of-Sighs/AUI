@@ -45,9 +45,6 @@ public final class ExternalDebugServer {
     private static volatile Path discoveryFile;
     private static volatile String token;
 
-    private ExternalDebugServer() {
-    }
-
     public static void startIfEnabled() {
         if (!isEnabled() || !STARTED.compareAndSet(false, true)) return;
         token = configuredToken();
@@ -190,7 +187,7 @@ public final class ExternalDebugServer {
 
     private static void installShutdownHook() {
         if (!SHUTDOWN_HOOK_INSTALLED.compareAndSet(false, true)) return;
-        java.lang.Runtime.getRuntime().addShutdownHook(new Thread(
+        Runtime.getRuntime().addShutdownHook(new Thread(
                 ExternalDebugServer::stop, "Apricity-Debug-Shutdown"));
     }
 

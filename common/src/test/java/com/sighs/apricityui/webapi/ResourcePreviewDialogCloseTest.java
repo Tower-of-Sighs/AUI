@@ -5,6 +5,7 @@ import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.loader.Loader;
 import com.sighs.apricityui.parser.HTML;
+import com.sighs.apricityui.viewport.ApricityViewport;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -85,6 +86,6 @@ class ResourcePreviewDialogCloseTest {
     private static void setViewport(Document document, int width, int height) throws Exception {
         Field viewport = Document.class.getDeclaredField("viewport");
         viewport.setAccessible(true);
-        viewport.set(document, new com.sighs.apricityui.viewport.ApricityViewport(width, height, 1.0f, 1.0d));
+        viewport.set(document, new ApricityViewport(width, height, 1.0f, 1.0d));
     }
 }

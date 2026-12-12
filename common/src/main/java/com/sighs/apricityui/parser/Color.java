@@ -1,8 +1,11 @@
 package com.sighs.apricityui.parser;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import com.sighs.apricityui.layout.Layout;
 
 public class Color {
     private int value;
@@ -227,12 +230,12 @@ public class Color {
         if (inside.contains("/")) {
             String[] split = inside.split("/");
             if (split.length != 2) return new String[0];
-            java.util.List<String> tokens = new java.util.ArrayList<>(
-                    com.sighs.apricityui.layout.Layout.splitTopLevelWhitespace(split[0]));
-            tokens.addAll(com.sighs.apricityui.layout.Layout.splitTopLevelWhitespace(split[1]));
+            List<String> tokens = new ArrayList<>(
+                    Layout.splitTopLevelWhitespace(split[0]));
+            tokens.addAll(Layout.splitTopLevelWhitespace(split[1]));
             return tokens.toArray(String[]::new);
         }
-        return com.sighs.apricityui.layout.Layout.splitTopLevelWhitespace(inside).toArray(String[]::new);
+        return Layout.splitTopLevelWhitespace(inside).toArray(String[]::new);
     }
 
     private static int parseHsl(String input) {

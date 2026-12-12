@@ -4,6 +4,7 @@ import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.systems.ScissorState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
@@ -18,6 +19,7 @@ import com.sighs.apricityui.render.Mask;
 import com.sighs.apricityui.render.OutputTargets;
 import com.sighs.apricityui.render.RenderNode;
 import com.sighs.apricityui.style.Cursor;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -106,7 +108,7 @@ public final class ApricityUiPipRenderer extends PictureInPictureRenderer<Aprici
     @Override
     public void prepare(ApricityUiPipRenderState state, GuiRenderState guiRenderState,
                         FeatureRenderDispatcher featureRenderDispatcher, int guiScale) {
-        var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+        var window = Minecraft.getInstance().getWindow();
         int width = window.getWidth();
         int height = window.getHeight();
         if (width <= 0 || height <= 0 || guiScale <= 0) return;
@@ -122,7 +124,7 @@ public final class ApricityUiPipRenderer extends PictureInPictureRenderer<Aprici
         Matrix4f previousAuiProjection = RenderService.INSTANCE.getProjectionMatrix();
         var previousProjection = RenderSystem.getProjectionMatrixBuffer();
         ProjectionType previousProjectionType = RenderSystem.getProjectionType();
-        var previousScissor = new com.mojang.blaze3d.systems.ScissorState(
+        var previousScissor = new ScissorState(
                 RenderSystem.getScissorStateForRenderTypeDraws());
         // Preserve null: it means follow the live main target, not pin today's one.
         RenderTarget previous = OutputTargets.explicitTarget();

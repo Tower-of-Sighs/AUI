@@ -4,11 +4,13 @@ import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.render.RenderBatchStats.FullCommitReason;
+import com.sighs.apricityui.render.RenderNode;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -21,7 +23,7 @@ public final class LayoutLifecycle {
     private boolean paintListDirty;
     private long paintListRevision;
     private long targetRevision = -1L;
-    private java.util.List<Element> commitTargets = java.util.List.of();
+    private List<Element> commitTargets = List.of();
     private Set<Element> styleTransformRoots;
 
     public long getPaintListRevision() {
@@ -29,15 +31,15 @@ public final class LayoutLifecycle {
     }
 
     /** Geometry visits each target once, independently of its clip/stacking paint phases. */
-    public java.util.List<Element> getCommitTargets() {
+    public List<Element> getCommitTargets() {
         if (targetRevision != paintListRevision) {
             Set<Element> seen = Collections.newSetFromMap(new IdentityHashMap<>());
             ArrayList<Element> targets = new ArrayList<>();
             for (var node : owner.getPaintList()) {
-                Element target = com.sighs.apricityui.render.RenderNode.getRenderNodeTarget(node);
+                Element target = RenderNode.getRenderNodeTarget(node);
                 if (target != null && target.document == owner && seen.add(target)) targets.add(target);
             }
-            commitTargets = java.util.List.copyOf(targets);
+            commitTargets = List.copyOf(targets);
             targetRevision = paintListRevision;
         }
         return commitTargets;
@@ -49,7 +51,7 @@ public final class LayoutLifecycle {
 
     public void reset() {
         paintListRevision++;
-        commitTargets = java.util.List.of();
+        commitTargets = List.of();
         paintListDirty = false;
         styleTransformRoots = null;
         endInitialCommitSlice();
@@ -307,7 +309,7 @@ public final class LayoutLifecycle {
 
     /** Main-thread state bound to a versioned, unique geometry sequence, never a paint cursor. */
     public static final class InitialCommitSlice {
-        public final java.util.List<Element> targets;
+        public final List<Element> targets;
         public final long paintListRevision;
         public final long[] rectDependencies;
         public final long[] transformDependencies;
@@ -319,11 +321,11 @@ public final class LayoutLifecycle {
         public int textCursor;
         final ScrollLayout.Pass scrollPass = new ScrollLayout.Pass();
         public boolean gutterChanged;
-        java.util.List<Element> scrollers;
+        List<Element> scrollers;
         public long generation;
         public boolean advancedThisFrame;
 
-        InitialCommitSlice(java.util.List<Element> targets, long paintListRevision) {
+        InitialCommitSlice(List<Element> targets, long paintListRevision) {
             this.targets = targets;
             this.paintListRevision = paintListRevision;
             rectDependencies = new long[targets.size()];

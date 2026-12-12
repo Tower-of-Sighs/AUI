@@ -35,9 +35,6 @@ public final class ClientRuntimeSelfTest {
     private static Document lifecycleDocument;
     private static Document runtimeDocument;
 
-    private ClientRuntimeSelfTest() {
-    }
-
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         if (!Boolean.getBoolean(ENABLE_PROPERTY)) return;

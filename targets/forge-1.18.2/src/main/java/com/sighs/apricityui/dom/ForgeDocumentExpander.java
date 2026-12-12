@@ -3,7 +3,11 @@ package com.sighs.apricityui.dom;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.dom.expander.ContainerExpander;
 import com.sighs.apricityui.dom.expander.RecipeExpander;
+import com.sighs.apricityui.element.AUIIngredient;
+import com.sighs.apricityui.element.AUIItem;
+import com.sighs.apricityui.element.AUISlot;
 import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
 
 /**
@@ -36,10 +40,10 @@ public final class ForgeDocumentExpander implements DocumentExpander {
     public boolean supportsInnerHtmlBatch(Document document, Node parent) {
         // Slot/Ingredient replace siblings; Item validation can fail after a valid root.
         // Ordinary parents have no loader-specific runtime child constraints.
-        return parent instanceof com.sighs.apricityui.init.Element
-                && !(parent instanceof com.sighs.apricityui.element.Slot)
-                && !(parent instanceof com.sighs.apricityui.element.Ingredient)
-                && !(parent instanceof com.sighs.apricityui.element.Item);
+        return parent instanceof Element
+                && !(parent instanceof AUISlot)
+                && !(parent instanceof AUIIngredient)
+                && !(parent instanceof AUIItem);
     }
 
     @Override

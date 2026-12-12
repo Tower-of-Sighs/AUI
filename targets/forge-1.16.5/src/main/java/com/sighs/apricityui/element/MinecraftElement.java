@@ -7,8 +7,10 @@ import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.Rect;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.fml.client.gui.GuiUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -137,8 +139,8 @@ public abstract class MinecraftElement extends Element {
         if (stack.isEmpty()) return;
         Screen screen = Minecraft.getInstance().screen;
         if (screen == null) return;
-        net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
-        net.minecraftforge.fml.client.gui.GuiUtils.drawHoveringText(stack, poseStack,
+        Font font = Minecraft.getInstance().font;
+        GuiUtils.drawHoveringText(stack, poseStack,
                 screen.getTooltipFromItem(stack), mouseX, mouseY, screen.width, screen.height, -1, font);
     }
 

@@ -1,10 +1,12 @@
 package com.sighs.apricityui.init;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.behavior.richtext.SelectionBridge;
 import com.sighs.apricityui.canvas.CanvasImageBitmap;
 import com.sighs.apricityui.canvas.CanvasImageSupport;
 import com.sighs.apricityui.canvas.DOMMatrix;
 import com.sighs.apricityui.canvas.OffscreenCanvas;
+import com.sighs.apricityui.element.Audio;
 import com.sighs.apricityui.render.CommittedGeometry;
 import com.sighs.apricityui.render.RenderNode;
 import com.sighs.apricityui.style.Interaction;
@@ -25,10 +27,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableSet;
 import java.util.Objects;
 import java.util.TreeSet;
+import java.util.concurrent.Callable;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -272,8 +276,8 @@ public class Window {
      * `new Audio(src)` 的 Java 侧工厂：创建挂到 context document 但不入 DOM 树的
      * Audio 元素（注册进 AudioEngine，随文档关闭自动停止；事件/addEventListener 走常规元素链路）。
      */
-    public com.sighs.apricityui.element.Audio createAudio(Document document, String src) {
-        com.sighs.apricityui.element.Audio audio = new com.sighs.apricityui.element.Audio(document);
+    public Audio createAudio(Document document, String src) {
+        Audio audio = new Audio(document);
         if (src != null && !src.isEmpty()) audio.setAttribute("src", src);
         return audio;
     }
@@ -343,13 +347,13 @@ public class Window {
     /**
      * 浏览器标准 window.getSelection() 的 AUI 桥：返回上下文文档的富文本选区。
      */
-    public com.sighs.apricityui.behavior.richtext.SelectionBridge getSelection() {
-        com.sighs.apricityui.init.Document document = com.sighs.apricityui.init.Document.getContextDocument();
+    public SelectionBridge getSelection() {
+        Document document = Document.getContextDocument();
         if (document == null) {
-            java.util.List<com.sighs.apricityui.init.Document> all = com.sighs.apricityui.init.Document.getAll();
+            List<Document> all = Document.getAll();
             document = all.isEmpty() ? null : all.get(0);
         }
-        return document == null ? null : new com.sighs.apricityui.behavior.richtext.SelectionBridge(document);
+        return document == null ? null : new SelectionBridge(document);
     }
 
     public String getTestPromptResponse() {
@@ -817,7 +821,7 @@ public class Window {
     public static class ImageBitmapPromise {
         private final CompletableFuture<CanvasImageBitmap> future;
 
-        public ImageBitmapPromise(java.util.concurrent.Callable<CanvasImageBitmap> task) {
+        public ImageBitmapPromise(Callable<CanvasImageBitmap> task) {
             this.future = CompletableFuture.supplyAsync(() -> {
                 try {
                     return task.call();
@@ -1094,7 +1098,7 @@ public class Window {
                 }
                 return new MarginValue(0.0d, Unit.PX);
             }
-            String normalized = suffix.toLowerCase(java.util.Locale.ROOT);
+            String normalized = suffix.toLowerCase(Locale.ROOT);
             if ("%".equals(normalized)) return new MarginValue(normalizeZero(value), Unit.PERCENT);
             return new MarginValue(convertAbsoluteLength(value, normalized), Unit.PX);
         }

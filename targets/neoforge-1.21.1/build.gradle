@@ -235,4 +235,5 @@ tasks.withType(Test).configureEach {
     classpath += configurations.auiTestModRuntime
 }
 
+apply from: file('../../gradle/spotless.gradle')
 apply from: file('../../gradle/target-conventions/publish.gradle')

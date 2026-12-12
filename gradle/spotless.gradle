@@ -1,0 +1,183 @@
+import com.diffplug.spotless.FormatterFunc
+import com.diffplug.spotless.LineEnding
+import com.diffplug.spotless.Lint
+import com.sun.source.tree.ClassTree
+import com.sun.source.tree.CompilationUnitTree
+import com.sun.source.tree.MemberSelectTree
+import com.sun.source.tree.MethodTree
+import com.sun.source.tree.Tree
+import com.sun.source.tree.TypeParameterTree
+import com.sun.source.tree.VariableTree
+import com.sun.source.util.JavacTask
+import com.sun.source.util.SourcePositions
+import com.sun.source.util.TreePathScanner
+import com.sun.source.util.TreeScanner
+import com.sun.source.util.Trees
+
+import javax.lang.model.SourceVersion
+import javax.lang.model.element.Modifier
+import javax.tools.Diagnostic
+import javax.tools.DiagnosticCollector
+import javax.tools.SimpleJavaFileObject
+import javax.tools.ToolProvider
+import java.util.regex.Pattern
+
+buildscript {
+    repositories {
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'com.diffplug.spotless:spotless-plugin-gradle:8.4.0'
+    }
+}
+
+apply plugin: com.diffplug.gradle.spotless.SpotlessPlugin
+
+def isAggregateBuild = file('targets').isDirectory()
+spotless {
+    format 'java', {
+        lineEndings = LineEnding.PRESERVE
+        if (isAggregateBuild) {
+            target 'common/src/*/java/**/*.java', 'targets/*/src/*/java/**/*.java'
+            targetExclude '**/src/generated/**'
+        } else {
+            target fileTree('src') { include '*/java/**/*.java'; exclude 'generated/**' }
+        }
+        custom('auiJavaStyle', new AuiJavaStyle())
+    }
+}
+
+class AuiJavaStyle implements FormatterFunc, Serializable {
+    @Override
+    String apply(String source) {
+        return source
+    }
+
+    @Override
+    List<Lint> lint(String source, File file) {
+        def compiler = ToolProvider.getSystemJavaCompiler()
+        def diagnostics = new DiagnosticCollector<>()
+        def input = new JavaSource(file, source)
+        return compiler.getStandardFileManager(diagnostics, null, null).withCloseable { fileManager ->
+            // Parsing alone works across targets without resolving their loader dependencies.
+            // The newest targets use unnamed variables, which are a preview feature in JDK 21.
+            def options = ['-proc:none', '--enable-preview', '--source', Runtime.version().feature().toString()]
+            def task = (JavacTask) compiler.getTask(null, fileManager, diagnostics, options, null, [input])
+            CompilationUnitTree unit = task.parse().iterator().next()
+            def errors = diagnostics.diagnostics.findAll { it.kind == Diagnostic.Kind.ERROR }
+            if (errors) {
+                return errors.collect { Lint.atLine((int) it.lineNumber, 'javaParseError', it.getMessage(Locale.ROOT)) }
+            }
+
+            Set<String> variableNames = new HashSet<>()
+            Set<String> declaredTypes = new HashSet<>()
+            new TreeScanner<Void, Void>() {
+                @Override
+                Void visitVariable(VariableTree node, Void unused) {
+                    variableNames.add(node.name.toString())
+                    return super.visitVariable(node, unused)
+                }
+
+                @Override
+                Void visitClass(ClassTree node, Void unused) {
+                    declaredTypes.add(node.simpleName.toString())
+                    return super.visitClass(node, unused)
+                }
+
+                @Override
+                Void visitTypeParameter(TypeParameterTree node, Void unused) {
+                    declaredTypes.add(node.name.toString())
+                    return super.visitTypeParameter(node, unused)
+                }
+            }.scan(unit, null)
+
+            Map<String, String> imports = [:]
+            unit.imports.each { declaration ->
+                String name = declaration.qualifiedIdentifier.toString()
+                String simpleName = name.substring(name.lastIndexOf('.') + 1)
+                if (!declaration.isStatic() && simpleName != '*') imports[simpleName] = name
+            }
+            def scanner = new AuiJavaStyleScanner(unit, Trees.instance(task).sourcePositions,
+                    variableNames, declaredTypes, imports)
+            scanner.scan(unit, null)
+            return scanner.lints
+        }
+    }
+}
+
+class JavaSource extends SimpleJavaFileObject {
+    private final String source
+
+    JavaSource(File file, String source) {
+        super(file.toURI(), Kind.SOURCE)
+        this.source = source
+    }
+
+    @Override
+    CharSequence getCharContent(boolean ignoreEncodingErrors) {
+        return source
+    }
+}
+
+class AuiJavaStyleScanner extends TreePathScanner<Void, Void> {
+    // Class names and package segments follow the usual Java naming conventions.
+    private static final Pattern QUALIFIED_TYPE = Pattern.compile(
+            /(?:[\p{Ll}_$][\p{Ll}\p{Nd}_$]*\.)+[\p{Lu}][\p{javaJavaIdentifierPart}]*/)
+
+    private final CompilationUnitTree unit
+    private final SourcePositions positions
+    private final Set<String> variableNames
+    private final Set<String> declaredTypes
+    private final Map<String, String> imports
+    final List<Lint> lints = []
+
+    AuiJavaStyleScanner(CompilationUnitTree unit, SourcePositions positions, Set<String> variableNames,
+                        Set<String> declaredTypes, Map<String, String> imports) {
+        this.unit = unit
+        this.positions = positions
+        this.variableNames = variableNames
+        this.declaredTypes = declaredTypes
+        this.imports = imports
+    }
+
+    @Override
+    Void visitCompilationUnit(CompilationUnitTree node, Void unused) {
+        scan(node.packageAnnotations, unused)
+        return scan(node.typeDecls, unused)
+    }
+
+    @Override
+    Void visitMemberSelect(MemberSelectTree node, Void unused) {
+        if (Character.isUpperCase(node.identifier.toString().codePointAt(0))) {
+            String name = node.toString()
+            if (QUALIFIED_TYPE.matcher(name).matches()) {
+                // A field access can have the same shape as a fully qualified type.
+                String root = name.substring(0, name.indexOf('.'))
+                String simpleName = node.identifier.toString()
+                String imported = imports[simpleName]
+                boolean nameConflict = (imported != null && imported != name) ||
+                        (declaredTypes.contains(simpleName) && name != "${unit.packageName}.${simpleName}")
+                if (!nameConflict && SourceVersion.isIdentifier(root) &&
+                        !SourceVersion.isKeyword(root) && !variableNames.contains(root)) {
+                    report(node, 'fullyQualifiedClassName', "Use an import for ${name} in Java code.")
+                }
+            }
+        }
+        return super.visitMemberSelect(node, unused)
+    }
+
+    @Override
+    Void visitMethod(MethodTree node, Void unused) {
+        if (node.returnType == null && node.parameters.isEmpty() && node.body?.statements?.isEmpty() &&
+                node.modifiers.flags.contains(Modifier.PRIVATE)) {
+            ClassTree owner = (ClassTree) currentPath.parentPath.leaf
+            report(node, 'privateNoArgConstructor', "Remove the empty private no-argument constructor in ${owner.simpleName}.")
+        }
+        return super.visitMethod(node, unused)
+    }
+
+    private void report(Tree node, String code, String detail) {
+        int line = unit.lineMap.getLineNumber(positions.getStartPosition(unit, node))
+        lints.add(Lint.atLine(line, code, detail))
+    }
+}

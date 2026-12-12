@@ -191,7 +191,7 @@ public class RichText extends Element {
                 }
                 continue;
             }
-            if (childElement instanceof com.sighs.apricityui.element.AbstractText) continue;
+            if (childElement instanceof AbstractText) continue;
             Element hit = hitAtomicObject(childElement, x, y);
             if (hit != null) return hit;
         }
@@ -214,7 +214,7 @@ public class RichText extends Element {
                 out.add(childElement);
                 continue;
             }
-            if (childElement instanceof com.sighs.apricityui.element.AbstractText) continue;
+            if (childElement instanceof AbstractText) continue;
             collectAtomicObjectsRecursive(childElement, out);
         }
     }
@@ -244,7 +244,7 @@ public class RichText extends Element {
         boolean hasSelection = selection != null && selection.isActive();
         boolean hasClipboard = Operation.getInternalClipboardHtml() != null
                 || (Operation.getClipboardText() != null && !Operation.getClipboardText().isEmpty());
-        java.util.List<ContextMenu.Item> items = new ArrayList<>();
+        List<ContextMenu.Item> items = new ArrayList<>();
         items.add(ContextMenu.Item.header("TEXT"));
         ContextMenu.Item cut = ContextMenu.Item.action("Cut", ContextMenu.Icons.DELETE, "Ctrl+X", this::cutSelection);
         ContextMenu.Item copy = ContextMenu.Item.action("Copy", ContextMenu.Icons.COPY, "Ctrl+C", this::copySelection);

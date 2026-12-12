@@ -6,6 +6,7 @@ import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.element.Input;
 import com.sighs.apricityui.element.Select;
 import com.sighs.apricityui.event.MouseEvent;
+import com.sighs.apricityui.parser.Selector;
 import com.sighs.apricityui.viewport.ApricityViewport;
 import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.layout.Layout;
@@ -24,10 +25,14 @@ import java.awt.geom.AffineTransform;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -712,7 +717,7 @@ class LayoutPositionTest {
     void webkitScrollbarPseudoRulesAreMatched() {
         Document document = TestDocumentFactory.createDocument();
         document.body.setAttribute("style", "width: 300px; height: 200px;");
-        java.util.Map<String, java.util.Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS(""
                 + "#scroller::-webkit-scrollbar { width: 14px; }"
                 + "#scroller::-webkit-scrollbar-track { background-color: #112233; }"
@@ -730,13 +735,13 @@ class LayoutPositionTest {
         scroller.appendChild(content);
         document.commitRenderState();
 
-        java.util.HashMap<String, CSS.Declaration> track =
-                scroller.getScrollbarPseudoStyles(com.sighs.apricityui.parser.Selector.PseudoElement.SCROLLBAR_TRACK);
+        HashMap<String, CSS.Declaration> track =
+                scroller.getScrollbarPseudoStyles(Selector.PseudoElement.SCROLLBAR_TRACK);
         assertNotNull(track.get("background-color"));
         assertEquals("#112233", track.get("background-color").value());
 
-        java.util.HashMap<String, CSS.Declaration> thumb =
-                scroller.getScrollbarPseudoStyles(com.sighs.apricityui.parser.Selector.PseudoElement.SCROLLBAR_THUMB);
+        HashMap<String, CSS.Declaration> thumb =
+                scroller.getScrollbarPseudoStyles(Selector.PseudoElement.SCROLLBAR_THUMB);
         assertNotNull(thumb.get("background-color"));
         assertEquals("#445566", thumb.get("background-color").value());
 
@@ -749,7 +754,7 @@ class LayoutPositionTest {
     void webkitScrollbarDisplayNoneHidesScrollbar() {
         Document document = TestDocumentFactory.createDocument();
         document.body.setAttribute("style", "width: 300px; height: 200px;");
-        java.util.Map<String, java.util.Map<String, CSS.Declaration>> cache = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CSS.Declaration>> cache = new LinkedHashMap<>();
         CSS.readCSS("#hidden::-webkit-scrollbar { display: none; }", cache, "test://scrollbar-hidden.css");
         document.CSSCache.putAll(cache);
         document.rebuildSelectorIndex();
@@ -785,7 +790,7 @@ class LayoutPositionTest {
 
     @Test
     void webFontMeasurementUsesBrowserFractionalAdvances() throws Exception {
-        java.nio.file.Path fontPath = java.nio.file.Path.of(
+        Path fontPath = Path.of(
                 "../../common/src/main/resources/assets/apricityui/apricity/apricityui/theme/ore/fonts/minecraft-ten.ttf");
         assertTrue(Font.registerFont("OreDisplayFractionalTest", fontPath));
         Text text = new Text();
@@ -1586,13 +1591,13 @@ class LayoutPositionTest {
     void layoutDisplayHelpersRecognizeInlineVariantsAndInFlowRules() {
         assertTrue(Layout.isFlexDisplay("inline-flex"));
         assertTrue(Layout.isGridDisplay("inline-grid"));
-        assertTrue(Layout.isInFlow(new com.sighs.apricityui.style.Style()));
+        assertTrue(Layout.isInFlow(new Style()));
 
-        com.sighs.apricityui.style.Style absolute = new com.sighs.apricityui.style.Style();
+        Style absolute = new Style();
         absolute.position = "absolute";
         assertTrue(!Layout.isInFlow(absolute));
 
-        com.sighs.apricityui.style.Style hidden = new com.sighs.apricityui.style.Style();
+        Style hidden = new Style();
         hidden.display = "none";
         assertTrue(!Layout.isInFlow(hidden));
     }
@@ -1958,7 +1963,7 @@ class LayoutPositionTest {
 
     private static Position readFlexTextOffset(Element element) {
         try {
-            java.lang.reflect.Method method = Element.class.getDeclaredMethod("getFlexTextOffset");
+            Method method = Element.class.getDeclaredMethod("getFlexTextOffset");
             method.setAccessible(true);
             return (Position) method.invoke(element);
         } catch (ReflectiveOperationException e) {
@@ -1968,7 +1973,7 @@ class LayoutPositionTest {
 
     private static Position readFlexDirectTextPaintPosition(Element element, Layout.DirectTextLayout layout) {
         try {
-            java.lang.reflect.Method method = Element.class.getDeclaredMethod(
+            Method method = Element.class.getDeclaredMethod(
                     "getDirectLayoutTextPaintPosition", Layout.DirectTextLayout.class);
             method.setAccessible(true);
             return (Position) method.invoke(element, layout);

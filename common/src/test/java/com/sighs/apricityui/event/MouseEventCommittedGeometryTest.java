@@ -3,6 +3,7 @@ package com.sighs.apricityui.event;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Position;
+import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
@@ -63,7 +64,7 @@ class MouseEventCommittedGeometryTest {
     @Test
     void clickImmediatelyAfterReplacementUsesTheNewPaintTree() {
         String path = "test://click-replacement";
-        com.sighs.apricityui.parser.HTML.putTemple(path, """
+        HTML.putTemple(path, """
                 <html><head><meta name="aui-viewport" content="mode=fixed,width=200,height=200"></head>
                 <body style="margin:0"><div id="first" style="width:80px;height:30px"></div></body></html>
                 """);

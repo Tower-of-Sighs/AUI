@@ -8,6 +8,7 @@ import com.sighs.apricityui.util.AuiLog;
 import dev.latvian.mods.kubejs.KubeJS;
 import dev.latvian.mods.kubejs.client.KubeJSClient;
 import dev.latvian.mods.kubejs.script.KubeJSContext;
+import dev.latvian.mods.rhino.Context;
 import dev.latvian.mods.rhino.Script;
 import dev.latvian.mods.rhino.Scriptable;
 import net.neoforged.fml.ModList;
@@ -121,7 +122,7 @@ public class ApricityJS {
         compiledGlobalScript(context, globalJs);
     }
 
-    private static Script compiledGlobalScript(dev.latvian.mods.rhino.Context context, String code) {
+    private static Script compiledGlobalScript(Context context, String code) {
         String prepared = prepareGlobalCode(code);
         synchronized (GLOBAL_SCRIPT_LOCK) {
             if (cachedGlobalScript == null || !prepared.equals(cachedGlobalCode)) {

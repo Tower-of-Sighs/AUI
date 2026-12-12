@@ -6,12 +6,15 @@ import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.style.Style;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.IntFunction;
 
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.parser.Gradient;
@@ -160,11 +163,11 @@ public class Box {
     /**
      * 1-4 值简写展开为 [TL,TR,BR,BL]；数量不在 [1,4] 时整体填 zero。
      */
-    private static <T> T[] expandFourSideShorthand(List<T> values, java.util.function.IntFunction<T[]> allocator, T zero) {
+    private static <T> T[] expandFourSideShorthand(List<T> values, IntFunction<T[]> allocator, T zero) {
         T[] out = allocator.apply(4);
         int count = values.size();
         if (count < 1 || count > 4) {
-            java.util.Arrays.fill(out, zero);
+            Arrays.fill(out, zero);
             return out;
         }
         int[] map = FOUR_SIDE_MAP[count - 1];
@@ -752,11 +755,11 @@ public class Box {
     /**
      * 按空白切分最多 4 个 token，逐 token 映射后做 1-4 简写展开。
      */
-    private <T> T[] parseFourSideShorthand(String raw, java.util.function.Function<String, T> mapper,
-                                           java.util.function.IntFunction<T[]> allocator, T zero) {
+    private <T> T[] parseFourSideShorthand(String raw, Function<String, T> mapper,
+                                           IntFunction<T[]> allocator, T zero) {
         if (raw == null || raw.isBlank() || "unset".equals(raw)) {
             T[] out = allocator.apply(4);
-            java.util.Arrays.fill(out, zero);
+            Arrays.fill(out, zero);
             return out;
         }
         List<String> parts = Layout.splitTopLevelWhitespace(raw);

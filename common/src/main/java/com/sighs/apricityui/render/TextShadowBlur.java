@@ -8,9 +8,6 @@ final class TextShadowBlur {
     private static final double SAMPLE_SPACING = 0.75d;
     private static final List<Tap> TAPS = createTaps();
 
-    private TextShadowBlur() {
-    }
-
     static List<Tap> taps() {
         return TAPS;
     }

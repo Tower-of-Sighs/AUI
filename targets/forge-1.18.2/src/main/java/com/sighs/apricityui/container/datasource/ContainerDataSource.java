@@ -4,6 +4,7 @@ import com.sighs.apricityui.container.bind.ContainerBindType;
 import com.sighs.apricityui.container.filter.FilterUtil;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.Slot;
+import java.util.function.Supplier;
 
 /**
  * 服务端容器数据源统一抽象。
@@ -24,7 +25,7 @@ public interface ContainerDataSource {
     /**
      * 菜单在客户端确认 DOM 槽位后可增量更新过滤规则；默认数据源没有专用过滤视图。
      */
-    default Slot createSlot(int slotIndex, int x, int y, java.util.function.Supplier<FilterUtil> filterSupplier) {
+    default Slot createSlot(int slotIndex, int x, int y, Supplier<FilterUtil> filterSupplier) {
         return createSlot(slotIndex, x, y, filterSupplier == null ? null : filterSupplier.get());
     }
 

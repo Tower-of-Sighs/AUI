@@ -9,6 +9,7 @@ import com.sighs.apricityui.spi.MeshMode;
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.parser.Gradient;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.List;
 
@@ -394,8 +395,8 @@ public class Graph {
     static boolean addProjectedThinBand(MeshBuilder mesh, Matrix4f mat, float x0, float y0, float x1, float y1,
                                         int colorFrom, int colorTo) {
         if (mat.isAffine() || Math.abs(mat.m01()) > 0.00001f || Math.abs(mat.m03()) > 0.00001f) return false;
-        var top = mat.transformProject(new org.joml.Vector3f(x0, y0, 0));
-        var bottom = mat.transformProject(new org.joml.Vector3f(x0, y1, 0));
+        var top = mat.transformProject(new Vector3f(x0, y0, 0));
+        var bottom = mat.transformProject(new Vector3f(x0, y1, 0));
         float scaleX = (float) (AuiServices.client().getWindowWidth() / Math.max(1, AuiServices.client().getScaledWidth()));
         float scaleY = (float) (AuiServices.client().getWindowHeight() / Math.max(1, AuiServices.client().getScaledHeight()));
         if (!(scaleX > 0) || !(scaleY > 0)) return false;
@@ -403,8 +404,8 @@ public class Graph {
         bottom.mul(scaleX, scaleY, 1);
         float height = bottom.y - top.y;
         if (!Float.isFinite(height) || height <= 0) return false;
-        var rightTop = mat.transformProject(new org.joml.Vector3f(x1, y0, 0)).mul(scaleX, scaleY, 1);
-        var rightBottom = mat.transformProject(new org.joml.Vector3f(x1, y1, 0)).mul(scaleX, scaleY, 1);
+        var rightTop = mat.transformProject(new Vector3f(x1, y0, 0)).mul(scaleX, scaleY, 1);
+        var rightBottom = mat.transformProject(new Vector3f(x1, y1, 0)).mul(scaleX, scaleY, 1);
         boolean column = height > 1;
         if (column && (rightTop.x - top.x > 1 || rightBottom.x - bottom.x > 1
                 || rightTop.x <= top.x || rightBottom.x <= bottom.x)) return false;

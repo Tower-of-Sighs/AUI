@@ -6,6 +6,7 @@ import com.sighs.apricityui.loader.ClientLoader;
 import com.sighs.apricityui.loader.Loader;
 import com.sighs.apricityui.resource.Image;
 import com.sighs.apricityui.resource.async.network.NetworkAsyncHandler;
+import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.style.Background;
 import com.sighs.apricityui.util.AuiLog;
 import net.minecraft.client.Minecraft;
@@ -193,8 +194,8 @@ public final class ImageAsyncHandler extends AbstractAsyncHandler<ImageAsyncHand
     @Override
     protected void applyOnMainThread(ApplyTask task, long currentGeneration) {
         // 纹理上传必须在渲染线程执行，但 applyQueue 的 tick 发生在 ClientTick
-        if (!com.sighs.apricityui.spi.AuiServices.render().isOnRenderThread()) {
-            com.sighs.apricityui.spi.AuiServices.render().recordRenderCall(() -> applyOnRenderThread(task));
+        if (!AuiServices.render().isOnRenderThread()) {
+            AuiServices.render().recordRenderCall(() -> applyOnRenderThread(task));
             return;
         }
         applyOnRenderThread(task);

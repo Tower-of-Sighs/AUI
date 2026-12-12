@@ -1,9 +1,14 @@
 package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.Box;
+import com.sighs.apricityui.layout.LayoutInvalidation;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.style.Style;
+import com.sighs.apricityui.style.StyleFrameCache;
 import com.sighs.apricityui.style.Transition;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -70,14 +75,14 @@ class TransitionMotionTest {
         Style start = end.clone();
         start.visibility = "visible";
         Transition.create(element, start, end);
-        com.sighs.apricityui.style.StyleFrameCache.begin();
+        StyleFrameCache.begin();
         try {
             element.document.stepMotionRender();
             assertTrue(element.isVisible);
             assertTrue(child.isVisible);
             assertEquals("visible", child.getComputedStyle().visibility);
         } finally {
-            com.sighs.apricityui.style.StyleFrameCache.end();
+            StyleFrameCache.end();
             cancel(element, end);
         }
     }
@@ -94,7 +99,7 @@ class TransitionMotionTest {
         Style sample = end.clone();
         Transition.updateStyle(element, sample);
         for (String side : new String[]{"top", "right", "bottom", "left"}) {
-            var border = com.sighs.apricityui.layout.Box.parseSideBorder(sample.get("border-" + side));
+            var border = Box.parseSideBorder(sample.get("border-" + side));
             assertEquals(4, border.size(), 0.001);
             assertEquals(128, border.color().getR(), 1);
         }
@@ -111,16 +116,16 @@ class TransitionMotionTest {
         Transition.create(element, start, end);
 
         long before = element.getLayout().rectDependency(element.document);
-        com.sighs.apricityui.style.StyleFrameCache.begin();
+        StyleFrameCache.begin();
         try {
             assertFalse(element.document.stepMotionRender());
         } finally {
-            com.sighs.apricityui.style.StyleFrameCache.end();
+            StyleFrameCache.end();
         }
 
         assertFalse(element.document.drainMotionLayoutRoots().contains(element));
         assertFalse(element.document.drainMotionSubtreeLayoutRoots().contains(element));
-        org.junit.jupiter.api.Assertions.assertNotEquals(before, element.getLayout().rectDependency(element.document),
+        Assertions.assertNotEquals(before, element.getLayout().rectDependency(element.document),
                 "border color must invalidate visual box data without scheduling geometry");
         cancel(element, end);
     }
@@ -131,19 +136,19 @@ class TransitionMotionTest {
         start.update("border", "2px solid #000000");
         Style colorMotion = start.clone();
         colorMotion.update("border-color", "#ffffff");
-        assertFalse(com.sighs.apricityui.layout.LayoutInvalidation.motionAffectsLayout(start, colorMotion));
+        assertFalse(LayoutInvalidation.motionAffectsLayout(start, colorMotion));
 
         Style widthMotion = start.clone();
         widthMotion.update("border-width", "4px");
-        assertTrue(com.sighs.apricityui.layout.LayoutInvalidation.motionAffectsLayout(start, widthMotion));
+        assertTrue(LayoutInvalidation.motionAffectsLayout(start, widthMotion));
     }
 
     @Test
     void transparentColorInterpolationUsesPremultipliedAlpha() {
         double value = Transition.getOffset("background-color",
-                new com.sighs.apricityui.parser.Color("transparent").getValue(),
-                new com.sighs.apricityui.parser.Color("#ff0000").getValue(), 0.5);
-        var color = new com.sighs.apricityui.parser.Color(value);
+                new Color("transparent").getValue(),
+                new Color("#ff0000").getValue(), 0.5);
+        var color = new Color(value);
         assertEquals(255, color.getR());
         assertEquals(128, color.getA(), 1);
     }
@@ -158,7 +163,7 @@ class TransitionMotionTest {
         end.opacity = "1";
         end.transition = "none";
         Transition.create(element, start, end);
-        org.junit.jupiter.api.Assertions.assertFalse(Transition.isActive(element));
+        Assertions.assertFalse(Transition.isActive(element));
     }
 
     private Element element() {

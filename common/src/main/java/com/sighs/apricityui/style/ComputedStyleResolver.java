@@ -1,6 +1,7 @@
 package com.sighs.apricityui.style;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Map;
 
@@ -176,9 +177,6 @@ public final class ComputedStyleResolver {
             Map.entry("animation-play-state", "running")
     );
 
-    private ComputedStyleResolver() {
-    }
-
     private record Property(Field field, String cssName, String initial, boolean inherited, int special) {
     }
 
@@ -261,7 +259,7 @@ public final class ComputedStyleResolver {
             style.transition = "none";
             return;
         }
-        var parts = new java.util.ArrayList<String>();
+        var parts = new ArrayList<String>();
         for (int i = 0; i < properties.size(); i++) {
             parts.add(properties.get(i) + " " + durations.get(i % durations.size()) + " "
                     + timings.get(i % timings.size()) + " " + delays.get(i % delays.size()));

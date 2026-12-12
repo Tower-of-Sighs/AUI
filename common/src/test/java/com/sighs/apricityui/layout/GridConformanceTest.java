@@ -1,6 +1,7 @@
 package com.sighs.apricityui.layout;
 
 import com.google.gson.Gson;
+import com.sighs.apricityui.element.Canvas;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.parser.HTML;
@@ -3591,7 +3592,7 @@ class GridConformanceTest {
 
     @TestFactory
     Stream<DynamicTest> matchesBrowser() {
-        Element.register("CANVAS", (document, tag) -> new com.sighs.apricityui.element.Canvas(document));
+        Element.register("CANVAS", (document, tag) -> new Canvas(document));
         Gson gson = new Gson();
         return Arrays.stream(CASES).map(raw -> gson.fromJson(raw, Case.class))
                 .map(c -> DynamicTest.dynamicTest(c.name, () -> {

@@ -24,9 +24,6 @@ public final class DocumentRegistry {
     private static final Set<String> createdPaths = new HashSet<>();
     private static boolean createdAnyDocument;
 
-    private DocumentRegistry() {
-    }
-
     public static Document getContext() {
         return contextDocument.get();
     }

@@ -17,9 +17,6 @@ import java.util.Map;
 public final class VarResolver {
     private static final int MAX_DEPTH = 8;
 
-    private VarResolver() {
-    }
-
     public static String normalizeCustomPropertyName(String name) {
         if (name.startsWith("--")) return name;
         return "--" + name;

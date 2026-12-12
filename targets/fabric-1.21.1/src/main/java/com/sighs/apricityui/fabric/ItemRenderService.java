@@ -22,9 +22,6 @@ import net.minecraft.world.item.ItemStack;
 public final class ItemRenderService implements AuiItemRenderService {
     public static final ItemRenderService INSTANCE = new ItemRenderService();
 
-    private ItemRenderService() {
-    }
-
     private static boolean hasOverlayText(String text) {
         return text != null && !text.isBlank();
     }

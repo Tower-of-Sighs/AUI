@@ -1,6 +1,7 @@
 package com.sighs.apricityui.spi;
 
 import com.sighs.apricityui.event.Event;
+import com.sighs.apricityui.startup.StartupContext;
 
 /**
  * Loader-side JavaScript execution.
@@ -18,7 +19,7 @@ public interface AuiScriptService {
      */
     void eval(String code, Event event, String source);
 
-    default void startupPhase(com.sighs.apricityui.startup.StartupContext context) {
+    default void startupPhase(StartupContext context) {
     }
 
     /**

@@ -5,6 +5,7 @@ import com.sighs.apricityui.element.Model;
 import com.sighs.apricityui.element.Translation;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.parser.CssString;
 import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.spi.AuiServices;
@@ -19,6 +20,7 @@ import java.awt.geom.AffineTransform;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.dom.RenderElement;
 import com.sighs.apricityui.dom.TextNode;
@@ -702,8 +704,8 @@ public class Text {
         if (element instanceof Translation translation) return translation.getTranslatedText();
         if (element.childNodes.isEmpty()) return element.innerText == null ? "" : element.innerText;
         StringBuilder builder = new StringBuilder();
-        for (com.sighs.apricityui.init.Node child : element.childNodes) {
-            if (child instanceof com.sighs.apricityui.dom.TextNode textNode) {
+        for (Node child : element.childNodes) {
+            if (child instanceof TextNode textNode) {
                 builder.append(textNode.getTextContent());
             }
         }
@@ -914,7 +916,7 @@ public class Text {
                 && Double.compare(entry.fontSize(), text.fontSize) == 0
                 && Double.compare(entry.strokeWidth(), text.strokeWidth) == 0
                 && Double.compare(entry.letterSpacing(), text.letterSpacing) == 0
-                && java.util.Objects.equals(entry.fontFamily(), text.fontFamily)
+                && Objects.equals(entry.fontFamily(), text.fontFamily)
                 && entry.line().equals(line);
     }
 
@@ -931,7 +933,7 @@ public class Text {
         int fontStyle = java.awt.Font.PLAIN;
         if (text.isBold()) fontStyle |= java.awt.Font.BOLD;
         if (text.isOblique()) fontStyle |= java.awt.Font.ITALIC;
-        java.util.List<Font.FontRun> runs = Font.planFontRuns(text.fontFamily, fontStyle, Font.getBaseFontSize(), line);
+        List<Font.FontRun> runs = Font.planFontRuns(text.fontFamily, fontStyle, Font.getBaseFontSize(), line);
         if (runs.isEmpty()) return 0;
 
         float currentSize = (float) text.renderedFontSize();
@@ -1003,7 +1005,7 @@ public class Text {
 
     private boolean hasDecorationLine(String line) {
         if (textDecoration == null || textDecoration.isBlank()) return false;
-        for (String token : com.sighs.apricityui.layout.Layout.splitTopLevelWhitespace(textDecoration.trim().toLowerCase(Locale.ROOT))) {
+        for (String token : Layout.splitTopLevelWhitespace(textDecoration.trim().toLowerCase(Locale.ROOT))) {
             if (token.equals("none")) return false;
             if (token.equals(line)) return true;
         }
@@ -1230,11 +1232,11 @@ public class Text {
                     && fontSize == text.fontSize && fontWeight == text.fontWeight && oblique == text.oblique
                     && strokeWidth == text.strokeWidth && hyphenBreak == text.hyphenBreak
                     && textIndent == text.textIndent && letterSpacing == text.letterSpacing && lineHeight == text.lineHeight
-                    && java.util.Objects.equals(content, text.content)
-                    && java.util.Objects.equals(fontFamily, text.fontFamily)
-                    && java.util.Objects.equals(whiteSpace, text.whiteSpace)
-                    && java.util.Objects.equals(wordBreak, text.wordBreak)
-                    && java.util.Objects.equals(direction, text.direction);
+                    && Objects.equals(content, text.content)
+                    && Objects.equals(fontFamily, text.fontFamily)
+                    && Objects.equals(whiteSpace, text.whiteSpace)
+                    && Objects.equals(wordBreak, text.wordBreak)
+                    && Objects.equals(direction, text.direction);
         }
     }
 
@@ -1464,7 +1466,7 @@ public class Text {
         if (element == null || text == null || !allowsSoftWrap(text.whiteSpace)) return 0;
         if (element instanceof AbstractText input && !input.isMultiline()) return 0;
         Style style = element.getRawComputedStyle();
-        Double assignedWidth = com.sighs.apricityui.layout.Layout.assignedTextContentWidth(element);
+        Double assignedWidth = Layout.assignedTextContentWidth(element);
         if (assignedWidth != null) return Math.max(0, assignedWidth - Math.abs(text.textIndent));
         if (!Size.isNaturalMeasurementContext()
                 && ("absolute".equals(style.position) || "fixed".equals(style.position))) {

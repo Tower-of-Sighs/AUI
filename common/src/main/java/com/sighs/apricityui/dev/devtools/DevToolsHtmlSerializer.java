@@ -35,9 +35,6 @@ final class DevToolsHtmlSerializer {
             "(?is)\\brel\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'<>`]+))"
     );
 
-    private DevToolsHtmlSerializer() {
-    }
-
     static String serialize(Document document, String originalHtml) {
         if (document == null || document.documentElement == null) return "";
         String original = originalHtml == null ? "" : originalHtml;

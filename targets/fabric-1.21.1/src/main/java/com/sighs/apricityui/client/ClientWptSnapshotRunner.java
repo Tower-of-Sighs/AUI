@@ -32,9 +32,6 @@ public final class ClientWptSnapshotRunner {
     private static volatile String activeCaseId;
     private static BufferedWriter output;
 
-    private ClientWptSnapshotRunner() {
-    }
-
     public static void tick() {
         if (completed || !enabled() || Minecraft.getInstance() == null) return;
         if (!initialized) {

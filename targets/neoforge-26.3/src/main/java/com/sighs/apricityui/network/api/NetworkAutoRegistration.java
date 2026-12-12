@@ -19,9 +19,6 @@ public final class NetworkAutoRegistration {
     private static final Set<Class<? extends INetworkPacket<?>>> REGISTERED_PACKET_CLASSES =
             ConcurrentHashMap.newKeySet();
 
-    private NetworkAutoRegistration() {
-    }
-
     /**
      * Lookup is retained for the reflection codec API; metadata scanning supplies the classes.
      */

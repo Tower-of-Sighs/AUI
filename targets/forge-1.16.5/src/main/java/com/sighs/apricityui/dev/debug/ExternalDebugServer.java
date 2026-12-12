@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.spi.AuiServices;
 import net.minecraft.client.Minecraft;
@@ -44,9 +45,6 @@ public final class ExternalDebugServer {
     private static volatile ServerSocket serverSocket;
     private static volatile Path discoveryFile;
     private static volatile String token;
-
-    private ExternalDebugServer() {
-    }
 
     public static void startIfEnabled() {
         if (!isEnabled() || !STARTED.compareAndSet(false, true)) return;
@@ -190,7 +188,7 @@ public final class ExternalDebugServer {
 
     private static void installShutdownHook() {
         if (!SHUTDOWN_HOOK_INSTALLED.compareAndSet(false, true)) return;
-        java.lang.Runtime.getRuntime().addShutdownHook(new Thread(
+        Runtime.getRuntime().addShutdownHook(new Thread(
                 ExternalDebugServer::stop, "Apricity-Debug-Shutdown"));
     }
 
@@ -247,7 +245,7 @@ public final class ExternalDebugServer {
     private static JsonElement requestId(JsonObject request) {
         if (request == null || !request.has("id")) return JsonNull.INSTANCE;
         JsonElement id = request.get("id");
-        return id == null ? JsonNull.INSTANCE : new com.google.gson.JsonParser().parse(id.toString());
+        return id == null ? JsonNull.INSTANCE : new JsonParser().parse(id.toString());
     }
 
     private static void writeResult(DebugWebSocketConnection connection, JsonElement id, JsonElement result) {

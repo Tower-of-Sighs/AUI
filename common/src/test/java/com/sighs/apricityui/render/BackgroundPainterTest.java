@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -149,7 +150,7 @@ class BackgroundPainterTest {
 
     @Test
     void cacheDoesNotKeepDocumentObjectsAndEquivalentBackgroundsShareIt() {
-        assertTrue(java.util.Arrays.stream(BackgroundPainter.Key.class.getRecordComponents())
+        assertTrue(Arrays.stream(BackgroundPainter.Key.class.getRecordComponents())
                 .noneMatch(component -> component.getType() == Background.class));
         draw(background(), new Matrix4f(), 256, 128);
         Background background = background();

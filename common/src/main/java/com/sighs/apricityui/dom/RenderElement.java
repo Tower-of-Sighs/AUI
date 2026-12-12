@@ -3,7 +3,10 @@ package com.sighs.apricityui.dom;
 import com.sighs.apricityui.element.Svg;
 
 import com.sighs.apricityui.layout.LayoutInvalidation;
+import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.resource.Font;
 import com.sighs.apricityui.style.DynamicRangeLimit;
+import com.sighs.apricityui.style.MaskImage;
 import com.sighs.apricityui.util.Cache;
 
 import java.util.List;
@@ -76,8 +79,8 @@ public class RenderElement {
         public Text get() {
             if (value != null && (layoutDependency != element.getLayout().layoutDependency()
                     || textDependency != element.getLayout().textDependency()
-                    || fontRevision != com.sighs.apricityui.resource.Font.getMetricsRevision()
-                    || rootFontSize != com.sighs.apricityui.layout.Size.getRootFontSize(element.document))) {
+                    || fontRevision != Font.getMetricsRevision()
+                    || rootFontSize != Size.getRootFontSize(element.document))) {
                 value = null;
             }
             return value;
@@ -88,8 +91,8 @@ public class RenderElement {
             this.value = value;
             layoutDependency = element.getLayout().layoutDependency();
             textDependency = element.getLayout().textDependency();
-            fontRevision = com.sighs.apricityui.resource.Font.getMetricsRevision();
-            rootFontSize = com.sighs.apricityui.layout.Size.getRootFontSize(element.document);
+            fontRevision = Font.getMetricsRevision();
+            rootFontSize = Size.getRootFontSize(element.document);
         }
     };
     public Cache<Text> text = new Cache<>() {
@@ -114,7 +117,7 @@ public class RenderElement {
     };
     public Cache<Filter.FilterState> filter = new Cache<>();
     public Cache<Filter.FilterState> backdropFilter = new Cache<>();
-    public Cache<java.util.List<com.sighs.apricityui.style.MaskImage.ResolvedLayer>> maskLayers = new Cache<>();
+    public Cache<List<MaskImage.ResolvedLayer>> maskLayers = new Cache<>();
 
     public RenderElement(Element element) {
         this.element = element;

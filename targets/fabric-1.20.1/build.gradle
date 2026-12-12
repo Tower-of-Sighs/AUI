@@ -110,4 +110,5 @@ tasks.named('test', Test).configure {
     useJUnitPlatform()
 }
 
+apply from: file('../../gradle/spotless.gradle')
 apply from: file('../../gradle/target-conventions/publish.gradle')

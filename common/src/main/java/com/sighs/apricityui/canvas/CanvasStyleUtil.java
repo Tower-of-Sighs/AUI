@@ -14,9 +14,6 @@ final class CanvasStyleUtil {
     private static final Map<String, Color> COLOR_CACHE = lruCache(COLOR_CACHE_LIMIT);
     private static final Map<String, Font> FONT_CACHE = lruCache(FONT_CACHE_LIMIT);
 
-    private CanvasStyleUtil() {
-    }
-
     static Color parseAwtColor(String value) {
         String key = value == null ? "#000000" : value;
         synchronized (COLOR_CACHE) {

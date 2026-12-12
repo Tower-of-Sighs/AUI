@@ -4,9 +4,6 @@ import java.util.function.ToDoubleFunction;
 
 /** Builds a dash pattern using the actual float lengths accepted by Java2D. */
 public final class SvgStrokeDash {
-    private SvgStrokeDash() {
-    }
-
     public static float[] parse(String raw, ToDoubleFunction<String> parseLength) {
         if (raw == null || raw.isBlank() || "none".equalsIgnoreCase(raw.trim())) return null;
         String[] tokens = raw.trim().split("[,\\s]+");

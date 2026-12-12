@@ -29,6 +29,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Consumer;
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
@@ -343,7 +344,7 @@ public class Canvas extends Element {
                             float compression = quality == null ? 0.92f : (float) Math.max(0.0, Math.min(1.0, quality));
                             params.setCompressionQuality(compression);
                         }
-                        writer.write(null, new javax.imageio.IIOImage(rgbImage, null, null), params);
+                        writer.write(null, new IIOImage(rgbImage, null, null), params);
                     } finally {
                         writer.dispose();
                     }

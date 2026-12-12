@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -12,6 +13,8 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.render.LegacyBackgroundTarget;
 import com.sighs.apricityui.render.RenderBatchStats;
 import com.sighs.apricityui.render.FilterRenderer;
 import com.sighs.apricityui.spi.AuiRenderService;
@@ -26,11 +29,15 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
 import java.nio.ByteBuffer;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.function.Consumer;
 
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
@@ -45,12 +52,9 @@ import org.lwjgl.opengl.GL30;
  */
 public final class RenderService implements AuiRenderService {
     public static final RenderService INSTANCE = new RenderService();
-    private static final java.util.Map<RenderTarget, StencilState> STENCIL_TARGETS = new java.util.IdentityHashMap<>();
+    private static final Map<RenderTarget, StencilState> STENCIL_TARGETS = new IdentityHashMap<>();
     private static boolean stencilProbeComplete;
     private final ByteBufferBuilder meshByteBuffer = new ByteBufferBuilder(786432);
-
-    private RenderService() {
-    }
 
     /**
      * Test the same vanilla stencil allocation on a tiny throwaway target first.
@@ -76,7 +80,7 @@ public final class RenderService implements AuiRenderService {
                 try {
                     probe.destroyBuffers();
                 } catch (RuntimeException cleanupFailure) {
-                    com.sighs.apricityui.ApricityUI.LOGGER.warn(
+                    ApricityUI.LOGGER.warn(
                             "[ApricityUI] failed to clean up the stencil capability probe",
                             cleanupFailure
                     );
@@ -168,10 +172,10 @@ public final class RenderService implements AuiRenderService {
     }
 
     private static void setShaderUniform(String name,
-                                         java.util.function.Consumer<com.mojang.blaze3d.shaders.Uniform> setter) {
+                                         Consumer<Uniform> setter) {
         ShaderInstance shader = RenderSystem.getShader();
         if (shader == null) return;
-        com.mojang.blaze3d.shaders.Uniform uniform = shader.getUniform(name);
+        Uniform uniform = shader.getUniform(name);
         if (uniform != null) setter.accept(uniform);
     }
 
@@ -484,12 +488,12 @@ public final class RenderService implements AuiRenderService {
 
     @Override
     public void destroyBackgroundTarget(FboHandle target) {
-        com.sighs.apricityui.render.LegacyBackgroundTarget.destroy(this, target);
+        LegacyBackgroundTarget.destroy(this, target);
     }
 
     @Override
     public RenderStateScope pushBackgroundTarget(FboHandle target) {
-        return com.sighs.apricityui.render.LegacyBackgroundTarget.open(this, target);
+        return LegacyBackgroundTarget.open(this, target);
     }
 
     @Override
@@ -515,7 +519,7 @@ public final class RenderService implements AuiRenderService {
 
     @Override
     public void registerTexture(Object texture, Object location) {
-        Minecraft.getInstance().getTextureManager().register((ResourceLocation) location, (net.minecraft.client.renderer.texture.AbstractTexture) texture);
+        Minecraft.getInstance().getTextureManager().register((ResourceLocation) location, (AbstractTexture) texture);
     }
 
     @Override

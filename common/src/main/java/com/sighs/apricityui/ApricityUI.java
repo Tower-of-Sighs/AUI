@@ -5,6 +5,7 @@ import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Window;
 import com.sighs.apricityui.spi.AuiPendingMenu;
 import com.sighs.apricityui.spi.AuiServices;
+import com.sighs.apricityui.util.Markdown;
 import com.sighs.apricityui.world.WorldWindow;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -25,9 +26,6 @@ public final class ApricityUI {
     public static final String MODID = "apricityui";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    private ApricityUI() {
-    }
-
     public static Window getWindow() {
         return Window.window;
     }
@@ -39,14 +37,14 @@ public final class ApricityUI {
      * 的页面脚本全局绑定的是本类，而不是 KJS 绑定类，所以两个入口都要保留。</p>
      */
     public static String renderMarkdown(String markdown) {
-        return com.sighs.apricityui.util.Markdown.render(markdown);
+        return Markdown.render(markdown);
     }
 
     /**
      * 用 Txtmark safe mode 渲染 Markdown。只转义少数容器标签，不是 HTML 消毒器。
      */
     public static String renderMarkdownSafe(String markdown) {
-        return com.sighs.apricityui.util.Markdown.renderSafe(markdown);
+        return Markdown.renderSafe(markdown);
     }
 
     public static Document ensureDocument(String path) {

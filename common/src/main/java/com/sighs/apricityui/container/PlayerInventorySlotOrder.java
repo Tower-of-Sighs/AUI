@@ -6,9 +6,6 @@ package com.sighs.apricityui.container;
 public final class PlayerInventorySlotOrder {
     private static final int HOTBAR_SLOT_COUNT = 9;
 
-    private PlayerInventorySlotOrder() {
-    }
-
     /**
      * 将菜单中的相对槽位位置映射为玩家背包逻辑索引。
      */

@@ -15,9 +15,6 @@ import java.awt.geom.Rectangle2D;
 import java.util.Locale;
 
 final class CanvasTextSupport {
-    private CanvasTextSupport() {
-    }
-
     static CanvasTextMetrics measureText(Canvas canvas, CanvasState state, String text) {
         if (text == null || text.isEmpty()) return new CanvasTextMetrics(0);
         Graphics2D g = canvas.getSurface().createGraphics();

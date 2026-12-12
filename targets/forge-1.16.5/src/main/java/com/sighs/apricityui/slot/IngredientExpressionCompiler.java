@@ -5,6 +5,8 @@ import com.google.gson.JsonParser;
 import com.sighs.apricityui.ApricityUI;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.Tag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -26,9 +28,6 @@ public final class IngredientExpressionCompiler {
     public static final ResourceLocation FURNACE_FUEL_TAG = new ResourceLocation(ApricityUI.MODID, "furnace_fuels");
 
     private static final Map<ResourceLocation, List<ItemStack>> TAG_CACHE = new ConcurrentHashMap<>();
-
-    private IngredientExpressionCompiler() {
-    }
 
     public static IngredientDisplaySpec compile(String rawExpression, boolean cycleEnabled, long cycleIntervalMs) {
         String normalized = ItemStackExpressionCompiler.normalize(rawExpression);
@@ -133,7 +132,7 @@ public final class IngredientExpressionCompiler {
                 if (candidates.size() >= MAX_CANDIDATES) break;
             }
         } else {
-            net.minecraft.tags.Tag<Item> tag = net.minecraft.tags.ItemTags.getAllTags().getTagOrEmpty(id);
+            Tag<Item> tag = ItemTags.getAllTags().getTagOrEmpty(id);
             for (Item item : Registry.ITEM) {
                 ItemStack stack = new ItemStack(item);
                 if (!tag.contains(item)) continue;

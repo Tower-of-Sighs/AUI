@@ -181,7 +181,7 @@ final class DebugProtocolSession {
         return requireElement(document, params);
     }
 
-    private com.sighs.apricityui.init.Node requireNode(JsonObject params) {
+    private Node requireNode(JsonObject params) {
         Document document = requireDocument(params);
         return DebugDom.requireNode(document, requiredString(params, "nodeId"));
     }

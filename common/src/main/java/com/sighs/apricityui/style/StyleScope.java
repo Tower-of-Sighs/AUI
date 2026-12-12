@@ -1,6 +1,7 @@
 package com.sighs.apricityui.style;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.layout.LayoutMeasureCache;
 import com.sighs.apricityui.util.AuiLog;
 
 import java.util.ArrayDeque;
@@ -117,7 +118,7 @@ public final class StyleScope {
         }
 
         selectedSubtreeRoots.clear();
-        com.sighs.apricityui.layout.LayoutMeasureCache.begin();
+        LayoutMeasureCache.begin();
         try {
             for (Request request : roots) {
                 Element root = request.element;
@@ -130,7 +131,7 @@ public final class StyleScope {
                 }
             }
         } finally {
-            com.sighs.apricityui.layout.LayoutMeasureCache.end();
+            LayoutMeasureCache.end();
         }
         return true;
     }

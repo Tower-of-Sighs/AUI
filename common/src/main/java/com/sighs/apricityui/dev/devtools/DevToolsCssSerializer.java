@@ -26,9 +26,6 @@ final class DevToolsCssSerializer {
     );
     private static final Pattern MEDIA_LENGTH = Pattern.compile("[-+]?\\d+(?:\\.\\d+)?");
 
-    private DevToolsCssSerializer() {
-    }
-
     static Result prepare(Document document, String originalHtml,
                           DevToolsDocumentStore.SaveTarget htmlTarget,
                           List<Loader.StaticResourceEntry> entries,

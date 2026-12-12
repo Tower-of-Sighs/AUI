@@ -22,6 +22,7 @@ import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.spi.AuiWebViewService;
 import com.sighs.apricityui.spi.TextureKey;
 import com.sighs.apricityui.webview.FrameUpdateChannel;
+import com.sighs.apricityui.webview.WebViewBridge;
 import org.lwjgl.glfw.GLFW;
 
 import java.nio.ByteBuffer;
@@ -126,7 +127,7 @@ public class Iframe extends Element {
     private boolean backendUnavailable;
     private CompletableFuture<AuiWebViewService.View> pendingView;
     private AuiWebViewService.View view;
-    private com.sighs.apricityui.webview.WebViewBridge bridge;
+    private WebViewBridge bridge;
     private int viewportWidth;
     private int viewportHeight;
     private double viewportZoom = Double.NaN;
@@ -390,8 +391,8 @@ public class Iframe extends Element {
     /**
      * Java-only capability registration; HTML attributes cannot enable the bridge.
      */
-    public com.sighs.apricityui.webview.WebViewBridge bridge() {
-        if (bridge == null) bridge = new com.sighs.apricityui.webview.WebViewBridge();
+    public WebViewBridge bridge() {
+        if (bridge == null) bridge = new WebViewBridge();
         return bridge;
     }
 

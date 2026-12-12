@@ -1,5 +1,6 @@
 package com.sighs.apricityui.behavior;
 
+import com.sighs.apricityui.behavior.richtext.RichTextSelection;
 import com.sighs.apricityui.element.AbstractText;
 
 import java.util.Collections;
@@ -112,7 +113,7 @@ public final class FocusRing {
                 || selection.getEndUnit() != keepUnit) {
             selection.clear();
         }
-        com.sighs.apricityui.behavior.richtext.RichTextSelection rich = owner.getRichTextSelection();
+        RichTextSelection rich = owner.getRichTextSelection();
         if (!rich.isActive() || keepUnit == null || !rich.coversUnit(keepUnit)) {
             rich.clear();
         }

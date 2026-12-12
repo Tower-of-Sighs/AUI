@@ -1,6 +1,7 @@
 package com.sighs.apricityui.spi;
 
 import org.joml.Matrix4f;
+import java.nio.ByteBuffer;
 
 /**
  * Loader-side render-state access.
@@ -113,7 +114,7 @@ public interface AuiRenderService {
      */
     void bindColorTexture(FboHandle target, int unit);
 
-    default void drawOffscreenTexture(org.joml.Matrix4f matrix, FboHandle target, float width, float height) {
+    default void drawOffscreenTexture(Matrix4f matrix, FboHandle target, float width, float height) {
     }
 
     /**
@@ -178,7 +179,7 @@ public interface AuiRenderService {
         }
     }
 
-    default boolean uploadTexturePixels(Object texture, java.nio.ByteBuffer pixels, int byteOffset,
+    default boolean uploadTexturePixels(Object texture, ByteBuffer pixels, int byteOffset,
                                         int x, int y, int width, int height) {
         return false;
     }

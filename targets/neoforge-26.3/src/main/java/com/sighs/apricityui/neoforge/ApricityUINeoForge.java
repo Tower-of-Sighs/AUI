@@ -12,6 +12,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /**
  * NeoForge 26.1 loader entry point.
@@ -21,7 +22,7 @@ public final class ApricityUINeoForge {
     public ApricityUINeoForge(IEventBus modEventBus, ModContainer modContainer, Dist dist) {
         AuiLogging.installFileAppender();
         AuiServicesBootstrap.init();
-        NetworkPlatform.setCurrentServerSupplier(net.neoforged.neoforge.server.ServerLifecycleHooks::getCurrentServer);
+        NetworkPlatform.setCurrentServerSupplier(ServerLifecycleHooks::getCurrentServer);
         if (dist == Dist.CLIENT) {
             ClientServicesBootstrap.init(modEventBus);
         }

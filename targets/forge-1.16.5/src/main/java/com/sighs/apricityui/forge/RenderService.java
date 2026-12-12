@@ -4,6 +4,8 @@ import com.mojang.blaze3d.matrix.MatrixStack;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.IVertexBuilder;
+import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.render.LegacyBackgroundTarget;
 import com.sighs.apricityui.render.LegacyShader;
 import com.sighs.apricityui.render.MatrixBridge;
 import com.sighs.apricityui.render.RenderBatchStats;
@@ -34,8 +36,6 @@ public final class RenderService implements AuiRenderService {
     public static final RenderService INSTANCE = new RenderService();
     private static boolean stencilProbeComplete;
     private LegacyShader shader;
-
-    private RenderService() { }
 
     private static Matrix4f matrix(int name) {
         FloatBuffer buffer = BufferUtils.createFloatBuffer(16);
@@ -136,7 +136,7 @@ public final class RenderService implements AuiRenderService {
                 try {
                     probe.destroyBuffers();
                 } catch (RuntimeException cleanupFailure) {
-                    com.sighs.apricityui.ApricityUI.LOGGER.warn(
+                    ApricityUI.LOGGER.warn(
                             "[ApricityUI] failed to clean up the stencil capability probe", cleanupFailure);
                 }
             }
@@ -290,10 +290,10 @@ public final class RenderService implements AuiRenderService {
         };
     }
     @Override public RenderStateScope pushBackgroundTarget(FboHandle target) {
-        return com.sighs.apricityui.render.LegacyBackgroundTarget.open(this, target);
+        return LegacyBackgroundTarget.open(this, target);
     }
     @Override public void destroyBackgroundTarget(FboHandle target) {
-        com.sighs.apricityui.render.LegacyBackgroundTarget.destroy(this, target);
+        LegacyBackgroundTarget.destroy(this, target);
     }
     @Override public void setDepthFunc(int func) { RenderSystem.depthFunc(func); }
     @Override public void setDepthMask(boolean write) { RenderSystem.depthMask(write); }

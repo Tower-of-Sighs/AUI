@@ -1,5 +1,6 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.render.*;
 
 import com.sighs.apricityui.ApricityUI;
@@ -9,6 +10,7 @@ import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.spi.AuiServices;
 import org.joml.Matrix4f;
 
+import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -20,7 +22,7 @@ public final class LayoutCommit {
     // visited 集合池：动画期间 commit 逐帧执行，每帧 new IdentityHashMap 从空表
     // 重新扩容到全文档元素数（内部 Object[] 链，JFR 归因约 81MB）。栈式池
     // 允许理论上的重入（多文档嵌套提交），clear 保容复用。
-    private static final java.util.ArrayDeque<Set<Element>> VISITED_POOL = new java.util.ArrayDeque<>();
+    private static final ArrayDeque<Set<Element>> VISITED_POOL = new ArrayDeque<>();
     /**
      * 开关：首次全量提交分片。优先级：显式系统属性
      * {@code -Dapricityui.layout.sliceInitialCommit}（调试/测试覆盖）> 配置服务
@@ -36,9 +38,6 @@ public final class LayoutCommit {
     private static final double DEFAULT_INITIAL_COMMIT_SLICE_MS = 16.0d;
     private static final double[] SHIFT_SCRATCH = new double[2];
     private static final Matrix4f IDENTITY = new Matrix4f();
-    private LayoutCommit() {
-    }
-
     private static Set<Element> obtainVisited() {
         Set<Element> set = VISITED_POOL.poll();
         return set != null ? set : Collections.newSetFromMap(new IdentityHashMap<>());
@@ -424,7 +423,7 @@ public final class LayoutCommit {
 
     private static void prepareTextGeometry(Element target) {
         if (target == null || !Interaction.isDisplayed(target)) return;
-        if (target instanceof com.sighs.apricityui.element.AbstractText control) {
+        if (target instanceof AbstractText control) {
             control.measureControlScrollContent();
         } else if (target.getLayout().getCommittedRectIfValid() != null) {
             target.getLayout().prepareTextFlow();

@@ -1,5 +1,7 @@
 package com.sighs.apricityui.task;
 
+import com.sighs.apricityui.media.AudioEngine;
+import com.sighs.apricityui.resource.async.audio.AudioAsyncHandler;
 import com.sighs.apricityui.ui.ToastManager;
 import com.sighs.apricityui.ui.ZoomHudManager;
 import com.sighs.apricityui.world.WorldWindow;
@@ -18,9 +20,6 @@ import com.sighs.apricityui.init.Window;
  * </ul>
  */
 public final class FrameScheduler {
-    private FrameScheduler() {
-    }
-
     public static void tick() {
         ToastManager.tick();
         ZoomHudManager.tick();
@@ -32,8 +31,8 @@ public final class FrameScheduler {
         // 跨 tick 攒批的样式发布：队列空闲时也要推进，等不到后续表时按上限发布。
         StyleAsyncHandler.INSTANCE.tickPendingBatches();
         ImageAsyncHandler.INSTANCE.tickApplyQueue();
-        com.sighs.apricityui.resource.async.audio.AudioAsyncHandler.INSTANCE.tickApplyQueue();
-        com.sighs.apricityui.media.AudioEngine.tick();
+        AudioAsyncHandler.INSTANCE.tickApplyQueue();
+        AudioEngine.tick();
 
         // 2) Frame-budgeted initialization and UI build tasks.
         FrameTaskScheduler.tick();

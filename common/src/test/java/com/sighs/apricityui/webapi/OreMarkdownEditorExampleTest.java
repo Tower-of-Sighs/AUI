@@ -43,7 +43,7 @@ class OreMarkdownEditorExampleTest {
     @Test
     void inlineScriptCompilesOnTheTargetRhino() throws Exception {
         String script = inlineScript(readResource());
-        dev.latvian.mods.rhino.Context context = RhinoTestSupport.enterContext();
+        Context context = RhinoTestSupport.enterContext();
         assertNotNull(context.compileString(script, "markdown-editor.html", 1, null),
                 "the target Rhino compiler accepts the current editor script");
     }

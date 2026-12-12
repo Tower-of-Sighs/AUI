@@ -5,11 +5,17 @@ import com.sighs.apricityui.layout.LayoutInvalidation;
 import java.util.AbstractList;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.RandomAccess;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Document;
@@ -445,7 +451,7 @@ public final class ElementTree {
     }
 
     private final class TrackedElementList extends ArrayList<Element> {
-        private void addAllInternally(int index, java.util.Collection<? extends Element> values) {
+        private void addAllInternally(int index, Collection<? extends Element> values) {
             if (values.isEmpty()) return;
             super.addAll(index, values);
             if (elementIndexValid) {
@@ -455,7 +461,7 @@ public final class ElementTree {
             }
         }
 
-        private void removeAllInternally(java.util.Collection<?> values) {
+        private void removeAllInternally(Collection<?> values) {
             if (values.isEmpty()) return;
             boolean wasValid = elementIndexValid;
             super.removeAll(values);
@@ -500,18 +506,18 @@ public final class ElementTree {
 
         @Override public boolean add(Element value) { boolean modified = super.add(value); if (modified) changed(); return modified; }
         @Override public void add(int index, Element value) { super.add(index, value); changed(); }
-        @Override public boolean addAll(java.util.Collection<? extends Element> values) { boolean modified = super.addAll(values); if (modified) changed(); return modified; }
-        @Override public boolean addAll(int index, java.util.Collection<? extends Element> values) { boolean modified = super.addAll(index, values); if (modified) changed(); return modified; }
+        @Override public boolean addAll(Collection<? extends Element> values) { boolean modified = super.addAll(values); if (modified) changed(); return modified; }
+        @Override public boolean addAll(int index, Collection<? extends Element> values) { boolean modified = super.addAll(index, values); if (modified) changed(); return modified; }
         @Override public Element set(int index, Element value) { Element previous = super.set(index, value); changed(); return previous; }
         @Override public Element remove(int index) { Element previous = super.remove(index); changed(); return previous; }
         @Override public boolean remove(Object value) { boolean modified = super.remove(value); if (modified) changed(); return modified; }
         @Override public void clear() { super.clear(); changed(); }
-        @Override public boolean removeAll(java.util.Collection<?> values) { try { return super.removeAll(values); } finally { changed(); } }
-        @Override public boolean retainAll(java.util.Collection<?> values) { try { return super.retainAll(values); } finally { changed(); } }
-        @Override public boolean removeIf(java.util.function.Predicate<? super Element> filter) { try { return super.removeIf(filter); } finally { changed(); } }
+        @Override public boolean removeAll(Collection<?> values) { try { return super.removeAll(values); } finally { changed(); } }
+        @Override public boolean retainAll(Collection<?> values) { try { return super.retainAll(values); } finally { changed(); } }
+        @Override public boolean removeIf(Predicate<? super Element> filter) { try { return super.removeIf(filter); } finally { changed(); } }
         @Override protected void removeRange(int fromIndex, int toIndex) { super.removeRange(fromIndex, toIndex); changed(); }
-        @Override public void sort(java.util.Comparator<? super Element> comparator) { try { super.sort(comparator); } finally { changed(); } }
-        @Override public void replaceAll(java.util.function.UnaryOperator<Element> operator) { try { super.replaceAll(operator); } finally { changed(); } }
+        @Override public void sort(Comparator<? super Element> comparator) { try { super.sort(comparator); } finally { changed(); } }
+        @Override public void replaceAll(UnaryOperator<Element> operator) { try { super.replaceAll(operator); } finally { changed(); } }
         @Override public List<Element> subList(int fromIndex, int toIndex) {
             return new TrackedSubList(super.subList(fromIndex, toIndex));
         }
@@ -542,10 +548,10 @@ public final class ElementTree {
             elementIndexValid = false;
             return previous;
         }
-        @Override public java.util.Iterator<Element> iterator() { return listIterator(0); }
-        @Override public java.util.ListIterator<Element> listIterator(int index) {
+        @Override public Iterator<Element> iterator() { return listIterator(0); }
+        @Override public ListIterator<Element> listIterator(int index) {
             var iterator = delegate.listIterator(index);
-            return new java.util.ListIterator<>() {
+            return new ListIterator<>() {
                 @Override public boolean hasNext() { return iterator.hasNext(); }
                 @Override public Element next() { return iterator.next(); }
                 @Override public boolean hasPrevious() { return iterator.hasPrevious(); }

@@ -6,9 +6,6 @@ import java.util.Locale;
  * Shared path and display helpers for the resource browser.
  */
 public final class ResourcePath {
-    private ResourcePath() {
-    }
-
     public static String normalize(String path) {
         String normalized = safe(path).replace('\\', '/').trim();
         while (normalized.startsWith("/")) normalized = normalized.substring(1);

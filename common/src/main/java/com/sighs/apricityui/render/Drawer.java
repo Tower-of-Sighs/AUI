@@ -8,6 +8,7 @@ import com.sighs.apricityui.style.DynamicRangeLimit;
 import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.layout.Table;
+import com.sighs.apricityui.style.MaskImage;
 import com.sighs.apricityui.style.Transform;
 import com.sighs.apricityui.style.Transition;
 
@@ -154,7 +155,7 @@ public class Drawer {
             return;
         }
 
-        boolean hasMaskImage = com.sighs.apricityui.style.MaskImage.hasMask(contextRoot);
+        boolean hasMaskImage = MaskImage.hasMask(contextRoot);
         if (hasMaskImage) {
             paintList.add(new RenderNode.MaskImagePushNode(contextRoot));
         }
@@ -370,7 +371,7 @@ public class Drawer {
         if (createsPaintStackingContext(element, style)) return false;
         if (style.clipsOverflow()) return false;
         if (!"none".equals(style.clipPath)) return false;
-        return !com.sighs.apricityui.style.MaskImage.hasMask(element);
+        return !MaskImage.hasMask(element);
     }
 
     private static void appendTableBackgrounds(Element element, List<RenderNode> nodes, Set<Element> painted) {

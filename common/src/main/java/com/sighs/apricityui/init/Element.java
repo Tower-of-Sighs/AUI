@@ -1,14 +1,18 @@
 package com.sighs.apricityui.init;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.element.ContentEditable;
 import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.element.Svg;
+import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.layout.NormalFlow;
 import com.sighs.apricityui.layout.Position;
+import com.sighs.apricityui.layout.ScrollLayout;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.CommittedGeometry;
 import com.sighs.apricityui.render.FontDrawer;
@@ -20,15 +24,22 @@ import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.style.*;
 import dev.latvian.mods.rhino.util.HideFromJS;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.time.temporal.IsoFields;
 import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import com.sighs.apricityui.style.ScrollbarStyle;
 import com.sighs.apricityui.util.HtmlSerializer;
 import com.sighs.apricityui.task.FrameScheduler;
 import com.sighs.apricityui.event.Event;
@@ -128,7 +139,7 @@ public class Element extends Node {
     /**
      * ::-webkit-scrollbar* 声明缓存，键为 PseudoElement.name()。
      */
-    private java.util.Map<String, HashMap<String, CSS.Declaration>> scrollbarPseudoStyles = null;
+    private Map<String, HashMap<String, CSS.Declaration>> scrollbarPseudoStyles = null;
     private boolean pseudoElement = false;
     private Selector.PseudoElement pseudoElementKind = null;
     private Element pseudoElementHost = null;
@@ -266,9 +277,9 @@ public class Element extends Node {
         if (deferredOutOfFlowMotion) return false;
         int layoutMask = Drawer.RELAYOUT | Drawer.REORDER;
         if ((pseudoMask & layoutMask) != 0) return true;
-        if (!java.util.Objects.equals(origin.content, current.content)) return true;
+        if (!Objects.equals(origin.content, current.content)) return true;
         for (String property : PSEUDO_BOX_PROPS) {
-            if (!java.util.Objects.equals(origin.get(property), current.get(property))) return true;
+            if (!Objects.equals(origin.get(property), current.get(property))) return true;
         }
         return false;
     }
@@ -1009,18 +1020,18 @@ public class Element extends Node {
     }
 
     public double getVerticalScrollbarGutter() {
-        return com.sighs.apricityui.layout.ScrollLayout.gutter(this, false);
+        return ScrollLayout.gutter(this, false);
     }
 
     public double getHorizontalScrollbarGutter() {
-        return com.sighs.apricityui.layout.ScrollLayout.gutter(this, true);
+        return ScrollLayout.gutter(this, true);
     }
 
     /**
      * 是否为滚动条预留稳定 gutter（CSS {@code scrollbar-gutter}）。
      */
     public boolean hasStableScrollbarGutter() {
-        return com.sighs.apricityui.style.ScrollbarStyle.stable(this);
+        return ScrollbarStyle.stable(this);
     }
 
     /**
@@ -1030,7 +1041,7 @@ public class Element extends Node {
     @HideFromJS
     public HashMap<String, CSS.Declaration> getScrollbarPseudoStyles(Selector.PseudoElement kind) {
         if (kind == null || !kind.isScrollbar()) return EMPTY_DECLARATIONS;
-        if (scrollbarPseudoStyles == null) scrollbarPseudoStyles = new java.util.HashMap<>();
+        if (scrollbarPseudoStyles == null) scrollbarPseudoStyles = new HashMap<>();
         String key = kind.name();
         // 手工 get/put 而非 computeIfAbsent：后者每次调用都要新建一个捕获 this/kind 的 lambda，
         // 而本方法是布局路径的每元素热点（Box.innerSize -> getVerticalScrollbarGutter）。
@@ -1400,21 +1411,21 @@ public class Element extends Node {
 
     @HideFromJS
     public boolean mayRenderScrollbar() {
-        return com.sighs.apricityui.style.ScrollbarStyle.mayPaint(this);
+        return ScrollbarStyle.mayPaint(this);
     }
 
     @HideFromJS
-    public boolean handleScrollbarMouseDown(com.sighs.apricityui.event.MouseEvent event) {
+    public boolean handleScrollbarMouseDown(MouseEvent event) {
         return scroll.handleMouseDown(event);
     }
 
     @HideFromJS
-    public boolean handleScrollbarMouseMove(com.sighs.apricityui.event.MouseEvent event) {
+    public boolean handleScrollbarMouseMove(MouseEvent event) {
         return scroll.handleMouseMove(event);
     }
 
     @HideFromJS
-    public boolean handleScrollbarMouseUp(com.sighs.apricityui.event.MouseEvent event) {
+    public boolean handleScrollbarMouseUp(MouseEvent event) {
         return scroll.handleMouseUp(event);
     }
 
@@ -1506,10 +1517,10 @@ public class Element extends Node {
     /**
      * 浏览器 Element.replaceChildren()：清空子节点后追加新子节点。
      */
-    public void replaceChildren(com.sighs.apricityui.init.Node... children) {
+    public void replaceChildren(Node... children) {
         clearChildren();
         if (children != null) {
-            for (com.sighs.apricityui.init.Node child : children) {
+            for (Node child : children) {
                 if (child != null) appendChild(child);
             }
         }
@@ -1714,7 +1725,7 @@ public class Element extends Node {
         boolean originOutOfFlow = "absolute".equals(originStyle.position) || "fixed".equals(originStyle.position);
         boolean currentOutOfFlow = "absolute".equals(style.position) || "fixed".equals(style.position);
         boolean deferOutOfFlowMotion = originOutOfFlow && currentOutOfFlow
-                && java.util.Objects.equals(originStyle.display, style.display)
+                && Objects.equals(originStyle.display, style.display)
                 && (Transition.isActive(this) || Animation.hasAnimationSpec(style));
         int pseudoMask = RenderElement.observeStyleMask(this, originStyle, style, deferOutOfFlowMotion);
         pseudoElementPreviousStyle = style.clone();
@@ -2279,7 +2290,7 @@ public class Element extends Node {
                 long monthIndex = Math.round(parsed);
                 int year = (int) Math.floorDiv(monthIndex, 12);
                 int month = (int) Math.floorMod(monthIndex, 12) + 1;
-                yield YearMonth.of(year, month).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+                yield YearMonth.of(year, month).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
             }
             default -> parsed;
         };
@@ -2300,11 +2311,11 @@ public class Element extends Node {
         if ("date".equals(type)) setValue(LocalDate.ofEpochDay(Math.round(internal)).toString());
         else if ("time".equals(type)) setValue(ConstraintText.formatTime(internal));
         else if ("datetime-local".equals(type)) {
-            setValue(java.time.Instant.ofEpochMilli(Math.round(number))
-                    .atZone(java.time.ZoneOffset.UTC).toLocalDateTime().toString());
+            setValue(Instant.ofEpochMilli(Math.round(number))
+                    .atZone(ZoneOffset.UTC).toLocalDateTime().toString());
         } else if ("month".equals(type)) {
-            java.time.Instant instant = java.time.Instant.ofEpochMilli(Math.round(number));
-            setValue(YearMonth.from(instant.atZone(java.time.ZoneOffset.UTC)).toString());
+            Instant instant = Instant.ofEpochMilli(Math.round(number));
+            setValue(YearMonth.from(instant.atZone(ZoneOffset.UTC)).toString());
         } else if ("week".equals(type)) {
             LocalDate date = LocalDate.ofEpochDay(Math.round(internal));
             setValue(String.format(Locale.ROOT, "%04d-W%02d",
@@ -2346,7 +2357,7 @@ public class Element extends Node {
             case "month" -> {
                 int year = (int) Math.floorDiv(Math.round(next), 12);
                 int month = (int) Math.floorMod(Math.round(next), 12) + 1;
-                yield YearMonth.of(year, month).atDay(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+                yield YearMonth.of(year, month).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();
             }
             default -> next;
         };
@@ -3056,7 +3067,7 @@ public class Element extends Node {
         Text text = Text.of(this);
         String content = text == null ? "" : text.content;
         if (content == null || content.isEmpty()) return Position.ZERO;
-        java.util.List<String> lines = Text.splitLines(content);
+        List<String> lines = Text.splitLines(content);
         String firstLine = lines.isEmpty() ? "" : lines.get(0);
         double contentWidth = Box.of(this).innerSize().width();
         double contentHeight = Box.of(this).innerSize().height();
@@ -3067,12 +3078,12 @@ public class Element extends Node {
     }
 
     private void drawChildTextRuns(PoseStack poseStack, Rect rectRenderer) {
-        if (this instanceof com.sighs.apricityui.element.AbstractText) return;
+        if (this instanceof AbstractText) return;
         if (getComputedStyle().isFlexDisplay() || getComputedStyle().isGridDisplay()) {
             drawDirectLayoutTextRuns(poseStack);
             return;
         }
-        var geometry = com.sighs.apricityui.layout.TextFlowGeometry.of(this);
+        var geometry = TextFlowGeometry.of(this);
         if (geometry.lines().isEmpty()) return;
         Position contentPos = rectRenderer.getContentPosition();
         boolean[] baselineAnchors = resolveRunBaselineAnchors(geometry.runs());
@@ -3131,7 +3142,7 @@ public class Element extends Node {
         List<String> fragments = selectionRange == null ? null : SelectionUnits.flexTextFragments(this);
         int fragmentIndex = 0;
         int accumulatedBase = 0;
-        var flow = com.sighs.apricityui.layout.TextFlowGeometry.of(this);
+        var flow = TextFlowGeometry.of(this);
         int directLineIndex = 0;
         for (Layout.DirectTextLayout layout : flow.direct()) {
             if (layout == null || layout.text() == null || layout.position() == null) continue;
@@ -3428,7 +3439,7 @@ public class Element extends Node {
         @Override
         public boolean containsValue(Object value) {
             for (String key : keys()) {
-                if (java.util.Objects.equals(get(key), value)) return true;
+                if (Objects.equals(get(key), value)) return true;
             }
             return false;
         }

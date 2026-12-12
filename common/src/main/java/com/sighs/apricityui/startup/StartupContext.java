@@ -5,9 +5,16 @@ import com.sighs.apricityui.webview.StartupLoadingOverlay;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Map;
+import java.util.function.DoubleSupplier;
+import java.util.stream.Stream;
 
 public final class StartupContext {
 
@@ -208,7 +215,7 @@ public final class StartupContext {
             if (!Files.isDirectory(directory)) {
                 return null;
             }
-            try (java.util.stream.Stream<Path> entries = Files.list(directory)) {
+            try (Stream<Path> entries = Files.list(directory)) {
                 if (entries.findAny().isEmpty()) {
                     return null;
                 }
@@ -252,7 +259,7 @@ public final class StartupContext {
         if (!target.startsWith(pageRoot)) {
             return null;
         }
-        final java.util.Map<String, String> entries;
+        final Map<String, String> entries;
         try {
             entries = AuiServices.resources().listResourcePaths(resourceFolder, "");
         } catch (Throwable failure) {
@@ -275,7 +282,7 @@ public final class StartupContext {
             if (!file.startsWith(target) || Files.exists(file)) {
                 continue;
             }
-            try (java.io.InputStream input = AuiServices.resources()
+            try (InputStream input = AuiServices.resources()
                     .openResource(namespace + ":" + resourceFolder + "/" + cleaned).orElse(null)) {
                 if (input == null) {
                     continue;
@@ -292,28 +299,28 @@ public final class StartupContext {
         return projectUrl(target);
     }
 
-    private static long copyCapped(java.io.InputStream input, Path target, long limit)
-            throws java.io.IOException {
+    private static long copyCapped(InputStream input, Path target, long limit)
+            throws IOException {
         Files.createDirectories(target.getParent());
         final Path staging = target.resolveSibling(target.getFileName() + ".part");
         long written = 0L;
-        try (java.io.OutputStream output = Files.newOutputStream(staging)) {
+        try (OutputStream output = Files.newOutputStream(staging)) {
             final byte[] buffer = new byte[8192];
             for (int read; (read = input.read(buffer)) > 0; ) {
                 written += read;
                 if (written > limit) {
-                    throw new java.io.IOException("resource is larger than " + limit + " bytes");
+                    throw new IOException("resource is larger than " + limit + " bytes");
                 }
                 output.write(buffer, 0, read);
             }
-        } catch (java.io.IOException failure) {
+        } catch (IOException failure) {
             try {
                 Files.deleteIfExists(staging);
-            } catch (java.io.IOException ignored) {
+            } catch (IOException ignored) {
             }
             throw failure;
         }
-        Files.move(staging, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Files.move(staging, target, StandardCopyOption.REPLACE_EXISTING);
         return written;
     }
 
@@ -333,7 +340,7 @@ public final class StartupContext {
         return cleaned;
     }
 
-    private static double number(double fallback, java.util.function.DoubleSupplier supplier) {
+    private static double number(double fallback, DoubleSupplier supplier) {
         try {
             final double value = supplier.getAsDouble();
             return Double.isFinite(value) ? value : fallback;

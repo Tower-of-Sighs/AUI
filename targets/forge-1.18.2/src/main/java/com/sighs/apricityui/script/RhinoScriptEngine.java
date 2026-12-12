@@ -40,9 +40,6 @@ public final class RhinoScriptEngine {
     private static String cachedGlobalCode;
     private static Script cachedGlobalScript;
 
-    private RhinoScriptEngine() {
-    }
-
     public static void eval(String code, Event event, String source) {
         if (code == null || code.isBlank()) {
             ApricityUI.LOGGER.warn("[AUI JS] empty script skipped source={}", AuiLog.source(source));

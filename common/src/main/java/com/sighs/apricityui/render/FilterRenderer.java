@@ -13,6 +13,7 @@ import com.sighs.apricityui.style.Filter;
 import com.sighs.apricityui.style.MaskImage;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.viewport.ApricityViewport;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
@@ -180,7 +181,7 @@ public class FilterRenderer {
     private static void warnOffscreenLeak(String phase) {
         if (fboStack.isEmpty()) return;
         if (!Boolean.getBoolean("apricityui.test.logRenderPhases")) return;
-        com.sighs.apricityui.ApricityUI.LOGGER.warn(
+        ApricityUI.LOGGER.warn(
                 "[AUI Filter] offscreen compositing layer leaked at {}: depth={} (subtree content will be dropped)",
                 phase,
                 fboStack.size()
@@ -665,7 +666,7 @@ public class FilterRenderer {
     private static float[] layoutSize(Element target) {
         try {
             if (target != null && target.document != null) {
-                com.sighs.apricityui.viewport.ApricityViewport viewport = target.document.getViewport();
+                ApricityViewport viewport = target.document.getViewport();
                 if (viewport != null) {
                     double width = viewport.layoutWidth();
                     double height = viewport.layoutHeight();

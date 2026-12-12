@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -69,7 +70,7 @@ class WavDecoderTest {
         out.writeBytes("JUNK".getBytes());
         writeU32le(out, 3);
         out.writeBytes(new byte[]{1, 2, 3, 0}); // 3 + 1 对齐
-        out.writeBytes(java.util.Arrays.copyOfRange(base, 12, base.length));
+        out.writeBytes(Arrays.copyOfRange(base, 12, base.length));
         byte[] bytes = out.toByteArray();
         int riffSize = bytes.length - 8;
         bytes[4] = (byte) (riffSize & 0xFF);

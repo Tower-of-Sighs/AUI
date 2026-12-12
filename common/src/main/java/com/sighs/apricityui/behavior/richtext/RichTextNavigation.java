@@ -1,6 +1,7 @@
 package com.sighs.apricityui.behavior.richtext;
 
 import com.sighs.apricityui.behavior.SelectionUnits;
+import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.layout.TextFlowGeometry;
@@ -19,9 +20,6 @@ import java.util.List;
  * 同一套 run 几何公式），支撑光标绘制与 Home/End/↑/↓ 移动。
  */
 public final class RichTextNavigation {
-    private RichTextNavigation() {
-    }
-
     /**
      * 单元的全部视觉行（y0 优先排序；原子对象段并入其所属文本行）。
      */
@@ -187,7 +185,7 @@ public final class RichTextNavigation {
                 out.add(new RunSegment(Text.of(unit), "", startNorm, x0, y0, width));
                 continue;
             }
-            if (childElement instanceof com.sighs.apricityui.element.AbstractText) continue;
+            if (childElement instanceof AbstractText) continue;
             if (SelectionUnits.isLineBreak(childElement)) continue;
             collectObjectSegments(unit, childElement, out);
         }

@@ -13,6 +13,8 @@ import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.render.ClipboardDataBridge;
 import com.sighs.apricityui.render.Operation;
 import org.junit.jupiter.api.Test;
+import dev.latvian.mods.rhino.Context;
+import dev.latvian.mods.rhino.Scriptable;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -228,9 +230,9 @@ class BrowserSelectionTest {
         Element el = document.createElement("div");
         Element.DOMStringMap dataset = el.getDataset();
 
-        dev.latvian.mods.rhino.Context cx = RhinoTestSupport.enterContext();
+        Context cx = RhinoTestSupport.enterContext();
         try {
-            dev.latvian.mods.rhino.Scriptable scope = cx.initStandardObjects();
+            Scriptable scope = cx.initStandardObjects();
             RhinoTestSupport.put(cx, scope, "ds", RhinoTestSupport.wrap(cx, scope, dataset));
             Object result = cx.evaluateString(scope,
                     "ds.block = 5;"
@@ -261,11 +263,11 @@ class BrowserSelectionTest {
         SelectionBridge sel = new SelectionBridge(document);
         // 点击第二处(strong 文本 "beforeinput" 内 offset 3)
         Element strong = (Element) p.getChildNodes().get(1);
-        com.sighs.apricityui.dom.TextNode strongText = (com.sighs.apricityui.dom.TextNode) strong.getChildNodes().get(0);
+        TextNode strongText = (TextNode) strong.getChildNodes().get(0);
         sel.setBaseAndExtent(strongText, 3, strongText, 3);
 
         // toPoint 等价:setStart(blockEl, 0); setEnd(anchorNode, anchorOffset); o = toString().length
-        com.sighs.apricityui.behavior.richtext.RangeBridge r = new com.sighs.apricityui.behavior.richtext.RangeBridge();
+        RangeBridge r = new RangeBridge();
         r.setStart(p, 0);
         r.setEnd(sel.getAnchorNode(), sel.getAnchorOffset());
         int o = r.toString().length();
@@ -282,7 +284,7 @@ class BrowserSelectionTest {
         RichText rich = parsed(document, "<p>ab<strong>cd</strong><u>ef</u>gh</p>");
         Element p = (Element) rich.getChildNodes().get(0);
         Element strong = (Element) p.getChildNodes().get(1);
-        com.sighs.apricityui.dom.TextNode strongText = (com.sighs.apricityui.dom.TextNode) strong.getChildNodes().get(0);
+        TextNode strongText = (TextNode) strong.getChildNodes().get(0);
 
         SelectionBridge sel = new SelectionBridge(document);
         sel.setBaseAndExtent(strongText, 1, strongText, 1);

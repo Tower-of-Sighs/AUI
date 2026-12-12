@@ -1,8 +1,12 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricityui.dom.TextNode;
+import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import org.junit.jupiter.api.Test;
+import dev.latvian.mods.rhino.Context;
+import dev.latvian.mods.rhino.Scriptable;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,7 +19,7 @@ class ContentEditableUpgradeTest {
                 "<div class=\"wrap\"><div class=\"toolbar\"></div>"
                         + "<div id=\"editor\" contenteditable=\"true\" spellcheck=\"false\"></div></div>");
         Element editor = document.getElementById("editor");
-        assertTrue(editor instanceof com.sighs.apricityui.element.RichText,
+        assertTrue(editor instanceof RichText,
                 "nested contenteditable div must upgrade to RichText, got "
                         + (editor == null ? "null" : editor.getClass().getSimpleName()));
     }
@@ -25,12 +29,12 @@ class ContentEditableUpgradeTest {
     void rhinoCanReadParentElementAndNodeType() {
         Document document = TestDocumentFactory.createDocument();
         Element p = document.createElement("p");
-        com.sighs.apricityui.dom.TextNode tn = document.createTextNode("hello");
+        TextNode tn = document.createTextNode("hello");
         p.appendChild(tn);
         document.body.appendChild(p);
 
-        dev.latvian.mods.rhino.Context cx = RhinoTestSupport.enterContext();
-        dev.latvian.mods.rhino.Scriptable scope = cx.initStandardObjects();
+        Context cx = RhinoTestSupport.enterContext();
+        Scriptable scope = cx.initStandardObjects();
         RhinoTestSupport.put(cx, scope, "TN", tn);
         RhinoTestSupport.put(cx, scope, "P", p);
         Object result = cx.evaluateString(scope,

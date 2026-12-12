@@ -12,6 +12,7 @@ import com.sighs.apricityui.render.FontDrawer;
 import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.render.Rect;
+import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.style.Background;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.parser.Color;
@@ -772,7 +773,7 @@ public class Input extends AbstractText {
      */
     private Position livePointerOrNull() {
         if (document == null || document.inWorld) return null;
-        return com.sighs.apricityui.spi.AuiServices.client().getMousePositionDirectly();
+        return AuiServices.client().getMousePositionDirectly();
     }
 
     private void flushRangeInputEvent() {

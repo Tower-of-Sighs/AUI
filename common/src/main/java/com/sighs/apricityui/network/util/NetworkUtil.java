@@ -16,9 +16,6 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 public final class NetworkUtil {
-    private NetworkUtil() {
-    }
-
     public static void sendChunkedPacket(byte[] data, ResourceLocation typeId, Iterable<ServerPlayer> players, int chunkSize) {
         try {
             forEachChunk(data, typeId, chunkSize, chunk -> {

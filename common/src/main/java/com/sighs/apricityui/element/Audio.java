@@ -16,6 +16,7 @@ import com.sighs.apricityui.render.FontDrawer;
 import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.render.Rect;
+import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.style.Text;
 
 /**
@@ -307,7 +308,7 @@ public class Audio extends Element {
      */
     private Position livePointerInDocument() {
         if (document == null || document.inWorld) return null;
-        Position mouse = com.sighs.apricityui.spi.AuiServices.client().getMousePositionDirectly();
+        Position mouse = AuiServices.client().getMousePositionDirectly();
         if (mouse == null) return null;
         return document.screenToDocumentPosition(mouse);
     }

@@ -28,9 +28,6 @@ public final class IngredientExpressionCompiler {
 
     private static final Map<ResourceLocation, List<ItemStack>> TAG_CACHE = new ConcurrentHashMap<>();
 
-    private IngredientExpressionCompiler() {
-    }
-
     public static IngredientDisplaySpec compile(String rawExpression, boolean cycleEnabled, long cycleIntervalMs) {
         String normalized = ItemStackExpressionCompiler.normalize(rawExpression);
         if (normalized.isBlank()) return IngredientDisplaySpec.EMPTY;

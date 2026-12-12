@@ -27,9 +27,6 @@ public final class ApricityGuiLayers {
     private static GuiGraphicsExtractor lastUiExtractor;
     private static GuiGraphicsExtractor lastCursorExtractor;
 
-    private ApricityGuiLayers() {
-    }
-
     /**
      * Registers the PIP renderer backing {@link ApricityUiPipRenderState}.
      */

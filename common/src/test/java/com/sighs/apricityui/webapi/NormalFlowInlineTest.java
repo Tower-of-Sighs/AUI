@@ -8,6 +8,7 @@ import com.sighs.apricityui.layout.NormalFlow;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.parser.CSS;
+import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
 
@@ -392,7 +393,7 @@ class NormalFlowInlineTest {
 
         // 走真实解析管线（tokenizer + buildDocument）：标签间的换行缩进
         // 必须像浏览器一样折叠成一个渲染空格。
-        Element footer = com.sighs.apricityui.parser.HTML.createElement(document,
+        Element footer = HTML.createElement(document,
                 "<div style=\"width: 200px;\">\n"
                         + "  <span style=\"display: inline-block; vertical-align: top; width: 10px; height: 6px;\"></span>\n"
                         + "  <span style=\"display: inline-block; vertical-align: top; width: 10px; height: 6px;\"></span>\n"

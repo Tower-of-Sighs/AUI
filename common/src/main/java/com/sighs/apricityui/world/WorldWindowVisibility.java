@@ -1,9 +1,6 @@
 package com.sighs.apricityui.world;
 
 public final class WorldWindowVisibility {
-    private WorldWindowVisibility() {
-    }
-
     public static int resolveDisplayDistance(int configuredDefault, Integer override) {
         return override != null ? Math.max(0, override) : Math.max(0, configuredDefault);
     }

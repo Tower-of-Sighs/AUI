@@ -7,9 +7,6 @@ import com.sighs.apricityui.init.Element;
 import java.util.ArrayList;
 
 final class DevToolsDom {
-    private DevToolsDom() {
-    }
-
     static Element element(Document document, String tag, String className) {
         Element element = Element.init(document.createElement(tag));
         if (className != null && !className.isBlank()) element.setAttribute("class", className);

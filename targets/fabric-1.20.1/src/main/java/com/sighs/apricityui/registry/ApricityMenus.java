@@ -15,9 +15,6 @@ public final class ApricityMenus {
             new ExtendedScreenHandlerType<>(ApricityContainerMenu::new)
     );
 
-    private ApricityMenus() {
-    }
-
     public static void register() {
     }
 }

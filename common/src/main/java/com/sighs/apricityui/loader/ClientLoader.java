@@ -2,6 +2,8 @@ package com.sighs.apricityui.loader;
 
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.dev.DevTools;
+import com.sighs.apricityui.dev.ResourceManager;
+import com.sighs.apricityui.render.BackgroundPainter;
 import com.sighs.apricityui.ui.ToastManager;
 import com.sighs.apricityui.task.AbstractAsyncHandler;
 import com.sighs.apricityui.init.Document;
@@ -82,7 +84,7 @@ public class ClientLoader extends Loader {
         Selector.clearCompiledCache();
         DocumentRegistry.resetCreateTimingState();
         ImageDrawer.clearRenderTypeCache();
-        com.sighs.apricityui.render.BackgroundPainter.invalidate();
+        BackgroundPainter.invalidate();
         FontDrawer.clearCache();
         Font.prepareReload();
         warmUpDocumentInfrastructure();
@@ -114,7 +116,7 @@ public class ClientLoader extends Loader {
         Document.refreshAll();
         WorldWindow.windows.forEach(worldWindow -> worldWindow.document.refresh());
         DevTools.refresh();
-        com.sighs.apricityui.dev.ResourceManager.refresh();
+        ResourceManager.refresh();
         long refreshCostMs = (System.nanoTime() - refreshStartNs) / 1_000_000L;
 
         long totalCostMs = (System.nanoTime() - beginNs) / 1_000_000L;

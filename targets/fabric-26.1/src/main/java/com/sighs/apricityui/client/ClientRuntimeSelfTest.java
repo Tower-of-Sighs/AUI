@@ -3,6 +3,7 @@ package com.sighs.apricityui.client;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.dev.DevTools;
 import com.sighs.apricityui.dev.ResourceManager;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
@@ -21,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Render smoke test for the 26.1 migration.
@@ -60,7 +62,7 @@ public final class ClientRuntimeSelfTest {
     /**
      * Free key the self test binds the resource-manager shortcut to.
      */
-    private static final int SELFTEST_BOUND_KEY = org.lwjgl.glfw.GLFW.GLFW_KEY_F9;
+    private static final int SELFTEST_BOUND_KEY = GLFW.GLFW_KEY_F9;
 
     private static final long START_DELAY_TICKS = 10L;
     private static final long TEMPLATE_WAIT_TICKS = 200L;
@@ -71,9 +73,6 @@ public final class ClientRuntimeSelfTest {
     private static long tickCounter;
     private static long openTick = -1L;
     private static String openFailure;
-
-    private ClientRuntimeSelfTest() {
-    }
 
     /**
      * Called from {@link Client#tick} on the client thread.
@@ -141,7 +140,7 @@ public final class ClientRuntimeSelfTest {
         }
 
         ResourceManager.close();
-        Client.handleKeyInput(SELFTEST_BOUND_KEY, 0, org.lwjgl.glfw.GLFW.GLFW_PRESS, 0);
+        Client.handleKeyInput(SELFTEST_BOUND_KEY, 0, GLFW.GLFW_PRESS, 0);
         if (!ResourceManager.isOpen()) {
             openFailure = "pressing the bound resource-manager key did not open the panel";
             return false;
@@ -158,7 +157,7 @@ public final class ClientRuntimeSelfTest {
             openFailure = "resource manager document not found for devtools selection";
             return;
         }
-        if (!com.sighs.apricityui.dev.DevTools.selectDocument(target)) {
+        if (!DevTools.selectDocument(target)) {
             openFailure = "DevTools.selectDocument(resource manager) returned false";
             return;
         }
@@ -171,7 +170,7 @@ public final class ClientRuntimeSelfTest {
     private static void maybeOpenDialog() {
         if (tickCounter - openTick < RENDER_WARMUP_TICKS) return;
 
-        Document toolDocument = com.sighs.apricityui.dev.DevTools.getToolDocument();
+        Document toolDocument = DevTools.getToolDocument();
         Element metaButton = toolDocument == null ? null : toolDocument.querySelector("#metaButton");
         if (metaButton == null) {
             openFailure = "devtools #metaButton not found";
@@ -201,17 +200,17 @@ public final class ClientRuntimeSelfTest {
      */
     private static void runInspectPickTest() {
         try {
-            Document tool = com.sighs.apricityui.dev.DevTools.getToolDocument();
+            Document tool = DevTools.getToolDocument();
             if (tool == null) return;
             Element pickBtn = tool.querySelector("#pickBtn");
             if (pickBtn == null) return;
             pickBtn.click();
-            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            Minecraft mc = Minecraft.getInstance();
             long handle = mc.getWindow().handle();
             double guiScale = mc.getWindow().getGuiScale();
             double cx = mc.getWindow().getGuiScaledWidth() / 2.0 * guiScale;
             double cy = mc.getWindow().getGuiScaledHeight() / 2.0 * guiScale;
-            org.lwjgl.glfw.GLFW.glfwSetCursorPos(handle, cx, cy);
+            GLFW.glfwSetCursorPos(handle, cx, cy);
         } catch (Throwable failure) {
             ApricityUI.LOGGER.error("[AUI SelfTest] inspect pick test failed", failure);
         }
@@ -282,7 +281,7 @@ public final class ClientRuntimeSelfTest {
      * Structural check that the meta dialog actually opened (visual check is the screenshot).
      */
     private static void validateMetaDialog(List<String> failures) {
-        Document toolDocument = com.sighs.apricityui.dev.DevTools.getToolDocument();
+        Document toolDocument = DevTools.getToolDocument();
         if (toolDocument == null || toolDocument.body == null) {
             failures.add("devtools document/body missing at assert time");
             return;

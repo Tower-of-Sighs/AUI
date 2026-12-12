@@ -28,9 +28,6 @@ public final class DebugReloadWatcher {
     private static long lastScanMs = 0L;
     private static long lastReloadMs = 0L;
 
-    private DebugReloadWatcher() {
-    }
-
     public static void tick() {
         if (!FabricConfigService.INSTANCE.debugAutoReload()) {
             return;

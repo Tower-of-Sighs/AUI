@@ -6,10 +6,12 @@ import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
+import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.util.TextMetrics;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** Local text geometry. Document transforms and scrolling do not invalidate its lines. */
@@ -100,7 +102,7 @@ public final class TextFlowGeometry {
         String content = TextTransform.apply(Text.directNormalizedText(element), element);
         if (content == null || content.codePoints().noneMatch(c -> c != 0xfffc
                 && !Character.isWhitespace(c) && !Character.isSpaceChar(c))) return EMPTY;
-        Text text = TextMetrics.cloneTextForSegment(Text.of(element), content, com.sighs.apricityui.parser.Color.BLACK);
+        Text text = TextMetrics.cloneTextForSegment(Text.of(element), content, Color.BLACK);
         Size inner = Box.of(element).innerSize();
         var wrapped = Text.wrapCached(element, text);
         List<String> rendered = element.resolveRenderedLines(text, inner.width(), inner.height());
@@ -192,7 +194,7 @@ public final class TextFlowGeometry {
         }
 
         public double xAt(int offset) {
-            int index = java.util.Arrays.binarySearch(offsets, offset);
+            int index = Arrays.binarySearch(offsets, offset);
             if (index < 0) index = Math.max(0, -index - 2);
             return positions[index];
         }

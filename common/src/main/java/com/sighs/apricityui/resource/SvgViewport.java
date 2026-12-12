@@ -5,9 +5,6 @@ import java.util.Locale;
 
 /** SVG 2 viewBox-to-viewport mapping shared by inline SVG and SVG image decoding. */
 public final class SvgViewport {
-    private SvgViewport() {
-    }
-
     public record ViewBox(double x, double y, double width, double height) {
         public boolean disablesRendering() {
             return width == 0 || height == 0;

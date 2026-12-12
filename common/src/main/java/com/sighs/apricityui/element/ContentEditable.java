@@ -16,6 +16,7 @@ import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.util.TextMetrics;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -67,7 +68,7 @@ public class ContentEditable extends AbstractText {
         if (!childNodes.isEmpty()) {
             childNodes.clear();
             if (children == null) {
-                children = new java.util.ArrayList<>();
+                children = new ArrayList<>();
             } else {
                 children.clear();
             }

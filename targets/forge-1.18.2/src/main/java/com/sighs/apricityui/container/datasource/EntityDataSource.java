@@ -7,6 +7,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.Slot;
 import net.minecraftforge.items.CapabilityItemHandler;
 import net.minecraftforge.items.IItemHandler;
+import java.util.function.Supplier;
 
 /**
  * 实体物品槽数据源。
@@ -62,7 +63,7 @@ public final class EntityDataSource implements ContainerDataSource {
     }
 
     @Override
-    public Slot createSlot(int slotIndex, int x, int y, java.util.function.Supplier<FilterUtil> filterSupplier) {
+    public Slot createSlot(int slotIndex, int x, int y, Supplier<FilterUtil> filterSupplier) {
         return new FilterableSlotItemHandler(itemHandler, slotIndex, x, y, filterSupplier);
     }
 

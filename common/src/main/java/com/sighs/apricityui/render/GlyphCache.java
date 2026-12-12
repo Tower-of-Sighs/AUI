@@ -1,12 +1,16 @@
 package com.sighs.apricityui.render;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.spi.TextureKey;
 
 import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphMetrics;
@@ -15,9 +19,11 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * 逐字形位图缓存 + 共享图集。
@@ -91,9 +97,6 @@ public final class GlyphCache {
     private static TextureKey whiteTileLocation;
     private static int clock;
 
-    private GlyphCache() {
-    }
-
     /**
      * 帧起始调用：重置本帧的光栅预算。
      */
@@ -125,7 +128,7 @@ public final class GlyphCache {
      * @param pad 光栅时在 ink 外围额外留的透明边，单位=光栅像素；描边文字传描边宽度，
      *            否则描边会溢出字形位图被裁掉。绘制端用 {@link Glyph#pad()} 反推位图覆盖范围。
      */
-    public static Glyph entry(java.awt.Font font, int codePoint, int pad) {
+    public static Glyph entry(Font font, int codePoint, int pad) {
         if (font == null) return null;
         int safePad = Math.max(0, pad);
         Key key = new Key(font, codePoint, safePad);
@@ -188,11 +191,11 @@ public final class GlyphCache {
      *
      * @return number of removed cache entries
      */
-    public static int evictFont(java.awt.Font font) {
+    public static int evictFont(Font font) {
         if (font == null) return 0;
         synchronized (LOCK) {
             int removed = 0;
-            java.util.Iterator<Map.Entry<Key, Glyph>> iterator = CACHE.entrySet().iterator();
+            Iterator<Map.Entry<Key, Glyph>> iterator = CACHE.entrySet().iterator();
             while (iterator.hasNext()) {
                 Map.Entry<Key, Glyph> candidate = iterator.next();
                 Key key = candidate.getKey();
@@ -231,7 +234,7 @@ public final class GlyphCache {
         }
     }
 
-    private static Glyph measure(java.awt.Font font, int codePoint, int pad) {
+    private static Glyph measure(Font font, int codePoint, int pad) {
         String glyph = new String(Character.toChars(codePoint));
         GlyphVector vector = font.createGlyphVector(FRC, glyph);
         float advance = 0f;
@@ -240,14 +243,14 @@ public final class GlyphCache {
             if (metrics != null) advance += metrics.getAdvanceX();
         }
         // pixel bounds 是相对原点 (0,0) 的 ink 盒；空白字形（空格、控制符）宽高为 0。
-        java.awt.Rectangle bounds = vector.getPixelBounds(FRC, 0f, 0f);
+        Rectangle bounds = vector.getPixelBounds(FRC, 0f, 0f);
         boolean hasInk = bounds.width > 0 && bounds.height > 0;
         return new Glyph(advance, bounds.x, bounds.y, Math.max(0, bounds.width), Math.max(0, bounds.height), hasInk, pad);
     }
 
     // ===== 度量：便宜、同步、永不延迟 =====
 
-    private static void rasterize(java.awt.Font font, int codePoint, Glyph entry) {
+    private static void rasterize(Font font, int codePoint, Glyph entry) {
         synchronized (LOCK) {
             if (!claimRasterBudget()) return;
         }
@@ -271,8 +274,8 @@ public final class GlyphCache {
                 if (entry.pad > 0) {
                     // 描边模式：这张位图存的是「描边 ∪ 填充」的白色剪影，绘制时整体染成描边色。
                     // 填充另有一张 pad=0 的位图叠在上面（见 FontDrawer）。
-                    g.setStroke(new java.awt.BasicStroke(entry.pad * 2.0f,
-                            java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+                    g.setStroke(new BasicStroke(entry.pad * 2.0f,
+                            BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                     for (int i = 0; i < vector.getNumGlyphs(); i++) {
                         g.draw(vector.getGlyphOutline(i, originX, originY));
                     }
@@ -289,7 +292,7 @@ public final class GlyphCache {
             }
             upload(width, height, abgr, entry);
         } catch (RuntimeException exception) {
-            com.sighs.apricityui.ApricityUI.LOGGER.warn("[AUI Font] glyph raster failed cp=U+{}",
+            ApricityUI.LOGGER.warn("[AUI Font] glyph raster failed cp=U+{}",
                     Integer.toHexString(codePoint), exception);
         } finally {
             RenderBatchStats.recordRaster(System.nanoTime() - startNs);
@@ -337,7 +340,7 @@ public final class GlyphCache {
         NativeImage image = new NativeImage(NativeImage.Format.RGBA, width, height, true);
         try {
             AuiServices.render().writeImagePixels(image, 0, 0, width, height, abgr);
-            String name = "apricityui:font/glyph/" + Integer.toHexString(java.util.UUID.randomUUID().hashCode());
+            String name = "apricityui:font/glyph/" + Integer.toHexString(UUID.randomUUID().hashCode());
             Object texture = AuiServices.render().createDynamicTexture(name, image, true);
             entry.location = TextureKey.of(name.substring("apricityui:".length()));
             entry.standaloneTexture = texture;
@@ -377,7 +380,7 @@ public final class GlyphCache {
      * 页被回收前，把落在它上面的缓存条目整条移除（含独立纹理），下次会重新光栅。
      */
     private static void evictPage(Page victim) {
-        java.util.Iterator<Map.Entry<Key, Glyph>> it = CACHE.entrySet().iterator();
+        Iterator<Map.Entry<Key, Glyph>> it = CACHE.entrySet().iterator();
         while (it.hasNext()) {
             Glyph entry = it.next().getValue();
             if (entry != null && victim.owns(entry)) {
@@ -415,7 +418,7 @@ public final class GlyphCache {
      * 且 {@code hashCode} 是缓存的，因此既准确又不分配。早先用 {@code fontId} 字符串（三次拼接）
      * 导致每字形每帧都产生一个新 String + record，逐帧路径上累计的垃圾很可观。</p>
      */
-    public record Key(java.awt.Font font, int codePoint, int pad) {
+    public record Key(Font font, int codePoint, int pad) {
     }
 
     /**

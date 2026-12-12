@@ -6,9 +6,6 @@ import com.sighs.apricityui.layout.Position;
  * Converts GLFW window coordinates to Minecraft GUI coordinates.
  */
 public final class MouseCoordinates {
-    private MouseCoordinates() {
-    }
-
     public static Position toGui(double cursorX, double cursorY,
                                  int windowWidth, int windowHeight,
                                  int guiWidth, int guiHeight) {

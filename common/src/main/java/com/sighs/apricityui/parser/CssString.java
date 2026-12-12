@@ -3,12 +3,15 @@ package com.sighs.apricityui.parser;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.Layout;
 
 /**
  * CSS 字符串处理的纯函数工具（class 解析、伪元素 content 解析、转义还原）。
@@ -17,16 +20,13 @@ import com.sighs.apricityui.init.Element;
  * 供子类以继承方式调用。
  */
 public final class CssString {
-    private CssString() {
-    }
-
     public static Set<String> parseClassNames(String value) {
         if (value == null) return Collections.emptySet();
         String trimmed = value.trim();
         if (trimmed.isEmpty()) return Collections.emptySet();
         // 只在 class 属性变化时解析；selector match 路径只读缓存，避免 split/Set.of 的高频分配。
         // class token 允许重复输入，这里按出现顺序去重，避免因为重复 class 导致整个页面初始化失败。
-        LinkedHashSet<String> classNames = new LinkedHashSet<>(com.sighs.apricityui.layout.Layout.splitTopLevelWhitespace(trimmed));
+        LinkedHashSet<String> classNames = new LinkedHashSet<>(Layout.splitTopLevelWhitespace(trimmed));
         if (classNames.isEmpty()) return Collections.emptySet();
         return Collections.unmodifiableSet(classNames);
     }
@@ -160,10 +160,10 @@ public final class CssString {
     /**
      * 按顶层空白切分，函数体内的空白不切，顶层 '/' 作为独立 token。
      */
-    private static final ThreadLocal<java.util.Map<String, List<String>>> TOKEN_CACHE = ThreadLocal.withInitial(
-            () -> new java.util.LinkedHashMap<>(64, 0.75f, true) {
+    private static final ThreadLocal<Map<String, List<String>>> TOKEN_CACHE = ThreadLocal.withInitial(
+            () -> new LinkedHashMap<>(64, 0.75f, true) {
                 @Override
-                protected boolean removeEldestEntry(java.util.Map.Entry<String, List<String>> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<String, List<String>> eldest) {
                     return size() > 512;
                 }
             });

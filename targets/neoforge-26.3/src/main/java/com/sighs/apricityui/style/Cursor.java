@@ -3,6 +3,10 @@ package com.sighs.apricityui.style;
 import com.mojang.blaze3d.platform.cursor.CursorType;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.sighs.apricityui.behavior.SelectionUnits;
+import com.sighs.apricityui.behavior.TextSelection;
+import com.sighs.apricityui.element.AbstractText;
+import com.sighs.apricityui.element.TextArea;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.spi.AuiServices;
@@ -86,7 +90,7 @@ public class Cursor {
         if (urlSpec != null) {
             ImageHandle handle = ImageAsyncHandler.INSTANCE.request(urlSpec.path());
             if (handle != null
-                    && handle.state() == com.sighs.apricityui.task.AbstractAsyncHandler.AsyncState.READY
+                    && handle.state() == AbstractAsyncHandler.AsyncState.READY
                     && handle.texture() != null) {
                 enablePseudoCursor(urlSpec);
             } else {
@@ -154,7 +158,7 @@ public class Cursor {
     }
 
     private static String resolveCssCursor(Element target, Position mousePosition) {
-        if (target instanceof com.sighs.apricityui.element.TextArea textArea
+        if (target instanceof TextArea textArea
                 && textArea.isResizeHandleAt(mousePosition)) {
             return textArea.getResizeCursor();
         }
@@ -182,15 +186,15 @@ public class Cursor {
      */
     private static boolean isTextCursorTarget(Element target, Position mousePosition) {
         if (target == null || mousePosition == null) return false;
-        if (target instanceof com.sighs.apricityui.element.AbstractText) return true;
+        if (target instanceof AbstractText) return true;
         String tag = target.tagName == null ? "" : target.tagName.trim().toUpperCase(Locale.ROOT);
         // 浏览器对 button/select/option 的 UA 光标是箭头（即使文字可选中）
         if ("BUTTON".equals(tag) || "SELECT".equals(tag) || "OPTION".equals(tag)) return false;
         // 不再是“属于含文本容器就 I 形”，而是鼠标必须真正落在单元的可选文本行盒上，
         // 空区域/内边距/边框处退回箭头，与浏览器一致。
-        Element unit = com.sighs.apricityui.behavior.SelectionUnits.resolveUnit(target);
+        Element unit = SelectionUnits.resolveUnit(target);
         return unit != null
-                && com.sighs.apricityui.behavior.TextSelection.isPositionOverSelectableText(unit, mousePosition.x, mousePosition.y);
+                && TextSelection.isPositionOverSelectableText(unit, mousePosition.x, mousePosition.y);
     }
 
     /**
@@ -200,7 +204,7 @@ public class Cursor {
         if (poseStack == null || pseudoCursorSpec == null) return;
 
         ImageHandle handle = ImageAsyncHandler.INSTANCE.request(pseudoCursorSpec.path());
-        if (handle == null || handle.state() != com.sighs.apricityui.task.AbstractAsyncHandler.AsyncState.READY) return;
+        if (handle == null || handle.state() != AbstractAsyncHandler.AsyncState.READY) return;
 
         Image.ITexture texture = handle.texture();
         if (texture == null || texture.getKey() == null) return;

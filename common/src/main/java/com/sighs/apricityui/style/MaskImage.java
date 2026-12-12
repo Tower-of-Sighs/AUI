@@ -17,9 +17,6 @@ import java.util.Locale;
  * 偏差：margin-box/fill-box/stroke-box/view-box 一律按 border-box 处理。
  */
 public final class MaskImage {
-    private MaskImage() {
-    }
-
     /**
      * 元素是否有非 none 的 mask-image（决定是否生成离屏合成节点）。
      */

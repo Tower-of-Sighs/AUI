@@ -1,6 +1,7 @@
 package com.sighs.apricityui.util;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.spi.AuiServices;
 
 import java.io.File;
 import java.io.IOException;
@@ -88,7 +89,7 @@ public class LocalStorage extends Storage {
         synchronized (LocalStorage.class) {
             if (localStorageFilePath != null) return localStorageFilePath;
             try {
-                Path configDir = com.sighs.apricityui.spi.AuiServices.client().getConfigDirectory();
+                Path configDir = AuiServices.client().getConfigDirectory();
                 if (configDir == null) {
                     // No loader runtime (pure unit tests): persistence is skipped.
                     return null;

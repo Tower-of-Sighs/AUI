@@ -7,6 +7,8 @@ import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.render.Operation;
 import com.sighs.apricityui.ui.DialogWindow;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Locale;
 
 import com.sighs.apricityui.parser.HTML;
@@ -147,7 +149,7 @@ public final class ResourceCreateDialog {
     private void importLocal(Document document, String selectedPath) {
         ResourceFileWriter.ImportedFile imported;
         try {
-            imported = selectedPath == null || selectedPath.isBlank() ? null : ResourceFileWriter.readHtmlFile(java.nio.file.Path.of(selectedPath));
+            imported = selectedPath == null || selectedPath.isBlank() ? null : ResourceFileWriter.readHtmlFile(Path.of(selectedPath));
         } catch (Exception ignored) {
             imported = null;
         }
@@ -170,7 +172,7 @@ public final class ResourceCreateDialog {
             return;
         }
         importedContent = content;
-        updateCard(clipboardCard, "CLIPBOARD READY", ResourcePath.formatSize(content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length));
+        updateCard(clipboardCard, "CLIPBOARD READY", ResourcePath.formatSize(content.getBytes(StandardCharsets.UTF_8).length));
         refreshSubmit(document);
     }
 

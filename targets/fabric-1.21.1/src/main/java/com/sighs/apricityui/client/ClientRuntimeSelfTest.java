@@ -29,9 +29,6 @@ public final class ClientRuntimeSelfTest {
     private static Document lifecycleDocument;
     private static Document runtimeDocument;
 
-    private ClientRuntimeSelfTest() {
-    }
-
     public static void tick() {
         if (!Boolean.getBoolean(ENABLE_PROPERTY)) return;
 

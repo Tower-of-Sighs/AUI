@@ -32,9 +32,6 @@ public final class NetworkSerialization {
     private static final ThreadLocal<MethodHandles.Lookup> ACTIVE_LOOKUP = new ThreadLocal<>();
     private static final ThreadLocal<Deque<CacheKey>> BUILD_STACK = ThreadLocal.withInitial(ArrayDeque::new);
 
-    private NetworkSerialization() {
-    }
-
     /**
      * Creates a JSON-based {@link StreamCodec} using the given {@link Codec}.
      * <p>

@@ -13,11 +13,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.Map;
+import java.util.function.Predicate;
 
 public final class DataSourceFactory {
-    private DataSourceFactory() {
-    }
-
     public static ContainerDataSource resolve(ServerPlayer player, String containerId, ContainerBindType bindType, Map<String, String> args, int capacity) {
         if (player == null || bindType == null || bindType == ContainerBindType.PLAYER) return null;
         return switch (bindType) {
@@ -33,7 +31,7 @@ public final class DataSourceFactory {
                 if (!player.serverLevel().isLoaded(pos)) yield null;
                 BlockEntity entity = player.serverLevel().getBlockEntity(pos);
                 if (entity == null) yield null;
-                var validity = (java.util.function.Predicate<ServerPlayer>) p ->
+                var validity = (Predicate<ServerPlayer>) p ->
                         !entity.isRemoved()
                                 && p.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= 64;
                 var storage = ItemStorage.SIDED.find(

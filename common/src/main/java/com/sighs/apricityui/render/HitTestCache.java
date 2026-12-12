@@ -1,11 +1,13 @@
 package com.sighs.apricityui.render;
 
 import com.sighs.apricityui.layout.Position;
+import com.sighs.apricityui.layout.ScrollLayout;
 import com.sighs.apricityui.layout.Size;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -86,7 +88,7 @@ public final class HitTestCache {
         if (rect == null) return;
         Position position = rect.getBodyRectPosition();
         Size size = rect.getBodyRectSize();
-        var metrics = com.sighs.apricityui.layout.ScrollLayout.metrics(element);
+        var metrics = ScrollLayout.metrics(element);
         double vertical = metrics.verticalGutter();
         double horizontal = metrics.horizontalGutter();
         Bounds clip = resolveCommittedClipBounds(clipContext, boundsCache);
@@ -115,7 +117,7 @@ public final class HitTestCache {
 
     private static List<Element> minimizeRoots(Set<Element> roots) {
         ArrayList<Element> sorted = new ArrayList<>(roots);
-        sorted.sort(java.util.Comparator.comparingInt(Element::getDepth));
+        sorted.sort(Comparator.comparingInt(Element::getDepth));
         // 返回 List 而非 IdentityHashMap-backed Set：isInAnyRoot 每次调用都会迭代它,
         // Set 的 for-each 每次分配一个 IdentityHashMap$KeyIterator(JFR 采样里这笔
         // 分配随动画期间的逐帧 hit-test 提交累计到数百 MB)。

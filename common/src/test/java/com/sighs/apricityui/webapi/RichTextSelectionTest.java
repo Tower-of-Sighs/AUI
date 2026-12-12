@@ -1,5 +1,7 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricityui.behavior.SelectionUnits;
+import com.sighs.apricityui.behavior.richtext.RichTextEditing;
 import com.sighs.apricityui.behavior.richtext.RichTextNavigation;
 import com.sighs.apricityui.behavior.richtext.RichTextRange;
 import com.sighs.apricityui.behavior.richtext.RichTextSelection;
@@ -59,7 +61,7 @@ class RichTextSelectionTest {
         assertEquals("B", ((Element) rich.getChildNodes().get(1)).tagName);
         // 扁平文本按绘制顺序拼接、空白归一化
         assertEquals("hello world foo", rich.getTextContent());
-        assertEquals("hello world foo", com.sighs.apricityui.behavior.SelectionUnits.flattenedSelectableText(rich));
+        assertEquals("hello world foo", SelectionUnits.flattenedSelectableText(rich));
     }
 
     // ------------------------------------------------------------------
@@ -403,7 +405,7 @@ class RichTextSelectionTest {
         RichTextSelection selection = document.getRichTextSelection();
         selection.setCollapsed(rich, 0);   // 1
         // 编辑后光标移动也触发（工具栏状态刷新）
-        com.sighs.apricityui.behavior.richtext.RichTextEditing.insertText(rich, "X");
+        RichTextEditing.insertText(rich, "X");
         assertEquals(2, changes.get(), "insertText moves the caret → selectionchange");
     }
 
