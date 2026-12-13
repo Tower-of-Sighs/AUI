@@ -181,7 +181,7 @@ public final class ImageAsyncHandler extends AbstractAsyncHandler<ImageAsyncHand
 
     private byte[] readResourceBytes(String path) throws Exception {
         if (Loader.isRemotePath(path)) {
-            return NetworkAsyncHandler.INSTANCE.fetchBytes(path);
+            return NetworkAsyncHandler.INSTANCE.fetchBytes(path, NetworkAsyncHandler.ResourceKind.ASSET);
         }
         try (InputStream stream = ClientLoader.getResourceStream(path)) {
             if (stream == null) {
