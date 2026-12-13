@@ -1,5 +1,7 @@
 package com.sighs.apricityui.behavior;
 
+import com.sighs.apricitylayout.api.style.Overflow;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.parser.Color;

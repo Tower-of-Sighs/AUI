@@ -1,5 +1,7 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.parser.HTML;
@@ -117,7 +119,7 @@ class FloatStickyBrowserGeometryTest {
             rect(doc, "sticky", "scroll", 20, 25, 30, 20);
             double sibling = Position.getOffset(get(doc, "sibling")).y;
             Element port = get(doc, "scroll");
-            try (var probe = LayoutMeasureCache.probeMeasurements()) {
+            try (var probe = MeasurementScope.probeMeasurements()) {
                 scroll(port, 60, 60);
                 assertEquals(0, probe.count());
             }

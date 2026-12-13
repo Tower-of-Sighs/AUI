@@ -6,7 +6,6 @@ import com.sighs.apricityui.behavior.TextSelection;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Box;
-import com.sighs.apricityui.layout.Flex;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.style.Text;
@@ -20,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * flex 容器匿名文本项（直接文本）软换行的回归测试。
- * 浏览器行为：窄 row 容器里的直接文本按容器内容宽折行；column 方向、
+ * 浏览器行为：窄 row 和 column 容器里的直接文本按容器内容宽折行；
  * white-space: nowrap、无约束自然测量（max-content）都不折行。
  */
 class FlexDirectTextWrapTest {
@@ -36,7 +35,7 @@ class FlexDirectTextWrapTest {
         Element parent = flexRow(document, "width: 120px; height: 200px;");
         parent.innerText = LONG_TEXT;
 
-        List<Layout.DirectTextLayout> layouts = Flex.computeDirectTextLayouts(parent);
+        List<Layout.DirectTextLayout> layouts = Layout.computeDirectTextLayouts(parent);
         assertEquals(1, layouts.size());
         Layout.DirectTextLayout layout = layouts.get(0);
         Text text = layout.text();
@@ -58,7 +57,7 @@ class FlexDirectTextWrapTest {
         Element parent = flexRow(document, "width: 120px;");
         parent.innerText = LONG_TEXT;
 
-        Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
+        Layout.DirectTextLayout layout = Layout.computeDirectTextLayouts(parent).get(0);
         assertTrue(layout.lines().size() > 1, "前置条件：文本必须折行");
 
         // 定宽 auto 高容器：内容高必须按折行后的文本高计算（不能按单行）。
@@ -74,7 +73,7 @@ class FlexDirectTextWrapTest {
         Element parent = flexRow(document, "white-space: nowrap; width: 120px; height: 200px;");
         parent.innerText = LONG_TEXT;
 
-        Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
+        Layout.DirectTextLayout layout = Layout.computeDirectTextLayouts(parent).get(0);
         assertEquals(1, layout.lines().size(), "white-space: nowrap 不允许软换行");
         assertEquals(Text.measureLine(layout.text(), layout.text().content),
                 layout.text().size.width(), 0.01);
@@ -91,7 +90,7 @@ class FlexDirectTextWrapTest {
         parent.innerText = LONG_TEXT;
 
         // column 交叉轴为宽，受限容器宽度内的匿名文本按容器内容宽折行，并与容器自动高度一致。
-        Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
+        Layout.DirectTextLayout layout = Layout.computeDirectTextLayouts(parent).get(0);
         assertTrue(layout.lines().size() > 1, "受限宽度的 column 容器直接文本必须软换行");
         assertTrue(layout.text().size.width() <= 120.01, "折行后宽度不能超过容器内容宽");
         assertEquals(layout.lines().size() * layout.text().lineHeight, layout.text().size.height(), 0.01);
@@ -108,7 +107,7 @@ class FlexDirectTextWrapTest {
         document.body.appendChild(parent);
         parent.innerText = LONG_TEXT;
 
-        Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
+        Layout.DirectTextLayout layout = Layout.computeDirectTextLayouts(parent).get(0);
         assertEquals(1, layout.lines().size(), "column 下 white-space: nowrap 仍不得软换行");
         assertEquals(layout.text().lineHeight, Size.of(parent).height(), 0.01);
     }
@@ -138,7 +137,7 @@ class FlexDirectTextWrapTest {
         Element parent = flexRow(document, "width: 120px; height: 200px;");
         parent.innerText = LONG_TEXT;
 
-        Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
+        Layout.DirectTextLayout layout = Layout.computeDirectTextLayouts(parent).get(0);
         assertTrue(layout.lines().size() > 1, "前置条件：文本必须折行");
         Text text = layout.text();
 

@@ -1,10 +1,15 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.style.Display;
+import com.sighs.apricitylayout.api.host.LayoutConstraints;
+import com.sighs.apricitylayout.api.host.LayoutEnvironment;
+import com.sighs.apricitylayout.api.style.LayoutStyle;
+import com.sighs.apricitylayout.api.LayoutTree;
 import com.sighs.apricityui.style.ShorthandParser;
+import com.sighs.apricityui.style.Style;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -45,45 +50,38 @@ class GridSyntaxCacheTest {
     }
 
     @Test
-    void immutableTrackSyntaxReusesParsingButNotResolvedPixels() throws Exception {
-        var parse = Grid.class.getDeclaredMethod("parseTrack", String.class);
-        parse.setAccessible(true);
-        Object track = parse.invoke(null, "10vw");
-        assertSame(track, parse.invoke(null, "10vw"));
-        var minimum = track.getClass().getDeclaredMethod("min");
-        minimum.setAccessible(true);
-        Object breadth = minimum.invoke(track);
-        var fixed = breadth.getClass().getDeclaredMethod("fixed", double.class);
-        fixed.setAccessible(true);
-        try {
-            Size.setViewportOverride(1000, 600);
-            assertEquals(100d, (Double) fixed.invoke(breadth, 0d), .0001);
-            Size.setViewportOverride(2000, 600);
-            assertEquals(200d, (Double) fixed.invoke(breadth, 0d), .0001);
-        } finally {
-            Size.clearViewportOverride();
-        }
+    void immutableTrackSyntaxReusesParsingButNotResolvedPixels() {
+        Style style = new Style();
+        style.gridTemplateColumns = "10vw";
+        var template = new GridSyntax(style);
+        var track = template.axis(true, 500, 0, false).tracks.get(0);
+        assertSame(track, template.axis(true, 500, 0, false).tracks.get(0));
+
+        var tree = new LayoutTree<String>();
+        var grid = tree.createNode("grid");
+        tree.setStyle(grid, LayoutStyle.builder().display(Display.GRID).template(template).build());
+        tree.appendChild(grid, tree.createNode("child"));
+        var constraints = LayoutConstraints.exact(500, 60);
+        tree.compute(grid, constraints, LayoutEnvironment.of(1000, 600));
+        assertEquals(100d, tree.getGridLayout(grid).columnSizes().get(0), .0001);
+        tree.compute(grid, constraints, LayoutEnvironment.of(2000, 600));
+        assertEquals(200d, tree.getGridLayout(grid).columnSizes().get(0), .0001);
     }
 
     @Test
-    void repeatedTemplatesGetFreshAxesAndDynamicRepeatCounts() throws Exception {
-        var parse = Grid.class.getDeclaredMethod("parseTemplateTracks", String.class, double.class, double.class, boolean.class);
-        parse.setAccessible(true);
-        String raw = "[Header] repeat(auto-fit, 40px) [Footer]";
-        Object small = parse.invoke(null, raw, 100d, 10d, false);
-        Object large = parse.invoke(null, raw, 200d, 10d, false);
+    void repeatedTemplatesGetFreshAxesAndDynamicRepeatCounts() {
+        Style style = new Style();
+        style.gridTemplateColumns = "[Header] repeat(auto-fit, 40px) [Footer]";
+        var template = new GridSyntax(style);
+        var small = template.axis(true, 100, 10, false);
+        var large = template.axis(true, 200, 10, false);
         assertNotSame(small, large);
-        var tracks = small.getClass().getDeclaredField("tracks");
-        tracks.setAccessible(true);
-        assertEquals(2, ((List<?>) tracks.get(small)).size());
-        assertEquals(4, ((List<?>) tracks.get(large)).size());
-        var names = small.getClass().getDeclaredField("names");
-        names.setAccessible(true);
-        assertTrue(((Map<?, ?>) names.get(small)).containsKey("Header"));
-        assertFalse(((Map<?, ?>) names.get(small)).containsKey("header"));
-        ((List<?>) tracks.get(small)).clear();
-        assertEquals(4, ((List<?>) tracks.get(large)).size(), "mutable placement state must not be shared");
-        Object again = parse.invoke(null, raw, 100d, 10d, false);
-        assertEquals(2, ((List<?>) tracks.get(again)).size());
+        assertEquals(2, small.tracks.size());
+        assertEquals(4, large.tracks.size());
+        assertTrue(small.names.containsKey("Header"));
+        assertFalse(small.names.containsKey("header"));
+        small.tracks.clear();
+        assertEquals(4, large.tracks.size(), "mutable placement state must not be shared");
+        assertEquals(2, template.axis(true, 100, 10, false).tracks.size());
     }
 }

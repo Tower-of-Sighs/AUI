@@ -1331,7 +1331,6 @@ class CssCompatibilityTest {
         }
     }
 
-
     private static void withViewport(double width, double height, ThrowingRunnable runnable) throws Exception {
         String oldWidth = System.getProperty("aui.test.viewport.width");
         String oldHeight = System.getProperty("aui.test.viewport.height");

@@ -19,7 +19,6 @@ public final class ConfigService implements AuiConfigService {
         return ApricityUIConfig.get(configValue);
     }
 
-
     @Override
     public boolean debugAutoReload() {
         return value(client().debugAutoReload);

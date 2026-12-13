@@ -2,7 +2,7 @@ package com.sighs.apricityui.render;
 
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.spi.AuiClientService;
 import com.sighs.apricityui.spi.AuiRenderService;
 import com.sighs.apricityui.spi.AuiServices;
@@ -203,7 +203,7 @@ class OpacityFilterRenderStateTest {
         Object poseStack = newPoseStack();
         RectFrameCache.begin();
         TransformFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         StyleFrameCache.begin();
         Mask.resetDepth(800, 600);
         try {
@@ -213,7 +213,7 @@ class OpacityFilterRenderStateTest {
             walk(document, poseStack);
         } finally {
             StyleFrameCache.end();
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.end();
             RectFrameCache.end();
         }
@@ -255,7 +255,6 @@ class OpacityFilterRenderStateTest {
         card.appendChild(copy);
         return card;
     }
-
 
     /** 反射读取 FilterRenderer 的离屏合成栈深度（同包，避免为测试改动生产代码）。 */
     private static int offscreenDepth() {
@@ -337,7 +336,7 @@ class OpacityFilterRenderStateTest {
             List<Object> layerTargets = new ArrayList<>();
             RectFrameCache.begin();
             TransformFrameCache.begin();
-            LayoutMeasureCache.begin();
+            MeasurementScope.begin();
             StyleFrameCache.begin();
             Mask.resetDepth(800, 600);
             try {
@@ -351,7 +350,7 @@ class OpacityFilterRenderStateTest {
                 });
             } finally {
                 StyleFrameCache.end();
-                LayoutMeasureCache.end();
+                MeasurementScope.end();
                 TransformFrameCache.end();
                 RectFrameCache.end();
             }

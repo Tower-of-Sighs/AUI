@@ -1,5 +1,7 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.style.Style;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 class LayoutHotspotOptimizationTest {
     @Test
@@ -116,30 +119,26 @@ class LayoutHotspotOptimizationTest {
         textElement.setAttribute("style", "color: #000000;");
         owner.appendChild(textElement);
         document.body.appendChild(owner);
-        Object cached = new Object();
+        var input = AuiLayoutBridge.input(owner);
+        Object cached;
 
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         try {
-            LayoutMeasureCache.putObject(LayoutMeasureCache.LAYOUT_NORMAL_FLOW,
-                    owner, 100, Double.NaN, false, cached);
-            assertSame(cached, LayoutMeasureCache.getObject(LayoutMeasureCache.LAYOUT_NORMAL_FLOW,
-                    owner, 100, Double.NaN, false));
+            cached = input.bridge.tree.textRuns(input.id);
+            assertSame(cached, input.bridge.tree.textRuns(input.id));
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
         }
 
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         try {
-            assertSame(cached, LayoutMeasureCache.getObject(LayoutMeasureCache.LAYOUT_NORMAL_FLOW,
-                    owner, 100, Double.NaN, false));
+            assertSame(cached, input.bridge.tree.textRuns(input.id));
             textElement.setAttribute("style", "color: #ffffff;");
-            assertSame(cached, LayoutMeasureCache.getObject(LayoutMeasureCache.LAYOUT_NORMAL_FLOW,
-                    owner, 100, Double.NaN, false), "a tint change does not change text geometry");
+            assertSame(cached, input.bridge.tree.textRuns(input.id), "a tint change does not change text geometry");
             textElement.setAttribute("style", "color: #ffffff; font-size: 24px;");
-            assertNull(LayoutMeasureCache.getObject(LayoutMeasureCache.LAYOUT_NORMAL_FLOW,
-                    owner, 100, Double.NaN, false));
+            assertNotSame(cached, input.bridge.tree.textRuns(input.id));
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
         }
     }
 
@@ -154,13 +153,12 @@ class LayoutHotspotOptimizationTest {
         document.body.appendChild(parent);
 
         StyleFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         try {
             parent.getComputedStyle();
             child.getComputedStyle();
-            Object cached = new Object();
-            LayoutMeasureCache.putObject(LayoutMeasureCache.LAYOUT_NORMAL_FLOW,
-                    parent, 100, Double.NaN, false, cached);
+            var input = AuiLayoutBridge.input(parent);
+            var cached = input.bridge.tree.textRuns(input.id);
             long dependency = parent.getLayout().textDependency();
 
             Style animated = parent.getComputedStyle().clone();
@@ -170,10 +168,9 @@ class LayoutHotspotOptimizationTest {
 
             assertEquals(0xFFFFFFFF, Text.getFontColor(child));
             assertEquals(dependency, parent.getLayout().textDependency());
-            assertSame(cached, LayoutMeasureCache.getObject(LayoutMeasureCache.LAYOUT_NORMAL_FLOW,
-                    parent, 100, Double.NaN, false));
+            assertSame(cached, input.bridge.tree.textRuns(input.id));
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             StyleFrameCache.end();
         }
     }

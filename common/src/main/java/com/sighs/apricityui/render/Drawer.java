@@ -7,7 +7,7 @@ import com.sighs.apricityui.style.Filter;
 import com.sighs.apricityui.style.DynamicRangeLimit;
 import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.layout.Size;
-import com.sighs.apricityui.layout.Table;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricityui.style.MaskImage;
 import com.sighs.apricityui.style.Transform;
 import com.sighs.apricityui.style.Transition;
@@ -303,7 +303,7 @@ public class Drawer {
         if (splitContentForNegativeZ) {
             appendContentRenderNodes(contextRoot, paintList);
         }
-        if (Table.isStructure(rootStyle.display) && !"table-row".equals(rootStyle.display)) {
+        if (AuiLayoutBridge.display(rootStyle.display).isTableStructure() && !"table-row".equals(rootStyle.display)) {
             for (Element e : normalFlow) appendTableBackgrounds(e, paintList, tableBackgrounds);
         }
         for (Element e : normalFlow) processStackingContext(e, paintList, hoisted, tableBackgrounds);
@@ -376,7 +376,7 @@ public class Drawer {
 
     private static void appendTableBackgrounds(Element element, List<RenderNode> nodes, Set<Element> painted) {
         Style style = element.getRawComputedStyle();
-        if (!Table.isStructure(style.display) || "table".equals(style.display)
+        if (!AuiLayoutBridge.display(style.display).isTableStructure() || "table".equals(style.display)
                 || !"static".equals(style.position) || !isTransparentGroupingScope(element, style)) return;
         // Later row backgrounds must stay behind cells spanning down from earlier rows.
         if (painted.add(element)) nodes.add(new RenderNode.ElementBackgroundNode(element));

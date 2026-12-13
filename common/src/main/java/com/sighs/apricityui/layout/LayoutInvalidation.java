@@ -187,5 +187,4 @@ public final class LayoutInvalidation {
         return dirtyMask;
     }
 
-
 }

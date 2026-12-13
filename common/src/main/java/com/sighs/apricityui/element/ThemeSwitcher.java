@@ -665,5 +665,4 @@ public class ThemeSwitcher extends Element {
         }
     }
 
-
 }

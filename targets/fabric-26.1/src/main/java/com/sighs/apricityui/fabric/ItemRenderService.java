@@ -104,7 +104,6 @@ public final class ItemRenderService implements AuiItemRenderService {
         MultiBufferSource.BufferSource bufferSource = minecraft.renderBuffers().bufferSource();
         boolean hasStack = !stack.isEmpty();
 
-
         if (hasStack) {
             ItemStackRenderState renderState = new ItemStackRenderState();
             minecraft.getItemModelResolver().updateForTopItem(

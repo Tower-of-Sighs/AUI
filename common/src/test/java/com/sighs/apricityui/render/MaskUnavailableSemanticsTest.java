@@ -1,7 +1,7 @@
 package com.sighs.apricityui.render;
 
 import com.sighs.apricityui.init.Document;
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.resource.async.image.ImageAsyncHandler;
 import com.sighs.apricityui.resource.async.image.ImageHandle;
@@ -242,7 +242,7 @@ class MaskUnavailableSemanticsTest {
         Mask.testScissorSink = ignored -> { };
         RectFrameCache.begin();
         TransformFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         StyleFrameCache.begin();
         Mask.resetDepth(GUI_WIDTH, GUI_HEIGHT);
         FilterRenderer.beginFrame();
@@ -257,7 +257,7 @@ class MaskUnavailableSemanticsTest {
         } finally {
             FilterRenderer.endFrame();
             StyleFrameCache.end();
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.end();
             RectFrameCache.end();
             Mask.testScissorSink = previousSink;

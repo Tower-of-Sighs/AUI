@@ -1,5 +1,7 @@
 package com.sighs.apricityui.render;
 
+import com.sighs.apricitylayout.api.style.Overflow;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.element.Model;

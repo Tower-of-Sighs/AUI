@@ -3,7 +3,7 @@ package com.sighs.apricityui.dev.devtools;
 import com.sighs.apricityui.layout.LayoutCommit;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.parser.HTML;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -181,7 +181,7 @@ class DevToolsDomTreeTest {
     private static void paint(Document tool, DevToolsController controller) {
         RectFrameCache.begin();
         TransformFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         StyleFrameCache.begin();
         try {
             tool.commitStyleRecalc();
@@ -196,7 +196,7 @@ class DevToolsDomTreeTest {
             }
         } finally {
             StyleFrameCache.end();
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.end();
             RectFrameCache.end();
         }

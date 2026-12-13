@@ -1,8 +1,9 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricityui.layout.Layout;
+
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.layout.Flex;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import org.junit.jupiter.api.Test;
@@ -63,8 +64,8 @@ class FlexColumnWrapTest {
         assertEquals(0, Position.getOffset(second).x, 0.01);
         assertEquals(80, Position.getOffset(second).y, 0.01);
         // 单列内容尺寸：宽取最大项宽，高为各项之和。
-        assertEquals(60, Flex.computeContentSize(parent).width(), 0.01);
-        assertEquals(160, Flex.computeContentSize(parent).height(), 0.01);
+        assertEquals(60, Layout.computeContentSize(parent).width(), 0.01);
+        assertEquals(160, Layout.computeContentSize(parent).height(), 0.01);
     }
 
     @Test
@@ -204,7 +205,7 @@ class FlexColumnWrapTest {
 
         // 固有尺寸：宽 = 两列宽 + 列间 gap = 60 + 20 + 40 = 120，
         // 高 = 最高列的内容高（80+80=160，不是容器高 170）。
-        Size content = Flex.computeContentSize(parent);
+        Size content = Layout.computeContentSize(parent);
         assertEquals(120, content.width(), 0.01);
         assertEquals(160, content.height(), 0.01);
     }

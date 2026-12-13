@@ -42,7 +42,7 @@ class WrappedFlexParticipantSizingTest {
         row.appendChild(new TextNode(row.document, "Brightness"));
         Element control = control(row);
         row.document.commitRenderState();
-        var text = Flex.computeDirectTextLayouts(row).get(0);
+        var text = Layout.computeDirectTextLayouts(row).get(0);
         double textWidth = text.text().size.width();
         assertEquals(500 - 18 - textWidth, Size.of(control).width(), 0.01);
         assertEquals(textWidth + 18, Position.getOffset(control).x, 0.01);
@@ -56,7 +56,7 @@ class WrappedFlexParticipantSizingTest {
         row.appendChild(new TextNode(row.document, "Brightness"));
         Element control = control(row);
         row.document.commitRenderState();
-        var text = Flex.computeDirectTextLayouts(row).get(0);
+        var text = Layout.computeDirectTextLayouts(row).get(0);
         assertEquals(0, text.position().y, 0.01);
         assertTrue(Position.getOffset(control).y >= text.text().lineHeight + 9.99);
         assertEquals(0, Position.getOffset(control).x, 0.01);

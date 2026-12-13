@@ -1,5 +1,9 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.render.Rect;
+
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.render.*;
 
@@ -199,7 +203,7 @@ public final class LayoutCommit {
         TransformFrameCache.begin();
         RectFrameCache.disableCommittedFallback();
         TransformFrameCache.disableCommittedFallback();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         try (var ignored = slice.scrollPass.enter()) {
             while (slice.cursor < slice.targets.size()) {
                 int index = slice.cursor++;
@@ -264,7 +268,7 @@ public final class LayoutCommit {
             lifecycle.endInitialCommitSlice();
             return true;
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.enableCommittedFallback();
             RectFrameCache.enableCommittedFallback();
             TransformFrameCache.end();
@@ -289,7 +293,7 @@ public final class LayoutCommit {
         TransformFrameCache.begin();
         RectFrameCache.disableCommittedFallback();
         TransformFrameCache.disableCommittedFallback();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         var scrollPass = new ScrollLayout.Pass();
         try (var ignored = scrollPass.enter()) {
             if (settleScrollbars(ScrollLayout.candidates(targets, element -> true))) document.markHitTestDirtyAll();
@@ -297,7 +301,7 @@ public final class LayoutCommit {
             prepareTextGeometries(targets);
             scrollPass.publish();
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.enableCommittedFallback();
             RectFrameCache.enableCommittedFallback();
             TransformFrameCache.end();
@@ -335,7 +339,7 @@ public final class LayoutCommit {
         RenderBatchStats.recordSubtreeCommit();
         RectFrameCache.begin();
         TransformFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         var scrollPass = new ScrollLayout.Pass();
         try (var ignored = scrollPass.enter()) {
             List<Element> targets = document.getLayout().getCommitTargets();
@@ -355,7 +359,7 @@ public final class LayoutCommit {
             prepareTextGeometries(targets);
             scrollPass.publish();
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.end();
             RectFrameCache.end();
         }
@@ -468,14 +472,14 @@ public final class LayoutCommit {
             for (Element container : deltas.keySet()) {
                 if (container.document != document || !visited.add(container)) continue;
                 double[] shift = accumulateShift(container, deltas);
-                if (StickyPosition.affectsGeometry(container)) commitElement(container);
+                if (AuiLayoutBridge.hasStickyAncestorOrSelf(container)) commitElement(container);
                 else commitScrollTranslatedElement(container, shift[0], shift[1]);
             }
             for (int i = 0; i < paintList.size(); i++) {
                 Element target = RenderNode.getRenderNodeTarget(paintList.get(i));
                 if (target == null || target.document != document || !visited.add(target)) continue;
                 double[] shift = accumulateShift(target, deltas);
-                if (StickyPosition.affectsGeometry(target)) {
+                if (AuiLayoutBridge.hasStickyAncestorOrSelf(target)) {
                     commitElement(target);
                 } else if (shift[0] != 0 || shift[1] != 0) {
                     commitScrollTranslatedElement(target, shift[0], shift[1]);

@@ -24,7 +24,7 @@ class NavbarButtonBaselineTest {
         item.appendChild(button);
 
         assertEquals(36, Size.of(button).height(), 0.01);
-        assertEquals(36, NormalFlow.computeContentSize(item).height(), 0.01,
+        assertEquals(36, Layout.computeContentSize(item).height(), 0.01,
                 "the 24px parent line strut must fit within the centered 36px button");
         assertEquals(0, Position.getOffset(button).y, 0.01);
     }

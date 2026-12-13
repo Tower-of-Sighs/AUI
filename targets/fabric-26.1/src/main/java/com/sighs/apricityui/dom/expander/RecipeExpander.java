@@ -603,6 +603,5 @@ public final class RecipeExpander {
             abstract boolean matches(Recipe<?> recipe);
         }
 
-
     }
 }

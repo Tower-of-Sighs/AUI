@@ -3,7 +3,7 @@ package com.sighs.apricityui.render;
 import com.sighs.apricityui.layout.LayoutCommit;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.spi.AuiRenderService;
 import com.sighs.apricityui.spi.AuiResourceService;
@@ -396,7 +396,7 @@ class OverflowClipRenderWalkTest {
                                     Runnable midFrameProbe) {
         RectFrameCache.begin();
         TransformFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         StyleFrameCache.begin();
         Mask.resetDepth(width, height);
         try {
@@ -406,7 +406,7 @@ class OverflowClipRenderWalkTest {
             Graph.endBatch();
         } finally {
             StyleFrameCache.end();
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.end();
             RectFrameCache.end();
         }
