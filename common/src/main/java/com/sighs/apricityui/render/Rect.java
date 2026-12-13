@@ -3,6 +3,7 @@ package com.sighs.apricityui.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.loader.Loader;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
@@ -40,9 +41,15 @@ public class Rect {
     public Rect(Element element) {
         this.element = element;
         displayed = Interaction.isDisplayed(element);
-        position = displayed ? Position.forRender(element) : Position.ZERO;
+        var border = displayed ? AuiLayoutBridge.resolve(element).borderBox() : null;
         box = Box.of(element);
-        elementSize = displayed ? box.elementSize() : Size.ZERO;
+        if (displayed) {
+            position = new Position(border.x() - box.getMarginLeft(), border.y() - box.getMarginTop());
+            elementSize = new Size(border.width(), border.height());
+        } else {
+            position = Position.ZERO;
+            elementSize = Size.ZERO;
+        }
         paintBox = box;
         paintVersion = element.getLayout().paintVersion();
         documentPath = element.document.getPath();

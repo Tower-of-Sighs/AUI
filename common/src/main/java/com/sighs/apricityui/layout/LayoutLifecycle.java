@@ -18,6 +18,7 @@ import java.util.Set;
  */
 public final class LayoutLifecycle {
     private final Document owner;
+    final AuiLayoutBridge bridge = new AuiLayoutBridge();
     private volatile long timedLayoutGeneration = -1L;
     private volatile InitialCommitSlice initialCommitSlice;
     private boolean paintListDirty;

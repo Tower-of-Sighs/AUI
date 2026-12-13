@@ -846,7 +846,6 @@ public class Text {
         return halfLeading + renderedAscent(text);
     }
 
-
     public static double measureText(Element element, String content) {
         Text text = Text.of(element);
         text.content = content;

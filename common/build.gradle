@@ -34,6 +34,13 @@ legacyForge {
 repositories {
     mavenCentral()
     maven {
+        name = "sighsMaven"
+        url = uri(apricity_layout_version.toString().toLowerCase().contains("snapshot")
+                ? "https://maven.sighs.cc/repository/maven-snapshots/"
+                : "https://maven.sighs.cc/repository/maven-releases/")
+        content { includeGroup "com.sighs" }
+    }
+    maven {
         name = "Curse Maven"
         url = "https://www.cursemaven.com"
         content {
@@ -50,6 +57,8 @@ repositories {
 }
 
 dependencies {
+    implementation "com.sighs:apricitylayout:${apricity_layout_version}"
+
     modCompileOnly ("curse.maven:kubejs-238086:5853326")
     modCompileOnly ("curse.maven:rhino-416294:6186971")
     modCompileOnly ("curse.maven:architectury-api-419699:5137938")

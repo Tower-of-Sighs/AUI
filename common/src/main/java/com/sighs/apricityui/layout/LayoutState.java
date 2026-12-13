@@ -1,5 +1,6 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.style.Style;
@@ -20,67 +21,42 @@ public final class LayoutState {
     double rootFontMemoWidth;
     double rootFontMemoHeight;
     Double rootFontMemoValue;
-    /**
-     * Flex.of 的按元素缓存。不做主动失效：Flex.of 每次用五个关键字与当前
-     * computed style 逐值校验，关键字相同则内容必然相同（Flex 构造后不可变）。
-     */
-    public Flex flexCache = null;    public Cache<Size> size = new Cache<>() {
-        private long dependency = Long.MIN_VALUE;
-
-        @Override
-        public Size get() {
-            if (value == null) return null;
-            if (dependency != usedSizeDependency()) {
-                value = null;
-                // 本元素的已用尺寸作废，意味着它以"包含块"身份提供给子项的那个尺寸也变了。
-                // 子项位置依赖父项的已用尺寸；测量中尺寸变化时同步清除，避免沿用旧轨道。
-                invalidateChildrenPositions(element);
-                return null;
-            }
-            return value;
+    AuiLayoutBridge.Input input;
+    // These views preserve AUI object identity. The tree owns the cached geometry
+    // and verifies its version, including assignments made during layout.
+    public final Cache<Size> size = new Cache<>() {
+        @Override public Size get() {
+            return input != null && input.bridge.tree.cachedSize(input.id) != null ? value : null;
         }
-
-        @Override
-        public void set(Size value) {
-            this.value = value;
-            this.dependency = usedSizeDependency();
+        @Override public void set(Size next) {
+            var id = AuiLayoutBridge.node(element);
+            input.bridge.tree.assignSize(id, next == null ? null : next.core());
+            value = next;
         }
-
-        @Override
-        public void expandClear() {
+        @Override public void expandClear() {
+            if (input != null) input.bridge.tree.assignSize(input.id, null);
             clearCommittedLayout();
         }
     };
-    // Grid.of 逐值校验容器关键字，复用规则与 Flex.of 相同。
-    public Grid gridCache = null;
-    // resolveOwnExplicitContentHeight 的按 layoutDependency 验证的记忆：结果恒 >= 0
-    // 或 null，NaN 表示"结果为 null"，memoDep 不等表示无记忆。高度解析沿祖先链
-    // 递归，逐层装箱 Double（JFR 归因约 107MB）；记忆把整条链摊成每层一次。
-    public double explicitHeightMemoValue = Double.NaN;    public Cache<Position> position = new Cache<>() {
-        private long dependency;
-
-        @Override
-        public Position get() {
-            if (value != null && dependency != usedSizeDependency()) {
-                value = null;
-                clearCommittedLayout();
-            }
-            return value;
+    public final Cache<Position> position = new Cache<>() {
+        @Override public Position get() {
+            return input != null && input.bridge.tree.cachedPosition(input.id) != null ? value : null;
         }
-
-        @Override
-        public void set(Position value) {
-            this.value = value;
-            dependency = usedSizeDependency();
+        @Override public void set(Position next) {
+            var id = AuiLayoutBridge.node(element);
+            input.bridge.tree.assignPosition(id, next == null ? null : new com.sighs.apricitylayout.api.geometry.Position(next.x, next.y));
+            value = next;
         }
-
-        @Override
-        public void expandClear() {
+        @Override public void expandClear() {
+            if (input != null) input.bridge.tree.assignPosition(input.id, null);
             clearCommittedLayout();
             element.children.forEach(e -> e.getLayout().position.clear());
         }
     };
-    public long explicitHeightMemoDep = Long.MIN_VALUE;
+    public void childrenChanged() {
+        if (input != null) input.bridge.tree.childrenChanged(input.id);
+    }
+    long nodeVersion() { return mix(layoutVersion, styleVersion); }
     ScrollLayout.Metrics scrollMetrics = ScrollLayout.Metrics.EMPTY;
     private TextFlowGeometry textFlow;
     private long textFlowLayoutDependency;
@@ -396,9 +372,6 @@ public final class LayoutState {
             child.getLayout().clearCommittedWorldTransformSubtree();
         }
     }
-
-
-
 
 
 }

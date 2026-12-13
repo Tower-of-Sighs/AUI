@@ -1,7 +1,7 @@
 package com.sighs.apricityui.style;
 
 import com.sighs.apricityui.layout.Layout;
-import com.sighs.apricityui.layout.Grid;
+import com.sighs.apricitylayout.api.style.GridTemplate;
 import com.sighs.apricityui.layout.CssLength;
 
 import java.util.ArrayList;
@@ -713,9 +713,9 @@ public final class ShorthandParser {
         if (value == null || !GRID_INTEGER.matcher(value).matches()) return null;
         try {
             long number = Long.parseLong(value);
-            return (int) Math.max(-Grid.MAX_TRACKS, Math.min(Grid.MAX_TRACKS, number));
+            return (int) Math.max(-GridTemplate.MAX_TRACKS, Math.min(GridTemplate.MAX_TRACKS, number));
         } catch (NumberFormatException ignored) {
-            return value.startsWith("-") ? -Grid.MAX_TRACKS : Grid.MAX_TRACKS;
+            return value.startsWith("-") ? -GridTemplate.MAX_TRACKS : GridTemplate.MAX_TRACKS;
         }
     }
 

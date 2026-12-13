@@ -105,7 +105,6 @@ public final class ItemRenderService implements AuiItemRenderService {
         MultiBufferSource.BufferSource bufferSource = minecraft.renderBuffers().bufferSource();
         boolean hasStack = !stack.isEmpty();
 
-
         if (hasStack) {
             BakedModel model = minecraft.getItemRenderer().getModel(
                     stack,

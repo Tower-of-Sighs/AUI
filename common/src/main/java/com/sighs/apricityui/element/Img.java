@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.task.AbstractAsyncHandler;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.layout.LayoutInvalidation;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.loader.Loader;
 import com.sighs.apricityui.registry.annotation.ElementRegister;
@@ -27,6 +29,13 @@ public class Img extends Element {
         String src = getAttribute("src");
         if (src == null || src.isBlank() || document == null) return "";
         return Loader.resolve(document.getPath(), src);
+    }
+
+    public Size getIntrinsicSize() {
+        ImageHandle handle = resolveCurrentHandle();
+        if (handle == null || handle.state() != AbstractAsyncHandler.AsyncState.READY) return Size.ZERO;
+        var texture = handle.texture();
+        return texture == null ? Size.ZERO : new Size(texture.getWidth(), texture.getHeight());
     }
 
     public int getNaturalWidth() {
@@ -89,6 +98,7 @@ public class Img extends Element {
         if (handleState == AbstractAsyncHandler.AsyncState.READY) {
             if (resourceState != ResourceState.LOADED) {
                 resourceState = ResourceState.LOADED;
+                LayoutInvalidation.flowChanged(this, true);
                 dispatchResourceEvent("load");
             }
             return;
@@ -120,7 +130,7 @@ public class Img extends Element {
     protected ImageHandle resolveCurrentHandle() {
         String currentSrc = getCurrentSrc();
         if (currentSrc.isBlank()) return null;
-        return ImageAsyncHandler.INSTANCE.request(currentSrc, this, false);
+        return ImageAsyncHandler.INSTANCE.request(currentSrc, this, true);
     }
 
     private void resetResourceObservation() {

@@ -1,5 +1,7 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
 import com.sighs.apricityui.dev.perf.PageOpenTiming;
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.event.MouseEvent;
@@ -132,7 +134,7 @@ class LayoutLifecycleTest {
         Element content = document.getElementById("content");
         double before = content.getLayout().getCommittedRectIfValid().getBodyRectPosition().y;
         scroller.setScrollTop(15);
-        try (var probe = LayoutMeasureCache.probeMeasurements()) {
+        try (var probe = MeasurementScope.probeMeasurements()) {
             assertTrue(frame(document));
             assertEquals(0, RenderBatchStats.lastFullCommits());
             Position after = content.getLayout().getCommittedRectIfValid().getBodyRectPosition();
@@ -159,7 +161,7 @@ class LayoutLifecycleTest {
         double y = origin.y + 4;
         Position hit = new Position(origin.x + 1, origin.y + ScrollLayout.metrics(scroller).port().height() - 5);
         assertSame(content, document.hitTest(hit));
-        try (var probe = LayoutMeasureCache.probeMeasurements()) {
+        try (var probe = MeasurementScope.probeMeasurements()) {
             assertTrue(scroller.handleScrollbarMouseDown(new MouseEvent("mousedown", new Position(x, y), 0, false)), "press thumb");
             assertTrue(scroller.handleScrollbarMouseMove(new MouseEvent("mousemove", new Position(x, y + 100), 0, false)));
             assertTrue(scroller.handleScrollbarMouseUp(new MouseEvent("mouseup", new Position(x, y + 100), 0, false)));
@@ -191,7 +193,7 @@ class LayoutLifecycleTest {
         Position origin = text.getLayout().getCommittedRectIfValid().getContentPosition();
         Position start = new Position(origin.x + line.x() + 0.1, origin.y + line.y() + 3);
         Position end = new Position(origin.x + line.x() + line.advances().xAt(7), start.y);
-        try (var probe = LayoutMeasureCache.probeMeasurements()) {
+        try (var probe = MeasurementScope.probeMeasurements()) {
             assertSame(text, document.hitTest(start));
             MouseEvent.tiggerEvent(new MouseEvent("mousedown", document.documentToScreenPosition(start), 0, false), document);
             MouseEvent.tiggerEvent(new MouseEvent("mousemove", document.documentToScreenPosition(end), 0, false), document);
@@ -216,7 +218,7 @@ class LayoutLifecycleTest {
         TextFlowGeometry flow = TextFlowGeometry.of(text);
         long visual = document.getVisualVersion();
         text.getStyle().setProperty("color", "#ffffff");
-        try (var probe = LayoutMeasureCache.probeMeasurements()) {
+        try (var probe = MeasurementScope.probeMeasurements()) {
             assertTrue(frame(document, () ->
                     assertNotEquals(text.getRawComputedStyle().color, text.getComputedStyle().color, "sampled color")));
             assertTrue(document.getVisualVersion() > visual);
@@ -240,7 +242,7 @@ class LayoutLifecycleTest {
         assertSame(target, document.hitTest(new Position(initial.x + 5, initial.y + 5)));
 
         target.getStyle().setProperty("transform", "translateX(100px)");
-        try (var probe = LayoutMeasureCache.probeMeasurements()) {
+        try (var probe = MeasurementScope.probeMeasurements()) {
             assertTrue(frame(document));
             assertSame(rect, target.getLayout().getCommittedRectIfValid());
             var moved = target.getBoundingClientRect();
@@ -269,7 +271,7 @@ class LayoutLifecycleTest {
             assertTrue(frames > 1);
             assertFalse(document.getLayout().needsInitialFullCommit());
             assertFalse(document.getLayout().isInitialCommitSlicing());
-            assertFalse(LayoutMeasureCache.isActive());
+            assertFalse(MeasurementScope.isActive());
             assertNotNull(document.getElementById("b").getLayout().getCommittedRectIfValid());
             assertTrue(frame(document));
             assertEquals(0, RenderBatchStats.lastFullCommits());
@@ -375,7 +377,7 @@ class LayoutLifecycleTest {
         RenderBatchStats.beginFrame();
         RectFrameCache.begin();
         TransformFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         StyleFrameCache.begin();
         try {
             boolean ready = document.prepareRender();
@@ -383,7 +385,7 @@ class LayoutLifecycleTest {
             return ready;
         } finally {
             StyleFrameCache.end();
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.end();
             RectFrameCache.end();
             RenderBatchStats.endFrame();

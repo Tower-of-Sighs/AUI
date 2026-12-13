@@ -21,7 +21,6 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.server.ServerLifecycleHooks;
 import org.apache.commons.lang3.tuple.Pair;
 
-
 /**
  * Forge entry point. The mod loading wiring (config registration, KubeJS
  * package scan, menu/network registration, service bootstrap) lives here in the

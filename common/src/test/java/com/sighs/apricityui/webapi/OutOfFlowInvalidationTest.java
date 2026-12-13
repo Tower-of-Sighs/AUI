@@ -1,5 +1,7 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricitylayout.api.style.Overflow;
+
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Size;

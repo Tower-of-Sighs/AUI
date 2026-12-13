@@ -1,5 +1,6 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.dom.TextNode;
@@ -10,9 +11,8 @@ import com.sighs.apricityui.parser.Selector;
 import com.sighs.apricityui.viewport.ApricityViewport;
 import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.layout.Layout;
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.layout.Box;
-import com.sighs.apricityui.layout.Flex;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.style.Text;
@@ -39,6 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.sighs.apricityui.style.Style;
@@ -53,25 +55,20 @@ class LayoutPositionTest {
         document.body.appendChild(parent);
         parent.appendChild(element);
 
-        LayoutMeasureCache.begin();
+        element.setAttribute("style", "width:24px;height:12px");
+        var tree = AuiLayoutBridge.tree(element);
+        var id = AuiLayoutBridge.node(element);
+        MeasurementScope.begin();
         try {
-            Size measured = new Size(24, 12);
-            LayoutMeasureCache.putSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true, measured);
-            assertEquals(measured, LayoutMeasureCache.getSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true));
-
+            var measured = tree.natural(id);
+            assertSame(measured, tree.natural(id));
             element.getLayout().invalidateLayoutVersion();
-            assertNull(LayoutMeasureCache.getSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true));
-
-            LayoutMeasureCache.putSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true, measured);
+            var changed = tree.natural(id);
+            assertNotSame(measured, changed);
             parent.getLayout().size.set(new Size(320, 200));
-            assertNull(LayoutMeasureCache.getSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true));
+            assertNotSame(changed, tree.natural(id));
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
         }
     }
 
@@ -80,21 +77,24 @@ class LayoutPositionTest {
         Document document = TestDocumentFactory.createDocument();
         Element element = new Element(document, "div");
         document.body.appendChild(element);
-        Size measured = new Size(24, 12);
-
-        LayoutMeasureCache.begin();
-        LayoutMeasureCache.putSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                Double.NaN, Double.NaN, true, measured);
-        LayoutMeasureCache.end();
-
-        LayoutMeasureCache.begin();
+        element.setAttribute("style", "width:24px;height:12px");
+        var tree = AuiLayoutBridge.tree(element);
+        var id = AuiLayoutBridge.node(element);
+        com.sighs.apricitylayout.api.geometry.Size measured;
+        MeasurementScope.begin();
         try {
-            assertEquals(measured, LayoutMeasureCache.getSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true));
+            measured = tree.natural(id);
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
+        }
+        MeasurementScope.begin();
+        try {
+            assertSame(measured, tree.natural(id));
+        } finally {
+            MeasurementScope.end();
         }
     }
+
     @Test
     void inlineFlexDirectTextKeepsItsContentHeightAboveMinHeight() {
         Document document = TestDocumentFactory.createDocument();
@@ -407,14 +407,14 @@ class LayoutPositionTest {
         body.appendChild(first);
         body.appendChild(second);
 
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         try {
             Size.naturalAtContentWidth(stack, 600);
             Size narrow = Size.naturalAtContentWidth(stack, 462);
             assertEquals(462, narrow.width(), 0.01);
             assertEquals(124, narrow.height(), 0.01);
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
         }
     }
 
@@ -1373,7 +1373,7 @@ class LayoutPositionTest {
         button.appendChild(new TextNode(document, "INSPECT"));
         document.body.appendChild(button);
 
-        Layout.DirectTextLayout textLayout = Flex.computeDirectTextLayouts(button).get(0);
+        Layout.DirectTextLayout textLayout = Layout.computeDirectTextLayouts(button).get(0);
         Position paint = readFlexDirectTextPaintPosition(button, textLayout);
         assertEquals(37, textLayout.position().x, 0.01);
         assertEquals(Position.of(button).x + 37, paint.x, 0.01);
@@ -1408,7 +1408,7 @@ class LayoutPositionTest {
         double textWidth = Text.measureLine(Text.of(firstTab), "ATTRS");
         double expectedGroupLeft = (140 - 12 - 6 - textWidth) / 2.0;
         assertEquals(expectedGroupLeft, Position.getOffset(firstIcon).x, 0.01);
-        Layout.DirectTextLayout textLayout = Flex.computeDirectTextLayouts(firstTab).get(0);
+        Layout.DirectTextLayout textLayout = Layout.computeDirectTextLayouts(firstTab).get(0);
         assertEquals(expectedGroupLeft + 12 + 6, textLayout.position().x, 0.01);
         assertTrue(textLayout.position().x + textWidth <= 140);
     }

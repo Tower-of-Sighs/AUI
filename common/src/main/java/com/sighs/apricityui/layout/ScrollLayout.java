@@ -1,5 +1,9 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.style.Overflow;
+
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.style.Interaction;
@@ -57,7 +61,7 @@ public final class ScrollLayout {
 
     /** Each pass can only add bars. A new layout starts from the mandatory gutters again. */
     static boolean measure(Element owner) {
-        LayoutMeasureCache.recordMeasurement();
+        MeasurementScope.recordMeasurement();
         Metrics previous = constraints(owner);
         Size rawPort = ScrollbarStyle.isViewport(owner)
                 ? owner.document.getViewportSize() : Box.of(owner).rawInnerSize();

@@ -45,7 +45,7 @@ class TextTransformRunTest {
     @Test
     void flexAnonymousItemTransformsBeforeMeasurement() {
         Element element = element("display:flex;text-transform:uppercase;", "button primary");
-        var run = Flex.computeDirectTextLayouts(element).get(0);
+        var run = Layout.computeDirectTextLayouts(element).get(0);
         assertEquals("BUTTON PRIMARY", run.text().content);
         assertEquals("BUTTON PRIMARY", String.join("", run.lines()));
         assertEquals("button primary", element.getTextContent());
@@ -85,7 +85,7 @@ class TextTransformRunTest {
     @Test
     void lowercaseAndCapitalizeApplyToAnonymousItems() {
         Element lower = element("display:flex;text-transform:lowercase;", "BUTTON");
-        assertEquals("button", Flex.computeDirectTextLayouts(lower).get(0).text().content);
+        assertEquals("button", Layout.computeDirectTextLayouts(lower).get(0).text().content);
         Element capital = element("text-transform:capitalize;", "hello world");
         assertEquals("Hello World", NormalFlow.computeTextRuns(capital).get(0).text().content);
     }

@@ -1,5 +1,7 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
 import com.sighs.apricityui.dom.CommentNode;
 import com.sighs.apricityui.dom.TextTransform;
 import com.sighs.apricityui.dom.TextNode;
@@ -161,7 +163,7 @@ public final class TextFlowGeometry {
         }
 
         public static Advances measure(Text text, String line, double width) {
-            LayoutMeasureCache.recordMeasurement();
+            MeasurementScope.recordMeasurement();
             int count = line.codePointCount(0, line.length());
             int[] offsets = new int[count + 1];
             double[] positions = new double[count + 1];

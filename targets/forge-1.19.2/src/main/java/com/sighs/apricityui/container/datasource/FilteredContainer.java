@@ -100,7 +100,6 @@ final class FilteredContainer implements Container {
         delegate.stopOpen(player);
     }
 
-
     @Override
     public boolean hasAnyMatching(Predicate<ItemStack> predicate) {
         return delegate.hasAnyMatching(predicate);

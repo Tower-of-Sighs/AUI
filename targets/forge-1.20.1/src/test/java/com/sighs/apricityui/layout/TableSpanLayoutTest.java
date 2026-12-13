@@ -70,11 +70,11 @@ class TableSpanLayoutTest {
             int[] cols = {1, 1, 1, 1, 2, 3, 1000}, rows = {1, 1, 1, 0, 2, 3, 65534};
             for (int i = 0; i < inputs.length; i++) {
                 a.setAttribute("colspan", inputs[i]); a.setAttribute("rowspan", inputs[i]);
-                assertEquals(cols[i], Table.span(a, "colspan", 1000));
-                assertEquals(rows[i], Table.span(a, "rowspan", 65534));
+                assertEquals(cols[i], AuiLayoutBridge.span(a, "colspan", 1000));
+                assertEquals(rows[i], AuiLayoutBridge.span(a, "rowspan", 65534));
             }
             Element div = doc.createElement("div"); div.setAttribute("colspan", "3");
-            assertEquals(1, Table.span(div, "colspan", 1000));
+            assertEquals(1, AuiLayoutBridge.span(div, "colspan", 1000));
         } finally { doc.remove(); }
     }
 

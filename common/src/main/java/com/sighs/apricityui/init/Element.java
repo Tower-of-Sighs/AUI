@@ -3005,6 +3005,7 @@ public class Element extends Node {
             }
         }
         children = elementChildren;
+        layoutState.childrenChanged();
     }
 
     private void enforceRadioGroupChecked() {

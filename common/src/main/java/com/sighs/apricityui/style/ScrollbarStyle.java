@@ -92,7 +92,6 @@ public final class ScrollbarStyle {
         return declaration.value().trim();
     }
 
-
     // Cache only parsing; scale-dependent DP conversion stays outside this cache.
     private static final ThreadLocal<Map<String, Double>> PARSED_LENGTHS = ThreadLocal.withInitial(
             () -> new LinkedHashMap<>(32, 0.75f, true) {
