@@ -151,9 +151,7 @@ public class Flex {
         Flex flex = Flex.of(element);
         boolean flexColumn = flex.flexDirection.contains("column");
         boolean wrappedRow = flexWraps(flex) && !flexColumn;
-        // 与 getOrComputeLayout 同一判定：column wrap 只在主轴高 definite 时启用。
-        boolean columnWrapActive = flexWraps(flex) && flexColumn
-                && resolveWrappedColumnAvailableHeight(element) > 0;
+        boolean columnWrapActive = isColumnWrapActive(element, flex);
         double availableHeight = columnWrapActive ? resolveWrappedColumnAvailableHeight(element) : Double.NaN;
         boolean natural = Size.isNaturalMeasurementContext();
         double availableWidth = wrappedRow
@@ -218,10 +216,8 @@ public class Flex {
         boolean wrappedRow = flexWraps(flex) && flex.flexDirection.contains("row");
         // column wrap 只在主轴（高）definite 时启用；auto 高按规范单列不换行，
         // 落回单行路径（与既有行为逐像素一致，缓存 key 也保持 NaN 不变）。
-        boolean wrappedColumn = flexWraps(flex) && flex.flexDirection.contains("column");
-        double availableHeight = wrappedColumn ? resolveWrappedColumnAvailableHeight(parent) : Double.NaN;
-        boolean columnWrapActive = availableHeight > 0;
-        if (!columnWrapActive) availableHeight = Double.NaN;
+        boolean columnWrapActive = isColumnWrapActive(parent, flex);
+        double availableHeight = columnWrapActive ? resolveWrappedColumnAvailableHeight(parent) : Double.NaN;
         boolean natural = Size.isNaturalMeasurementContext();
         double availableWidth;
         if (wrappedRow) {
@@ -658,8 +654,18 @@ public class Flex {
 
     static double autoContentHeightAtWidth(Element element, double width, double fallback) {
         Flex flex = of(element);
-        return flex.flexDirection.contains("row") && !flex.flexWrap.is("wrap")
-                ? computeRowCrossSizeAtMainSize(element, width) : fallback;
+        if (flex.flexDirection.contains("row") && !flex.flexWrap.is("wrap")) {
+            return computeRowCrossSizeAtMainSize(element, width);
+        }
+        if (flex.flexDirection.contains("column") && !isColumnWrapActive(element, flex)) {
+            return computeColumnMainSizeAtCrossSize(element, width);
+        }
+        return fallback;
+    }
+
+    private static boolean isColumnWrapActive(Element parent, Flex flex) {
+        return flexWraps(flex) && flex.flexDirection.contains("column")
+                && resolveWrappedColumnAvailableHeight(parent) > 0;
     }
 
     static boolean usesContentBasedAutoWidth(Element element, boolean allowAssignment) {
@@ -851,8 +857,7 @@ public class Flex {
     }
 
     private static Size measureNaturalFlexItem(Element parent, Element item, Flex flex) {
-        if (parent == null || item == null || flex == null || !flex.flexDirection.contains("column")
-                || !shouldStretchCrossAxis(item, parent)) {
+        if (parent == null || item == null || flex == null || !flex.flexDirection.contains("column")) {
             return Size.natural(item);
         }
 
@@ -861,13 +866,70 @@ public class Flex {
                 ? naturalWidth
                 : Box.of(parent).innerSize().width();
         if (parentContentWidth <= 0) return Size.natural(item);
+        return measureColumnItemAtCrossWidth(parent, item, parentContentWidth);
+    }
 
-        Box itemBox = Box.of(item);
-        double itemContentWidth = parentContentWidth
-                - itemBox.getMarginHorizontal()
-                - itemBox.getBorderHorizontal()
-                - itemBox.getPaddingHorizontal();
-        return Size.naturalAtContentWidth(item, Math.max(0, itemContentWidth));
+    private static Size measureColumnItemAtCrossWidth(Element parent, Element item, double availableCross) {
+        double constrainedCross = Math.max(0, availableCross);
+        Box box = Box.of(item);
+        Style style = item.getComputedStyle();
+        double horizontalBox = box.getBorderHorizontal() + box.getPaddingHorizontal();
+        double availableContent = Math.max(0, constrainedCross - box.getMarginHorizontal() - horizontalBox);
+        CssLength widthLength = style.widthLength();
+        Double explicitWidth = widthLength.resolve(constrainedCross);
+        boolean stretched = shouldStretchCrossAxis(item, parent);
+        boolean hasMinOrMax = style.minWidthLength().hasNumber() || style.maxWidthLength().hasNumber();
+
+        double targetContentWidth;
+        if (explicitWidth != null) {
+            targetContentWidth = style.isBorderBox()
+                    ? Math.max(0, explicitWidth - horizontalBox)
+                    : Math.max(0, explicitWidth);
+        } else if (stretched) {
+            targetContentWidth = availableContent;
+        } else {
+            Size natural = Size.natural(item);
+            double naturalContent = Math.max(0, natural.width() - horizontalBox);
+            if (!hasMinOrMax && availableContent + 0.0001d >= naturalContent) {
+                return natural;
+            }
+            targetContentWidth = Math.min(naturalContent, availableContent);
+        }
+        targetContentWidth = Size.clampContentExtent(
+                targetContentWidth, horizontalBox,
+                style.minWidthLength(), style.maxWidthLength(),
+                constrainedCross, true);
+        return Size.naturalAtContentWidth(item, targetContentWidth);
+    }
+
+    public static double computeColumnMainSizeAtCrossSize(Element parent, double availableCross) {
+        if (parent == null) return 0;
+        Flex flex = Flex.of(parent);
+        if (!flex.flexDirection.contains("column")) return 0;
+        List<Element> items = getFlowItems(parent.getRenderChildren());
+        double constrainedCross = Math.max(0, availableCross);
+        List<FlexParticipant> participants = buildParticipants(parent, items, constrainedCross);
+        if (participants.isEmpty()) return 0;
+        double gap = resolveMainAxisGap(parent);
+        double totalHeight = 0;
+        for (FlexParticipant participant : participants) {
+            Element item = participant.element();
+            if (item == null) {
+                totalHeight += participant.size().height();
+                continue;
+            }
+            Box box = Box.of(item);
+            Size measured = measureColumnItemAtCrossWidth(parent, item, constrainedCross);
+            double outerMain = measured.height() + box.getMarginVertical();
+            double base = resolveFlexBaseMainSize(item, parent, true, outerMain);
+            double minMain = resolveMinMainSize(item, true, base);
+            double maxMain = resolveMaxMainSize(item, true);
+            totalHeight += Math.max(minMain, Math.min(maxMain, base));
+        }
+        if (participants.size() > 1) {
+            totalHeight += gap * (participants.size() - 1);
+        }
+        return totalHeight;
     }
 
     public static double computeRowCrossSizeAtMainSize(Element parent, double availableMain) {
@@ -1723,10 +1785,9 @@ public class Flex {
      * 1) 自然测量：仅 naturalAtContentWidth 的定宽测量语境返回该宽度——
      * 无约束自然测量 = max-content = 不换行（否则文本按容器宽折行、容器内容宽
      * 又被折行后文本影响，形成循环）；
-     * 2) 父容器正在 resolve 自身尺寸时不换行（computeRowCrossSizeAtMainSize
-     * 通过 buildParticipants 的 override 显式给定宽度）；
-     * 3) 非 row 方向不换行（column 主轴是高，文本宽不受主轴约束）；
-     * 4) 其余（父已解析）按容器内容宽换行。
+     * 2) 父容器正在 resolve 自身尺寸时不换行（computeRowCrossSizeAtMainSize /
+     * computeColumnMainSizeAtCrossSize 通过 buildParticipants 的 override 显式给定宽度）；
+     * 3) 其余（父已解析）按容器内容宽换行（row 主轴宽与 column 交叉轴宽均约束匿名文本宽）。
      * MVP 偏差：混排时文本按容器全宽换行（浏览器是 shrink 后按实际分得宽度
      * 折行）；多个匿名项各自按容器全宽折行、彼此不感知。
      */
@@ -1737,7 +1798,6 @@ public class Flex {
             return contextWidth == null ? 0 : Math.max(0, contextWidth);
         }
         if (Size.isResolving(parent)) return 0;
-        if (!Flex.of(parent).flexDirection.contains("row")) return 0;
         double width = Box.of(parent).innerSize().width();
         return width > 0 ? width : 0;
     }

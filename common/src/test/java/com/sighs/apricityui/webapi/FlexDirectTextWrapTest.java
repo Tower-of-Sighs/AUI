@@ -81,18 +81,36 @@ class FlexDirectTextWrapTest {
     }
 
     @Test
-    void columnDirectionNeverSoftWrapsDirectText() {
+    void columnDirectionSoftWrapsDirectTextAtContainerWidth() {
         Document document = TestDocumentFactory.createDocument();
         document.body.setAttribute("style", "width: 400px; height: 400px;");
 
         Element parent = new Element(document, "div");
-        parent.setAttribute("style", "display: flex; flex-direction: column; align-items: flex-start; width: 120px; height: 300px;");
+        parent.setAttribute("style", "display: flex; flex-direction: column; align-items: flex-start; width: 120px;");
         document.body.appendChild(parent);
         parent.innerText = LONG_TEXT;
 
-        // column 主轴是高，文本宽度不受主轴约束：不折行（浏览器一致）。
+        // column 交叉轴为宽，受限容器宽度内的匿名文本按容器内容宽折行，并与容器自动高度一致。
         Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
-        assertEquals(1, layout.lines().size());
+        assertTrue(layout.lines().size() > 1, "受限宽度的 column 容器直接文本必须软换行");
+        assertTrue(layout.text().size.width() <= 120.01, "折行后宽度不能超过容器内容宽");
+        assertEquals(layout.lines().size() * layout.text().lineHeight, layout.text().size.height(), 0.01);
+        assertEquals(layout.text().size.height(), Size.of(parent).height(), 0.01);
+    }
+
+    @Test
+    void columnNowrapKeepsDirectTextOnOneLine() {
+        Document document = TestDocumentFactory.createDocument();
+        document.body.setAttribute("style", "width: 400px; height: 400px;");
+
+        Element parent = new Element(document, "div");
+        parent.setAttribute("style", "display: flex; flex-direction: column; white-space: nowrap; width: 120px;");
+        document.body.appendChild(parent);
+        parent.innerText = LONG_TEXT;
+
+        Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
+        assertEquals(1, layout.lines().size(), "column 下 white-space: nowrap 仍不得软换行");
+        assertEquals(layout.text().lineHeight, Size.of(parent).height(), 0.01);
     }
 
     @Test
