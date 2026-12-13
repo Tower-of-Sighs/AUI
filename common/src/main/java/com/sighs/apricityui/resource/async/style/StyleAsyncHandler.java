@@ -840,7 +840,7 @@ public final class StyleAsyncHandler extends AbstractAsyncHandler<StyleAsyncHand
 
     private byte[] fetchBytes(String path) throws IOException {
         if (Loader.isRemotePath(path)) {
-            return NetworkAsyncHandler.INSTANCE.fetchBytes(path);
+            return NetworkAsyncHandler.INSTANCE.fetchBytes(path, NetworkAsyncHandler.ResourceKind.ASSET);
         }
         try (InputStream stream = ClientLoader.getResourceStream(path)) {
             if (stream == null) {

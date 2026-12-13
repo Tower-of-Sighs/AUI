@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -27,11 +28,16 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
     public static final NetworkAsyncHandler INSTANCE = new NetworkAsyncHandler();
 
-    private static final Map<String, CacheEntry> SUCCESS_CACHE = new ConcurrentHashMap<>();
+    private static final Map<CacheKey, CacheEntry> SUCCESS_CACHE = new ConcurrentHashMap<>();
     private static final AtomicLong LAST_SUCCESS_CACHE_SWEEP_MS = new AtomicLong();
-    private static final Map<String, InFlightRequest> IN_FLIGHT = new ConcurrentHashMap<>();
-    private static final Map<String, NetworkHandle> HANDLES = new ConcurrentHashMap<>();
+    private static final Map<CacheKey, InFlightRequest> IN_FLIGHT = new ConcurrentHashMap<>();
+    private static final Map<CacheKey, NetworkHandle> HANDLES = new ConcurrentHashMap<>();
     private static final Semaphore PERMITS = new Semaphore(NetworkPolicy.MAX_IN_FLIGHT_REQUESTS, true);
+
+    public enum ResourceKind {
+        ASSET,
+        FETCH
+    }
 
     private NetworkAsyncHandler() {
         super("network", 32, 1, 1_500_000L, "ApricityUI-NetworkWorker");
@@ -48,11 +54,11 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
         return handle;
     }
 
-    private static byte[] downloadWithRetry(String url) throws IOException {
+    private static byte[] downloadWithRetry(String url, ResourceKind resourceKind) throws IOException {
         int attempt = 0;
         while (true) {
             try {
-                return downloadOnce(url);
+                return downloadOnce(url, resourceKind);
             } catch (RetryableHttpException retryable) {
                 if (attempt >= NetworkPolicy.MAX_RETRY_COUNT) {
                     throw new IOException("下载失败: " + url + " (HTTP " + retryable.statusCode + ")", retryable);
@@ -82,7 +88,7 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
         }
     }
 
-    private static byte[] downloadOnce(String originUrl) throws IOException {
+    private static byte[] downloadOnce(String originUrl, ResourceKind resourceKind) throws IOException {
         acquirePermit();
         try {
             String requestUrl = originUrl;
@@ -104,7 +110,7 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
                         throw new IOException("下载失败: " + requestUrl + " (HTTP " + status + ")");
                     }
 
-                    validateContentType(connection.getContentType(), requestUrl);
+                    validateContentType(connection.getContentType(), requestUrl, resourceKind);
                     int contentLength = connection.getContentLength();
                     if (contentLength > NetworkPolicy.MAX_CONTENT_LENGTH_BYTES) {
                         throw new IOException("资源超出大小限制(8MB): " + requestUrl);
@@ -149,19 +155,29 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
         return connection;
     }
 
-    private static void validateContentType(String contentType, String url) throws IOException {
-        if (contentType == null || contentType.isBlank()) return;
-        String normalized = contentType.toLowerCase();
-        if (normalized.startsWith("image/")) return;
-        if (normalized.startsWith("text/css")) return;
-        if (normalized.startsWith("font/")) return;
-        if (normalized.startsWith("application/font")) return;
-        // 通用二进制类型必须放行：GitHub raw 等静态托管对 .otf/.ttf 返回
-        // application/octet-stream，浏览器对 @font-face/图片子资源不做 MIME 白名单校验，
-        // 一律拒绝会让线上字体永远加载不出来。
-        if (normalized.startsWith("application/octet-stream")) return;
-        if (normalized.startsWith("binary/octet-stream")) return;
-        throw new IOException("远程资源类型不支持: " + url + " (Content-Type: " + contentType + ")");
+    static void validateContentType(String contentType, String url, ResourceKind resourceKind) throws IOException {
+        if (contentType == null || contentType.isBlank() || resourceKind == ResourceKind.FETCH) return;
+        String mediaType = extractMediaType(contentType);
+        if (mediaType.isEmpty()) return;
+        // 与浏览器对图片/字体/样式表子资源的宽松 MIME 语义保持一致：
+        // 对象存储与 CDN 可能返回非标准类型，仅拦截明确的 HTML/JSON 错误页，
+        // 具体格式交由下游解码与魔数嗅探判定。
+        if (isRejectedErrorPageMediaType(mediaType)) {
+            throw new IOException("远程资源类型不支持: " + url + " (Content-Type: " + contentType + ")");
+        }
+    }
+
+    private static String extractMediaType(String contentType) {
+        int semicolon = contentType.indexOf(';');
+        String raw = semicolon >= 0 ? contentType.substring(0, semicolon) : contentType;
+        return raw.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean isRejectedErrorPageMediaType(String mediaType) {
+        return "text/html".equals(mediaType)
+                || "application/xhtml+xml".equals(mediaType)
+                || "application/json".equals(mediaType)
+                || mediaType.endsWith("+json");
     }
 
     private static void acquirePermit() throws IOException {
@@ -204,9 +220,9 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
         }
     }
 
-    private static byte[] readDiskCache(String url, long nowMs) {
+    private static byte[] readDiskCache(CacheKey cacheKey, long nowMs) {
         try {
-            Path file = diskCachePath(url);
+            Path file = diskCachePath(cacheKey);
             if (!Files.exists(file) || !Files.isRegularFile(file)) return null;
             long ageMs = nowMs - Files.getLastModifiedTime(file).toMillis();
             if (ageMs < 0 || ageMs > NetworkPolicy.DISK_CACHE_TTL_MS) return null;
@@ -214,25 +230,30 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
             if (size <= 0 || size > NetworkPolicy.MAX_CONTENT_LENGTH_BYTES) return null;
             return Files.readAllBytes(file);
         } catch (Exception exception) {
-            ApricityUI.LOGGER.debug("[AUI Network] disk cache read failed url={}", url, exception);
+            ApricityUI.LOGGER.debug("[AUI Network] disk cache read failed url={}", cacheKey.url(), exception);
             return null;
         }
     }
 
-    private static void writeDiskCache(String url, byte[] bytes) {
+    private static void writeDiskCache(CacheKey cacheKey, byte[] bytes) {
         if (bytes == null || bytes.length == 0 || bytes.length > NetworkPolicy.MAX_CONTENT_LENGTH_BYTES) return;
         try {
-            Path file = diskCachePath(url);
+            Path file = diskCachePath(cacheKey);
             Files.createDirectories(file.getParent());
             Files.write(file, bytes);
         } catch (Exception exception) {
-            ApricityUI.LOGGER.warn("[AUI Network] disk cache write failed url={}", url, exception);
+            ApricityUI.LOGGER.warn("[AUI Network] disk cache write failed url={}", cacheKey.url(), exception);
         }
     }
 
-    private static Path diskCachePath(String url) throws Exception {
+    static String diskCacheKey(String url, ResourceKind resourceKind) {
+        return resourceKind == ResourceKind.FETCH ? "fetch:" + url : url;
+    }
+
+    private static Path diskCachePath(CacheKey cacheKey) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        String hash = HexFormat.of().formatHex(digest.digest(url.getBytes(StandardCharsets.UTF_8)));
+        String keyInput = diskCacheKey(cacheKey.url(), cacheKey.kind());
+        String hash = HexFormat.of().formatHex(digest.digest(keyInput.getBytes(StandardCharsets.UTF_8)));
         return resolveGameDir().resolve("apricity/.cache/network/" + hash + ".bin");
     }
 
@@ -240,8 +261,8 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
         return AuiServices.client().getGameDirectory();
     }
 
-    private static void putCache(String url, byte[] bytes, long nowMs) {
-        SUCCESS_CACHE.put(url, new CacheEntry(bytes, nowMs + NetworkPolicy.SUCCESS_CACHE_TTL_MS, nowMs));
+    private static void putCache(CacheKey cacheKey, byte[] bytes, long nowMs) {
+        SUCCESS_CACHE.put(cacheKey, new CacheEntry(bytes, nowMs + NetworkPolicy.SUCCESS_CACHE_TTL_MS, nowMs));
         trimCache(nowMs);
     }
 
@@ -263,35 +284,41 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
         }
     }
 
-    public byte[] fetchBytes(String url) throws IOException {
+    public byte[] fetchBytes(String url, ResourceKind resourceKind) throws IOException {
+        return fetchBytes(url, resourceKind, NetworkAsyncHandler::downloadWithRetry);
+    }
+
+    byte[] fetchBytes(String url, ResourceKind resourceKind, RemoteDownload download) throws IOException {
         if (!Loader.isRemotePath(url)) {
             ApricityUI.LOGGER.error("[AUI Network] rejected non-HTTPS resource url={}", url);
             throw new IOException("仅允许 HTTPS 远程资源: " + url);
         }
 
+        ResourceKind kind = resourceKind == null ? ResourceKind.ASSET : resourceKind;
+        CacheKey cacheKey = new CacheKey(kind, url);
         long now = System.currentTimeMillis();
         sweepExpiredIfDue(now);
         long generation = currentGeneration();
-        NetworkHandle handle = HANDLES.compute(url, (key, existing) -> prepareHandle(existing, key, generation, now));
+        NetworkHandle handle = HANDLES.compute(cacheKey, (key, existing) -> prepareHandle(existing, key.url(), generation, now));
 
-        CacheEntry cached = SUCCESS_CACHE.get(url);
+        CacheEntry cached = SUCCESS_CACHE.get(cacheKey);
         if (cached != null && cached.expiresAtMs > now) {
             handle.markReady();
             return cached.bytes;
         }
         if (cached != null) {
-            SUCCESS_CACHE.remove(url, cached);
+            SUCCESS_CACHE.remove(cacheKey, cached);
         }
 
-        byte[] diskCached = readDiskCache(url, now);
+        byte[] diskCached = readDiskCache(cacheKey, now);
         if (diskCached != null) {
-            putCache(url, diskCached, now);
+            putCache(cacheKey, diskCached, now);
             handle.markReady();
             return diskCached;
         }
 
         InFlightRequest own = new InFlightRequest();
-        InFlightRequest existing = IN_FLIGHT.putIfAbsent(url, own);
+        InFlightRequest existing = IN_FLIGHT.putIfAbsent(cacheKey, own);
         if (existing != null) {
             byte[] bytes = existing.await(url);
             handle.markReady();
@@ -300,9 +327,9 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
 
         handle.markLoading();
         try {
-            byte[] bytes = downloadWithRetry(url);
-            putCache(url, bytes, System.currentTimeMillis());
-            writeDiskCache(url, bytes);
+            byte[] bytes = download.fetch(url, kind);
+            putCache(cacheKey, bytes, System.currentTimeMillis());
+            writeDiskCache(cacheKey, bytes);
             own.complete(bytes, null);
             handle.markReady();
             return bytes;
@@ -311,7 +338,7 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
             handle.markFailed(exception, System.currentTimeMillis());
             throw exception;
         } finally {
-            IN_FLIGHT.remove(url, own);
+            IN_FLIGHT.remove(cacheKey, own);
         }
     }
 
@@ -327,6 +354,14 @@ public final class NetworkAsyncHandler extends AbstractAsyncHandler<Void> {
         HANDLES.clear();
         SUCCESS_CACHE.clear();
         IN_FLIGHT.clear();
+    }
+
+    @FunctionalInterface
+    interface RemoteDownload {
+        byte[] fetch(String url, ResourceKind resourceKind) throws IOException;
+    }
+
+    private record CacheKey(ResourceKind kind, String url) {
     }
 
     private record CacheEntry(byte[] bytes, long expiresAtMs, long storedAtMs) {
