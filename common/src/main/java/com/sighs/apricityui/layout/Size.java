@@ -513,14 +513,14 @@ public record Size(double width, double height) {
                 && unsetHeight && !flexMainHeightAssigned) {
             contentHeight = aspectHeightFromWidth(contentWidth, aspectRatio, borderBox, horizontalBox, verticalBox);
         }
+        double constrainedContentWidth = clampContentExtent(contentWidth, horizontalBox, minWidthLength, maxWidthLength, parentWidth, true);
         if (unsetHeight && !insetResolvedHeight && !flexMainHeightAssigned && !flexCrossHeightStretched
                 && !parentAssignsColumnMainSize
                 && (!intrinsicMeasurement || naturalWidthConstraint != null)
                 && !(element instanceof AbstractText)) {
-            contentHeight = Layout.autoContentHeightAtWidth(element, contentWidth, contentHeight);
+            contentHeight = Layout.autoContentHeightAtWidth(element, constrainedContentWidth, contentHeight);
         }
 
-        double constrainedContentWidth = clampContentExtent(contentWidth, horizontalBox, minWidthLength, maxWidthLength, parentWidth, true);
         double constrainedContentHeight = clampContentExtent(contentHeight, verticalBox, minHeightLength, maxHeightLength, parentHeight, definiteParentHeight != null);
         if (!unsizedInline && aspectRatio != null && aspectRatio > 0) {
             if (widthDefinite && unsetHeight) {
@@ -581,9 +581,9 @@ public record Size(double width, double height) {
         return Math.max(0, borderBox ? ratioWidth - horizontalBox : ratioWidth);
     }
 
-    private static double clampContentExtent(double contentExtent, double boxExtent,
-                                             CssLength minValue, CssLength maxValue, double percentBasis,
-                                             boolean allowPercentResolution) {
+    static double clampContentExtent(double contentExtent, double boxExtent,
+                                     CssLength minValue, CssLength maxValue, double percentBasis,
+                                     boolean allowPercentResolution) {
         double result = contentExtent;
         // CSS2.1 §10.4/§10.7：min/max 冲突时 min 胜出——先钳 max 再钳 min。
         Double maxParsed = maxValue.numberValue();
@@ -649,9 +649,14 @@ public record Size(double width, double height) {
         Map<Element, Double> constraints = NATURAL_CONTENT_WIDTHS.get();
         Element[] route = element.getRouteArray();
         if (!constraints.isEmpty()) {
-            for (Element current : route) {
-                Double constrainedWidth = constraints.get(current);
-                if (constrainedWidth != null) return Math.max(0, constrainedWidth);
+            for (int index = 0; index < route.length; index++) {
+                Double constrainedWidth = constraints.get(route[index]);
+                if (constrainedWidth == null) continue;
+                double scaleWidth = Math.max(0, constrainedWidth);
+                for (int walk = index - 1; walk > 0; walk--) {
+                    scaleWidth = resolveAncestorContentWidth(route[walk], scaleWidth);
+                }
+                return Math.max(0, scaleWidth);
             }
         }
 
@@ -674,33 +679,35 @@ public record Size(double width, double height) {
             }
 
             if (!hasUsableSize) {
-                Style currentStyle = current.getRawComputedStyle();
-                double containingWidth = scaleWidth;
-                Double resolved = currentStyle.widthLength().resolve(scaleWidth);
-                if (resolved != null) {
-                    double resolvedWidth = resolved;
-                    if (currentStyle.isBorderBox()) {
-                        Box currentBox = Box.of(current);
-                        resolvedWidth -= currentBox.getBorderHorizontal() + currentBox.getPaddingHorizontal();
-                    }
-                    scaleWidth = Math.max(0, resolvedWidth);
-                    hasUsableSize = true;
-                } else {
-                    // width:auto 且这一层还没有可用的已用尺寸：它是撑满上层的块，它的内容盒要在
-                    // 上层内容盒基础上再让出它自己的 padding/border。否则更近的子级会按上层内容盒
-                    // 排版——实测 .detail-cover 因此在部分 pass 按 383.33 而不是 351.33 算宽，
-                    // 16:9 高度多出 18px，整张详情卡可见地偏高。
-                    Box currentBox = Box.of(current);
-                    scaleWidth = Math.max(0, scaleWidth
-                            - currentBox.getBorderHorizontal() - currentBox.getPaddingHorizontal());
-                    hasUsableSize = true;
-                }
-                scaleWidth = clampScaleWidth(current, currentStyle, scaleWidth, containingWidth);
+                scaleWidth = resolveAncestorContentWidth(current, scaleWidth);
+                hasUsableSize = true;
             }
 
             if (hasUsableSize) nearestScaleWidth = scaleWidth;
         }
         return nearestScaleWidth;
+    }
+
+    private static double resolveAncestorContentWidth(Element current, double containingWidth) {
+        Style currentStyle = current.getRawComputedStyle();
+        Box currentBox = Box.of(current);
+        Double resolved = currentStyle.widthLength().resolve(containingWidth);
+        double scaleWidth;
+        if (resolved != null) {
+            double resolvedWidth = resolved;
+            if (currentStyle.isBorderBox()) {
+                resolvedWidth -= currentBox.getBorderHorizontal() + currentBox.getPaddingHorizontal();
+            }
+            scaleWidth = Math.max(0, resolvedWidth);
+        } else {
+            // width:auto 且这一层还没有可用的已用尺寸：它是撑满上层的块，它的内容盒要在
+            // 上层内容盒基础上再让出它自己的 margin/padding/border。
+            scaleWidth = Math.max(0, containingWidth
+                    - currentBox.getMarginHorizontal()
+                    - currentBox.getBorderHorizontal()
+                    - currentBox.getPaddingHorizontal());
+        }
+        return clampScaleWidth(current, currentStyle, scaleWidth, containingWidth);
     }
 
     /**
