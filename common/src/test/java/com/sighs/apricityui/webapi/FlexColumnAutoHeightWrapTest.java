@@ -2,7 +2,7 @@ package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.layout.Flex;
+
 import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.layout.LayoutCommit;
 import com.sighs.apricityui.layout.Position;
@@ -102,13 +102,13 @@ class FlexColumnAutoHeightWrapTest {
         document.commitPendingStyleRecalcForRender();
         document.commitRenderState();
 
-        Layout.DirectTextLayout wrappedLayout = Flex.computeDirectTextLayouts(column).get(0);
+        Layout.DirectTextLayout wrappedLayout = Layout.computeDirectTextLayouts(column).get(0);
         assertTrue(wrappedLayout.lines().size() >= 4,
                 "Direct text in 100px inner column must wrap across multiple lines, got " + wrappedLayout.lines().size());
         double expectedColumnHeight = 20.0d + wrappedLayout.lines().size() * 18.0d;
         assertEquals(expectedColumnHeight, Size.of(column).height(), 0.5d);
 
-        Layout.DirectTextLayout nowrapLayout = Flex.computeDirectTextLayouts(nowrapColumn).get(0);
+        Layout.DirectTextLayout nowrapLayout = Layout.computeDirectTextLayouts(nowrapColumn).get(0);
         assertEquals(1, nowrapLayout.lines().size());
         assertEquals(38.0d, Size.of(nowrapColumn).height(), 0.5d);
 

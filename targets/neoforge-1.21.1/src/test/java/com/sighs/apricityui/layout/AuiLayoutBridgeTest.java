@@ -54,7 +54,6 @@ class AuiLayoutBridgeTest {
         assertEquals(19, border.height(), 0.001);
     }
 
-    // Geometry recorded on f9a9ec95. These are migration checks, not browser expectations.
     @Test
     void fractionalOrderDoesNotReorderFlexItems() {
         Document document = TestDocumentFactory.createDocument();
@@ -67,11 +66,13 @@ class AuiLayoutBridgeTest {
     }
 
     @Test
-    void percentagePaddingWaitsForTheGridCellSize() {
+    void positionedGridDescendantResolvesPaddingAgainstItsGridArea() {
         Document document = TestDocumentFactory.createDocument();
         Element grid = append(document.body, "display:inline-grid;position:relative;grid-template:50px 20px / 50px 20px");
         Element cell = append(grid, "grid-area:2/2/2/2");
         Element absolute = append(cell, "position:absolute;top:0;left:0;grid-area:1/1/1/1;padding:100%");
+        Element margin = append(cell,
+                "position:absolute;top:0;left:0;grid-area:1/1/1/1;width:10px;height:10px;margin-left:10%");
         MeasurementScope.begin();
         try {
             var bounds = grid.getBoundingClientRect();
@@ -80,32 +81,50 @@ class AuiLayoutBridgeTest {
             var box = absolute.getBoundingClientRect();
             assertEquals(bounds.x, box.x, 0.001);
             assertEquals(bounds.y, box.y, 0.001);
-            assertEquals(40, box.width, 0.001);
-            assertEquals(40, box.height, 0.001);
+            assertEquals(100, box.width, 0.001);
+            assertEquals(100, box.height, 0.001);
+            assertEquals(bounds.x + 5, margin.getBoundingClientRect().x, 0.001);
+
+            grid.setInlineStyleProperty("grid-template-columns", "30px 20px");
+            var resizedGrid = grid.getBoundingClientRect();
+            assertEquals(50, resizedGrid.width, 0.001);
+            var resized = absolute.getBoundingClientRect();
+            assertEquals(60, resized.width, 0.001);
+            assertEquals(60, resized.height, 0.001);
+            assertEquals(resizedGrid.x + 3, margin.getBoundingClientRect().x, 0.001);
         } finally {
             MeasurementScope.end();
         }
     }
 
     @Test
-    void explicitSelfStretchKeepsTheContentHeight() {
+    void invalidSelfStretchFallsBackToAutomaticAlignment() {
         Document document = TestDocumentFactory.createDocument();
         Element grid = append(document.body, "display:grid;grid-template:80px / 100px;align-items:stretch");
         Element cell = append(grid, "align-self:self-stretch");
         append(cell, "height:26px");
-        assertEquals(26, cell.getBoundingClientRect().height, 0.001);
+        assertEquals(80, cell.getBoundingClientRect().height, 0.001);
         cell.setInlineStyleProperty("align-self", "auto");
         assertEquals(80, cell.getBoundingClientRect().height, 0.001);
     }
 
     @Test
-    void flexMinHeightPreservesSingleAxisOverflowSemantics() {
+    void invalidInsetFallsBackToAutomaticPositioning() {
+        Document document = TestDocumentFactory.createDocument();
+        Element element = append(document.body, "position:absolute;top:unsupported(1px);left:unsupported(1px)");
+        var inset = AuiLayoutBridge.toLayoutStyle(element).inset();
+        assertTrue(inset.top().isAuto());
+        assertTrue(inset.left().isAuto());
+    }
+
+    @Test
+    void flexMinHeightUsesVerticalOverflow() {
         Document document = TestDocumentFactory.createDocument();
         Element column = append(document.body, "display:flex;flex-direction:column;height:0;align-items:flex-start");
         Element item = append(column, "overflow-x:clip;overflow-y:hidden");
         append(item, "width:100px;height:100px");
         assertEquals(0, column.getBoundingClientRect().height, 0.001);
-        assertEquals(100, item.getBoundingClientRect().height, 0.001);
+        assertEquals(0, item.getBoundingClientRect().height, 0.001);
     }
 
     private static Element append(Element parent, String style) {
