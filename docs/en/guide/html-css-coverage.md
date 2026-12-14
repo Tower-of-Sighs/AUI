@@ -147,7 +147,8 @@ This subset uses zero cell spacing and separate borders. `border-spacing:0` can 
 
 - ✅ font-family (@font-face + fallback chain), font-size, line-height, text-indent, letter-spacing, the six white-space values, **word-break (normal/break-all/keep-all, with basic CJK detection)**, text-overflow:ellipsis, line-clamp, direction;
 - 🟡 font-weight (bolder/lighter map fixed to 700/300, not computed from the parent's weight); **font-style only honors oblique — italic does not trigger italics**; text-align's **justify is equivalent to start**; text-decoration only has underline/line-through; text-stroke supports the shorthand, px widths (including fractions), and color; text-shadow supports multiple layers, color/currentColor, px/em/rem/vw/vh lengths, and blur, with blur approximated by a 13-tap Gaussian kernel rather than pixel-identical browser rendering;
-- ❌ font shorthand, text-transform, overflow-wrap, word-spacing;
+- ✅ `overflow-wrap` (alias `word-wrap`) is inherited and defaults to `normal`. When soft wrapping is allowed, both `break-word` and `anywhere` can split a word too long to fit on a line. Only `anywhere` counts those extra breaks when calculating the `min-content` width. A `<textarea>` defaults to `break-word` and accepts CSS overrides.
+- ❌ font shorthand, text-transform, word-spacing.
 - Non-standard extensions: `selection-color` (selection color);
 - The default font size is fixed at **16px** (web semantics: font-size equals the rendered pixel size, and em/rem are based on 16px as well).
 

@@ -1,5 +1,7 @@
 package com.sighs.apricityui.init;
 
+import com.sighs.apricityui.layout.AuiLayoutBridge;
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.element.ContentEditable;
@@ -492,6 +494,7 @@ public class Element extends Node {
         String normalizedValue = value == null ? "" : value.trim();
         String normalizedPriority = priority == null ? "" : priority.trim().toLowerCase(Locale.ROOT);
         if (!normalizedPriority.isEmpty() && !"important".equals(normalizedPriority)) return;
+        if (!normalizedValue.isEmpty() && !CssString.isValidOverflowWrapDeclaration(property, normalizedValue)) return;
         // CSSOM setProperty 语义：移除该属性的全部声明后追加一条新声明（浏览器同款）。
         InlineStyleDeclaration.removeAll(inlineDeclarations, property);
         if (!normalizedValue.isEmpty()) {
@@ -627,7 +630,6 @@ public class Element extends Node {
                 this.value = value;
             }
             getRenderer().text.clear();
-            getRenderer().wrappedText.clear();
         }
         if (name.equals("id")) {
             if (oldId != null && !oldId.isBlank() && document != null && !oldId.equals(value)) {
@@ -665,7 +667,6 @@ public class Element extends Node {
                 this.value = null;
             }
             getRenderer().text.clear();
-            getRenderer().wrappedText.clear();
         }
         if (name.equals("id")) {
             if (oldId != null && !oldId.isBlank() && document != null) {
@@ -1063,7 +1064,6 @@ public class Element extends Node {
         if (!valueDirty || this.value == null) {
             this.value = normalized;
             getRenderer().text.clear();
-            getRenderer().wrappedText.clear();
         }
         invalidateStyle();
     }
@@ -1092,14 +1092,12 @@ public class Element extends Node {
             this.value = normalized;
             valueDirty = true;
             getRenderer().text.clear();
-            getRenderer().wrappedText.clear();
             invalidateStyle();
             return;
         }
         this.value = normalized;
         valueDirty = true;
         getRenderer().text.clear();
-        getRenderer().wrappedText.clear();
         invalidateStyle();
     }
 
@@ -1801,7 +1799,6 @@ public class Element extends Node {
         lastSyncedPseudoStyles = null;
         renderElement.computedStyle.clear();
         renderElement.text.clear();
-        renderElement.wrappedText.clear();
         layoutState.size.clear();
         layoutState.box.clear();
         layoutState.position.clear();
@@ -2398,7 +2395,6 @@ public class Element extends Node {
         value = restored == null ? "" : restored;
         valueDirty = false;
         getRenderer().text.clear();
-        getRenderer().wrappedText.clear();
         invalidateStyle();
     }
 
@@ -2980,7 +2976,6 @@ public class Element extends Node {
         renderElement.transform.clear();
         renderElement.opacity.clear();
         renderElement.text.clear();
-        renderElement.wrappedText.clear();
         layoutState.size.clear();
         layoutState.box.clear();
         layoutState.position.clear();
@@ -3224,7 +3219,7 @@ public class Element extends Node {
     }
 
     public List<String> resolveRenderedLines(Text text, double contentWidth, double contentHeight) {
-        Text.WrappedText wrapped = Text.wrap(this, text);
+        WrappedText wrapped = Text.wrap(this);
         List<String> lines = new ArrayList<>(wrapped.lines());
         if (lines.isEmpty()) return lines;
 
@@ -3255,7 +3250,7 @@ public class Element extends Node {
         String textOverflow = getComputedStyle().textOverflow;
         if (!Interaction.clipsOverflow(overflow)) return false;
         if (!"ellipsis".equalsIgnoreCase(textOverflow)) return false;
-        if (Text.allowsSoftWrap(text.whiteSpace)) return false;
+        if (AuiLayoutBridge.glyphs(this, text).whiteSpace.allowsSoftWrap()) return false;
         return true;
     }
 

@@ -1,5 +1,7 @@
 package com.sighs.apricityui.style;
 
+import com.sighs.apricityui.layout.AuiLayoutBridge;
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.layout.CssLength;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.parser.CssString;
@@ -72,22 +74,22 @@ class ProfileHotspotCacheTest {
         List<Consumer<Text>> changes = List.of(
                 t -> t.content = "different label", t -> t.fontSize = 18, t -> t.fontWeight = 700,
                 t -> t.oblique = true, t -> t.strokeWidth = 1, t -> t.fontFamily = "serif",
-                t -> t.whiteSpace = "pre", t -> t.wordBreak = "keep-all", t -> t.hyphenBreak = false,
+                t -> t.whiteSpace = "pre", t -> t.wordBreak = "keep-all", t -> t.overflowWrap = "anywhere", t -> t.hyphenBreak = false,
                 t -> t.direction = "rtl", t -> t.textIndent = 3, t -> t.letterSpacing = 1, t -> t.lineHeight = 24);
         for (Consumer<Text> change : changes) {
             Text text = sample();
-            Text.WrappedText before = Text.wrap(text, 80);
-            assertSame(before, Text.wrap(text, 80));
+            WrappedText before = AuiLayoutBridge.glyphs(null, text).wrap(80);
+            assertSame(before, AuiLayoutBridge.glyphs(null, text).wrap(80));
             change.accept(text);
-            Text.WrappedText after = Text.wrap(text, 80);
+            WrappedText after = AuiLayoutBridge.glyphs(null, text).wrap(80);
             assertNotSame(before, after);
-            assertSame(after, Text.wrap(text, 80));
-            assertNotSame(after, Text.wrap(text, 40));
+            assertSame(after, AuiLayoutBridge.glyphs(null, text).wrap(80));
+            assertNotSame(after, AuiLayoutBridge.glyphs(null, text).wrap(40));
         }
         Text text = sample();
-        Text.WrappedText before = Text.wrap(text, 80);
+        WrappedText before = AuiLayoutBridge.glyphs(null, text).wrap(80);
         Font.clear();
-        assertNotSame(before, Text.wrap(text, 80), "font reload must invalidate wrap memo");
+        assertNotSame(before, AuiLayoutBridge.glyphs(null, text).wrap(80), "font reload must invalidate wrap memo");
     }
 
     private static Text sample() {

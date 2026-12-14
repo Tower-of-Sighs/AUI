@@ -1,5 +1,7 @@
 package com.sighs.apricityui.element;
 
+import com.sighs.apricityui.layout.AuiLayoutBridge;
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
@@ -11,6 +13,7 @@ import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.event.Event;
+import com.sighs.apricityui.render.FontDrawer;
 import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.render.Rect;
@@ -29,6 +32,8 @@ public abstract class AbstractText extends Element {
     protected final Deque<TextState> undoStack = new ArrayDeque<>();
     protected int maxLength = 256;
     protected int cursor = 0;
+    // A soft wrap shares one UTF-16 offset between the preceding end and the next start.
+    private boolean caretAtLineStart;
     protected long lastBlinkTime = 0;
     protected String placeholder = "";
     protected String cachedValue = "";
@@ -127,6 +132,7 @@ public abstract class AbstractText extends Element {
         int parsed = Size.parse(maxLengthAttr);
         if (parsed > 0) maxLength = parsed;
 
+        value = singleLineValue(value);
         ensureValue();
         cursor = Math.min(cursor, value.length());
         selectionAnchor = cursor;
@@ -157,6 +163,7 @@ public abstract class AbstractText extends Element {
             return;
         }
 
+        if (name.equals("value") || name.equals("type")) value = singleLineValue(value);
         if (name.equals("value")) {
             ensureValue();
             cursor = Math.min(cursor, value.length());
@@ -165,6 +172,33 @@ public abstract class AbstractText extends Element {
             undoStack.clear();
             getRenderer().text.clear();
         }
+    }
+
+    // Preserve the raw value attribute for form resets. Only text-entry input types
+    // strip line breaks in their live value. Other controls keep their own rules.
+    private String singleLineValue(String raw) {
+        if (raw == null || supportsMultilineInput() || raw.indexOf('\r') < 0 && raw.indexOf('\n') < 0) return raw;
+        return switch (getType()) {
+            case "text", "search", "tel", "url", "email", "password", "number" -> normalizeInsertedText(raw);
+            default -> raw;
+        };
+    }
+
+    @Override
+    public void setValue(String value) {
+        caretAtLineStart = false;
+        super.setValue(singleLineValue(value));
+    }
+
+    @Override
+    public void setDefaultValue(String value) {
+        super.setDefaultValue(value);
+        this.value = singleLineValue(this.value);
+    }
+
+    @Override
+    protected void restoreFormValue(String restored) {
+        super.restoreFormValue(singleLineValue(restored));
     }
 
     protected void ensureValue() {
@@ -212,10 +246,20 @@ public abstract class AbstractText extends Element {
         int length = value.length();
         int safeStart = clamp(start, 0, length);
         int safeEnd = clamp(end, 0, length);
+        if (safeStart == safeEnd) {
+            safeStart = safeEnd = snapTextBoundary(value, safeStart, false);
+        } else {
+            boolean forward = safeStart < safeEnd;
+            int low = snapTextBoundary(value, Math.min(safeStart, safeEnd), false);
+            int high = snapTextBoundary(value, Math.max(safeStart, safeEnd), true);
+            safeStart = forward ? low : high;
+            safeEnd = forward ? high : low;
+        }
         selectionStart = safeStart;
         selectionEnd = safeEnd;
         selectionDirection = normalizeSelectionDirection(direction);
         selectionAnchor = "backward".equals(selectionDirection) ? safeEnd : safeStart;
+        caretAtLineStart = false;
         cursor = safeEnd;
         clampScroll();
     }
@@ -234,10 +278,14 @@ public abstract class AbstractText extends Element {
         if (!canEditText()) return;
         int safeStart = clamp(Math.min(start, end), 0, value.length());
         int safeEnd = clamp(Math.max(start, end), 0, value.length());
+        boolean collapsed = safeStart == safeEnd;
+        safeStart = snapTextBoundary(value, safeStart, false);
+        safeEnd = collapsed ? safeStart : snapTextBoundary(value, safeEnd, true);
         String normalized = normalizeInsertedText(replacement == null ? "" : replacement);
         if (!dispatchBeforeInputEvent("insertReplacementText", normalized)) return;
         pushUndoState();
         value = value.substring(0, safeStart) + normalized + value.substring(safeEnd);
+        caretAtLineStart = false;
         int nextStart = safeStart;
         int nextEnd = safeStart + normalized.length();
         if ("select".equalsIgnoreCase(selectionMode)) {
@@ -375,12 +423,13 @@ public abstract class AbstractText extends Element {
             return;
         }
         if (str.length() > allowed) {
-            str = str.substring(0, allowed);
+            str = str.substring(0, snapTextBoundary(str, allowed, false));
         }
 
         String before = value.substring(0, cursor);
         String after = value.substring(cursor);
         value = before + str + after;
+        caretAtLineStart = false;
         cursor += str.length();
         selectionAnchor = cursor;
         clearSelection();
@@ -396,28 +445,20 @@ public abstract class AbstractText extends Element {
         return str.replace("\r", "").replace("\n", "");
     }
 
+    private static int snapTextBoundary(String text, int offset, boolean forward) {
+        if (offset <= 0 || offset >= text.length() || !Character.isLowSurrogate(text.charAt(offset))
+                || !Character.isHighSurrogate(text.charAt(offset - 1))) return offset;
+        return forward ? offset + 1 : offset - 1;
+    }
+
     public void moveCursor(int offset) {
         moveCursor(offset, false);
     }
 
     public void moveCursor(int offset, boolean keepSelection) {
         ensureValue();
-        if (keepSelection && !hasSelection()) {
-            selectionAnchor = cursor;
-        }
-
-        cursor += offset;
-        cursor = clamp(cursor, 0, value.length());
-
-        if (keepSelection) {
-            selectionStart = selectionAnchor;
-            selectionEnd = cursor;
-            updateSelectionDirection();
-        } else {
-            selectionAnchor = cursor;
-            clearSelection();
-        }
-        clampScroll();
+        int target = clamp(cursor + offset, 0, value.length());
+        applyNavigationMove(snapTextBoundary(value, target, offset > 0), keepSelection, false);
     }
 
     /**
@@ -425,7 +466,7 @@ public abstract class AbstractText extends Element {
      */
     public void moveCursorToHome(boolean keepSelection) {
         ensureValue();
-        applyNavigationMove(lineStartIndex(), keepSelection);
+        applyNavigationMove(lineStartIndex(), keepSelection, true);
     }
 
     /**
@@ -433,7 +474,7 @@ public abstract class AbstractText extends Element {
      */
     public void moveCursorToEnd(boolean keepSelection) {
         ensureValue();
-        applyNavigationMove(lineEndIndex(), keepSelection);
+        applyNavigationMove(lineEndIndex(), keepSelection, false);
     }
 
     /**
@@ -444,21 +485,22 @@ public abstract class AbstractText extends Element {
         if (!supportsMultilineInput() || delta == 0) return;
         ensureValue();
 
-        Text.WrappedText wrapped = controlTextLayout().wrapped();
+        var layout = controlTextLayout();
+        WrappedText wrapped = layout.wrapped();
         List<String> lines = wrapped.lines();
         int[] starts = wrapped.starts();
         if (lines.isEmpty()) return;
 
-        int line = resolveNavigationLine(lines, starts, cursor);
+        int line = layout.lineAt(cursor, caretAtLineStart);
         int targetLine = clamp(line + delta, 0, lines.size() - 1);
         if (targetLine == line) return;
 
         int columnStart = starts[line];
         int column = clamp(cursor - columnStart, 0, lines.get(line).length());
-        double currentX = controlTextLayout().xAt(line, column);
+        double currentX = layout.align(line) + layout.xAt(line, column);
 
-        int best = controlTextLayout().advances().get(targetLine).offsetAt(currentX);
-        applyNavigationMove(starts[targetLine] + best, keepSelection);
+        int best = layout.advances().get(targetLine).offsetAt(currentX - layout.align(targetLine));
+        applyNavigationMove(starts[targetLine] + best, keepSelection, best == 0);
     }
 
     private String controlLayoutContent;
@@ -479,9 +521,8 @@ public abstract class AbstractText extends Element {
         }
         Text text = Text.of(this);
         double width = Box.of(this).innerSize().width();
-        Text.WrappedText wrapped = supportsMultilineInput()
-                ? Text.wrap(TextMetrics.cloneTextForSegment(text, content, Color.BLACK), width)
-                : new Text.WrappedText(List.of(content), new int[]{0}, Text.measureLine(text, content));
+        Text run = content.equals(text.content) ? text : controlTextRun(text, content);
+        WrappedText wrapped = AuiLayoutBridge.glyphs(this, run).wrapAtWidth(width);
         var advances = new ArrayList<TextFlowGeometry.Advances>(wrapped.lines().size());
         double[] alignment = new double[wrapped.lines().size()];
         for (int i = 0; i < wrapped.lines().size(); i++) {
@@ -496,10 +537,75 @@ public abstract class AbstractText extends Element {
         return controlTextLayout = new ControlTextLayout(content, wrapped, List.copyOf(advances), alignment);
     }
 
-    protected record ControlTextLayout(String content, Text.WrappedText wrapped,
+    /** A paint fragment or masked value must never replace the cached layout input. */
+    protected static Text controlTextRun(Text base, String content) {
+        Text run = TextMetrics.cloneTextForSegment(base, content, Color.BLACK);
+        run.textIndent = base.textIndent;
+        return run;
+    }
+
+    /** Selection, glyphs and caret use the same measured line origins and advances. */
+    protected final void drawMultilineText(PoseStack poseStack, Rect rect, boolean showCaret) {
+        var layout = controlTextLayout();
+        var wrapped = layout.wrapped();
+        Text paint = controlTextRun(Text.of(this), layout.content());
+        Position origin = rect.getContentPosition();
+        double baseX = origin.x - scrollLeft;
+        double baseY = origin.y - getScrollTop();
+        Color color = new Color(Text.getFontColor(this));
+        boolean selected = canSelectText() && hasSelection();
+        for (int line = 0; line < wrapped.lines().size(); line++) {
+            String content = wrapped.lines().get(line);
+            if (content.isEmpty()) continue;
+            double x = baseX + layout.align(line);
+            double y = baseY + line * paint.lineHeight;
+            int start = wrapped.starts()[line];
+            int lo = Math.max(0, selMin() - start);
+            int hi = Math.min(content.length(), selMax() - start);
+            if (!selected || lo >= hi) {
+                paint.content = content;
+                paint.color = color;
+                FontDrawer.drawFont(poseStack, paint, new Position(x, y));
+                continue;
+            }
+            lo = snapTextBoundary(content, lo, false);
+            hi = snapTextBoundary(content, hi, true);
+            double left = x + layout.xAt(line, lo);
+            double right = x + layout.xAt(line, hi);
+            Graph.drawFillRect(PoseMatrices.of(poseStack), (float) left, (float) y,
+                    (float) right, (float) (y + paint.lineHeight), Text.getSelectionColor(this));
+            if (lo > 0) {
+                paint.content = content.substring(0, lo);
+                paint.color = color;
+                FontDrawer.drawFont(poseStack, paint, new Position(x, y));
+            }
+            paint.content = content.substring(lo, hi);
+            paint.color = new Color("#FFFFFF");
+            FontDrawer.drawFont(poseStack, paint, new Position(left, y));
+            if (hi < content.length()) {
+                paint.content = content.substring(hi);
+                paint.color = color;
+                FontDrawer.drawFont(poseStack, paint, new Position(right, y));
+            }
+        }
+        if (!showCaret || !Element.isElementFocusing(this)) return;
+        int line = layout.lineAt(cursor, caretAtLineStart);
+        float x = (float) (baseX + layout.align(line) + layout.xAt(line, cursor - wrapped.starts()[line]));
+        float y = (float) (baseY + line * paint.lineHeight);
+        Graph.drawCursor(PoseMatrices.of(poseStack), x, y, (float) paint.lineHeight, color.getValue(), lastBlinkTime);
+    }
+
+    protected record ControlTextLayout(String content, WrappedText wrapped,
             List<TextFlowGeometry.Advances> advances, double[] alignment) {
         public double xAt(int line, int offset) { return advances.get(line).xAt(offset); }
         public double align(int line) { return alignment[line]; }
+        public int lineAt(int offset, boolean atLineStart) {
+            int line = 0;
+            while (line + 1 < wrapped.lines().size()
+                    && offset > wrapped.starts()[line] + wrapped.lines().get(line).length()) line++;
+            if (atLineStart && line + 1 < wrapped.lines().size() && offset == wrapped.starts()[line + 1]) line++;
+            return line;
+        }
     }
 
     @HideFromJS
@@ -508,41 +614,27 @@ public abstract class AbstractText extends Element {
         return new Size(wrapped.width(), wrapped.height(Text.of(this).lineHeight));
     }
 
-    private int resolveNavigationLine(List<String> lines, int[] starts, int index) {
-        int line = 0;
-        while (line < lines.size() - 1 && index > starts[line] + lines.get(line).length()) {
-            line++;
-        }
-        return line;
-    }
-
     private int lineStartIndex() {
         if (!supportsMultilineInput()) return 0;
-        Text.WrappedText wrapped = controlTextLayout().wrapped();
-        List<String> lines = wrapped.lines();
-        int[] starts = wrapped.starts();
-        if (lines.isEmpty()) return 0;
-        return starts[resolveNavigationLine(lines, starts, cursor)];
+        var layout = controlTextLayout();
+        return layout.wrapped().starts()[layout.lineAt(cursor, caretAtLineStart)];
     }
 
     private int lineEndIndex() {
-        ensureValue();
         if (!supportsMultilineInput()) return value.length();
-        Text.WrappedText wrapped = controlTextLayout().wrapped();
-        List<String> lines = wrapped.lines();
-        int[] starts = wrapped.starts();
-        if (lines.isEmpty()) return value.length();
-        int line = resolveNavigationLine(lines, starts, cursor);
-        return starts[line] + lines.get(line).length();
+        var layout = controlTextLayout();
+        int line = layout.lineAt(cursor, caretAtLineStart);
+        return layout.wrapped().starts()[line] + layout.wrapped().lines().get(line).length();
     }
 
-    private void applyNavigationMove(int target, boolean keepSelection) {
+    private void applyNavigationMove(int target, boolean keepSelection, boolean atLineStart) {
         ensureValue();
         target = clamp(target, 0, value.length());
         if (keepSelection && !hasSelection()) {
             selectionAnchor = cursor;
         }
         cursor = target;
+        caretAtLineStart = atLineStart;
         if (keepSelection) {
             selectionStart = selectionAnchor;
             selectionEnd = cursor;
@@ -599,10 +691,13 @@ public abstract class AbstractText extends Element {
         if (start < 0) start = 0;
         if (end > value.length()) end = value.length();
         if (start >= end) return;
+        start = snapTextBoundary(value, start, false);
+        end = snapTextBoundary(value, end, true);
 
         String before = value.substring(0, start);
         String after = value.substring(end);
         value = before + after;
+        caretAtLineStart = false;
         cursor = start;
         selectionAnchor = cursor;
         clearSelection();
@@ -619,6 +714,7 @@ public abstract class AbstractText extends Element {
         restoringUndo = true;
         try {
             value = state.value;
+            caretAtLineStart = false;
             cursor = clamp(state.cursor, 0, value.length());
             selectionStart = clamp(state.selectionStart, 0, value.length());
             selectionEnd = clamp(state.selectionEnd, 0, value.length());
@@ -668,15 +764,19 @@ public abstract class AbstractText extends Element {
     }
 
     protected void locateCursor(double mouseOffsetX, double mouseOffsetY) {
-        locateCursor(mouseOffsetX);
-    }
-
-    protected void locateCursor(double mouseOffsetX) {
         Box box = Box.of(this);
-        double contentStartX = box.getBorderLeft() + box.getPaddingLeft();
         var layout = controlTextLayout();
-        double relativeX = mouseOffsetX - contentStartX + scrollLeft - layout.align(0);
-        cursor = layout.advances().get(0).offsetAt(relativeX);
+        int line = 0;
+        if (supportsMultilineInput()) {
+            double lineHeight = Text.of(this).lineHeight;
+            if (lineHeight <= 0) lineHeight = Size.DEFAULT_LINE_HEIGHT;
+            double y = mouseOffsetY - box.getBorderTop() - box.getPaddingTop() + getScrollTop();
+            line = clamp((int) Math.floor(y / lineHeight), 0, layout.wrapped().lines().size() - 1);
+        }
+        double x = mouseOffsetX - box.getBorderLeft() - box.getPaddingLeft() + scrollLeft - layout.align(line);
+        int offset = layout.wrapped().starts()[line] + layout.advances().get(line).offsetAt(x);
+        cursor = snapTextBoundary(value, offset, false);
+        caretAtLineStart = cursor == layout.wrapped().starts()[line];
         clampScroll();
     }
 
@@ -699,25 +799,32 @@ public abstract class AbstractText extends Element {
     }
 
     protected void clampScroll() {
-        String text = getRenderText();
-        if (cursor > text.length()) cursor = text.length();
-        if (cursor < 0) cursor = 0;
-
         var layout = controlTextLayout();
-        double cursorX = layout.xAt(0, cursor);
-        this.scrollWidth = layout.wrapped().width();
-        double visibleWidth = Math.max(0, Box.of(this).innerSize().width());
-        double maxScrollLeft = Math.max(0, scrollWidth - visibleWidth);
+        var wrapped = layout.wrapped();
+        cursor = snapTextBoundary(value, clamp(cursor, 0, layout.content().length()), false);
+        int line = layout.lineAt(cursor, caretAtLineStart);
+        double cursorX = layout.align(line) + layout.xAt(line, cursor - wrapped.starts()[line]);
+        Size visibleSize = Box.of(this).innerSize();
+        double visibleWidth = Math.max(0, visibleSize.width());
+        scrollWidth = wrapped.width();
         double desiredScrollLeft = scrollLeft;
-
         if (cursorX < desiredScrollLeft) desiredScrollLeft = cursorX;
         else if (cursorX > desiredScrollLeft + visibleWidth) desiredScrollLeft = cursorX - visibleWidth + 2;
+        setTextScrollLeftImmediate(desiredScrollLeft);
 
-        // Native text controls keep their internal scroll position synchronous.
-        // Do not route caret visibility through the page scroll model's easing
-        // and overscroll, which causes a one-frame horizontal jump on mousedown.
-        setTextScrollLeftImmediate(Math.max(0, Math.min(maxScrollLeft, desiredScrollLeft)));
-        this.addDirtyFlags(Drawer.REPAINT);
+        if (supportsMultilineInput()) {
+            double lineHeight = Text.of(this).lineHeight;
+            double cursorY = line * lineHeight;
+            double visibleHeight = Math.max(0, visibleSize.height());
+            scrollHeight = wrapped.height(lineHeight);
+            double desiredScrollTop = scrollTop;
+            if (cursorY < desiredScrollTop) desiredScrollTop = cursorY;
+            else if (cursorY + lineHeight > desiredScrollTop + visibleHeight) {
+                desiredScrollTop = cursorY + lineHeight - visibleHeight + 2;
+            }
+            setTextScrollTopImmediate(desiredScrollTop);
+        }
+        addDirtyFlags(Drawer.REPAINT);
     }
 
     protected final void setTextScrollLeftImmediate(double value) {
@@ -749,8 +856,8 @@ public abstract class AbstractText extends Element {
         if (min >= max) return;
 
         Position contentPos = rectRenderer.getContentPosition();
-        double alignX = resolveTextAlignX(renderText);
         var layout = controlTextLayout();
+        double alignX = layout.align(0);
         double startX = alignX + layout.xAt(0, min) - scrollLeft;
         double endX = alignX + layout.xAt(0, max) - scrollLeft;
 
@@ -766,21 +873,6 @@ public abstract class AbstractText extends Element {
         double cursorXOffset = controlTextLayout().xAt(0, Math.min(cursor, renderText.length()));
         float renderX = (float) (drawX + cursorXOffset);
         Graph.drawCursor(PoseMatrices.of(poseStack), renderX, drawY, lineHeight, Text.getFontColor(this), this.lastBlinkTime);
-    }
-
-    protected List<String> splitLines(String text) {
-        return new ArrayList<>(List.of(text.split("\n", -1)));
-    }
-
-    protected int[] buildLineStarts(List<String> lines) {
-        int[] starts = new int[lines.size()];
-        int offset = 0;
-        for (int i = 0; i < lines.size(); i++) {
-            starts[i] = offset;
-            offset += lines.get(i).length();
-            if (i < lines.size() - 1) offset++;
-        }
-        return starts;
     }
 
     protected int clamp(int value, int min, int max) {

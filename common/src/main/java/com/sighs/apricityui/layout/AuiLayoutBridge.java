@@ -36,6 +36,7 @@ import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.style.ScrollbarStyle;
 import com.sighs.apricityui.style.Text;
+import com.sighs.apricityui.resource.Font;
 import com.sighs.apricityui.util.TextMetrics;
 import java.util.*;
 
@@ -84,7 +85,7 @@ public final class AuiLayoutBridge {
             var tree = bridge.tree;
             id = tree.createNode(element);
             tree.bind(id, this);
-            tree.setInlineContentProvider(id, e -> new Glyphs(e, Text.of(e)));
+            tree.setInlineContentProvider(id, e -> glyphs(e, Text.of(e)));
             if (element instanceof Img) {
                 tree.setMeasureCallback(id, (e, input) -> {
                     Size size = ((Img) e).getIntrinsicSize();
@@ -162,13 +163,6 @@ public final class AuiLayoutBridge {
         public double gutter(boolean horizontal) { return ScrollLayout.gutter(element, horizontal); }
         public long layoutVersion() { return element.getLayout().layoutDependency(); }
         public long textVersion() { return element.getLayout().textDependency(); }
-        public com.sighs.apricitylayout.api.geometry.Size measureText() {
-            Text text = Text.of(element);
-            Size result = Text.measureSize(element, text);
-            if (element instanceof AbstractText control && !control.isMultiline() && usesNormalLineHeight(element))
-                result = new Size(result.width(), Math.round(Text.calculateLineHeight(text.fontSize, "normal")));
-            return result.core();
-        }
         public void publishSize(com.sighs.apricitylayout.api.geometry.Size value) {
             var state = element.getLayout();
             state.size.value = Size.view(value);
@@ -182,11 +176,35 @@ public final class AuiLayoutBridge {
     }
 
     static Text text(InlineContent content) { return ((Glyphs) content).current(); }
+
+    /** Supply resolved font metrics and CSS values without requesting another layout. */
+    public static InlineContent glyphs(Element element, Text text) {
+        boolean single = element instanceof AbstractText control && !control.isMultiline();
+        // Single-line controls preserve every space as a caret position, even at either edge.
+        var mode = single ? InlineContent.WhiteSpace.PRE : keyword(text.whiteSpace, InlineContent.WhiteSpace.NORMAL);
+        double height = single && usesNormalLineHeight(element)
+                ? Math.round(Text.calculateLineHeight(text.fontSize, "normal")) : text.lineHeight;
+        if (!(text.glyphs instanceof Glyphs cached) || cached.element != element
+                || cached.lineHeight != height || cached.whiteSpace != mode) {
+            text.glyphs = new Glyphs(element, text, height, mode);
+        }
+        InlineContent glyphs = text.glyphs;
+        glyphs.content = text.content == null ? "" : text.content;
+        glyphs.metricsVersion = Font.getMetricsRevision() * 31 + text.styleStamp(false);
+        glyphs.wordBreak = keyword(text.wordBreak, InlineContent.WordBreak.NORMAL);
+        glyphs.overflowWrap = keyword(text.overflowWrap, InlineContent.OverflowWrap.NORMAL);
+        glyphs.hyphenBreak = text.hyphenBreak;
+        glyphs.textIndent = text.textIndent;
+        glyphs.lineClamp = Text.resolveLineClamp(element);
+        glyphs.preserveTrailingLine = element instanceof AbstractText && !single;
+        return glyphs;
+    }
+
     private static final class Glyphs extends InlineContent {
         final Element element;
         final Text text;
-        Glyphs(Element element, Text text) {
-            super(text.content, text.lineHeight, keyword(text.whiteSpace, WhiteSpace.NORMAL));
+        Glyphs(Element element, Text text, double height, WhiteSpace mode) {
+            super(text.content, height, mode);
             this.element = element;
             this.text = text;
         }
@@ -199,19 +217,9 @@ public final class AuiLayoutBridge {
         @Override public double baseline() { return Text.baselineOffset(current()); }
         @Override public double renderedBaseline() { return Text.renderedBaselineOffset(current()); }
         @Override public double alignedX(double space, double width) { return TextMetrics.computeAlignedX(current(), space, width, false); }
-        @Override public double minWidth() { return Text.minContentWidth(current()); }
-        @Override public double minimum(String s, int start) { return Text.minimumFirstLineWidth(current(), s, start); }
-        @Override public LineBreak first(String s, int start, double available) {
-            var line = Text.firstLine(current(), s, start, available);
-            return new LineBreak(line.end(), line.next());
-        }
-        @Override public WrappedText wrap(double width) {
-            var wrapped = Text.wrap(current(), width);
-            return new WrappedText(wrapped.lines(), wrapped.starts(), wrapped.width());
-        }
         @Override public InlineContent direct(String value) {
             Text run = Layout.directText(element, value);
-            return run == null ? null : new Glyphs(element, run);
+            return run == null ? null : glyphs(element, run);
         }
         @Override public InlineContent run(String value) {
             Text run = new Text();
@@ -219,7 +227,7 @@ public final class AuiLayoutBridge {
             run.color = text.color;
             run.strokeColor = text.strokeColor;
             run.content = TextTransform.apply(value, element);
-            return new Glyphs(element, run);
+            return glyphs(element, run);
         }
     }
 

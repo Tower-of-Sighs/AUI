@@ -256,7 +256,7 @@ class GridLayoutTest {
         Element g = grid("width:200px;grid-template-columns:fit-content(60px) 1fr;font-size:12px;justify-content:start");
         Element a = item(g, ""); a.setTextContent("alpha beta gamma delta");
         Element b = item(g, "height:10px");
-        double minimum = Text.minContentWidth(Text.of(a)), cap = minimum + 10;
+        double minimum = AuiLayoutBridge.glyphs(a, Text.of(a)).minWidth(), cap = minimum + 10;
         g.getStyle().setProperty("grid-template-columns", "fit-content(" + cap + "px) 1fr");
         g.document.flushPendingStyleUpdates();
         assertEquals(cap, Position.getOffset(b).x, .001);

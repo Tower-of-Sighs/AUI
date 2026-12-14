@@ -655,14 +655,12 @@ class DomSemanticsTest {
         document.body.appendChild(host);
 
         host.getRenderer().text.set(new Text());
-        host.getRenderer().wrappedText.set(new Text.WrappedTextCache(1, 2, 3, 4L, new Text.WrappedText(List.of("a"), new int[]{0}, 1)));
         host.getLayout().size.set(new Size(10, 10));
 
         textNode.setTextContent("alphabet");
 
         assertNull(host.getLayout().size.get());
         assertNull(host.getRenderer().text.get());
-        assertNull(host.getRenderer().wrappedText.get());
         assertTrue(document.getDirtyElements().contains(host));
     }
 

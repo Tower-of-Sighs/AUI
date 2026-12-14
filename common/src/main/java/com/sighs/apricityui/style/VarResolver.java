@@ -34,6 +34,10 @@ public final class VarResolver {
                 String value = (String) field.get(style);
                 if (value == null || !value.contains("var(")) continue;
                 String resolved = resolveVarInValue(style, value, context, 0);
+                if ("overflowWrap".equals(field.getName())) {
+                    String parsed = CssString.parseOverflowWrap(resolved);
+                    resolved = parsed == null ? "unset" : parsed;
+                }
                 if (resolved.startsWith(ShorthandParser.PENDING_BACKGROUND)) {
                     String background = resolved.substring(ShorthandParser.PENDING_BACKGROUND.length(), resolved.length() - 1);
                     Style probe = new Style();

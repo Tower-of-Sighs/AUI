@@ -1,5 +1,6 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.behavior.SelectionUnits;
 import com.sighs.apricityui.init.Document;
@@ -201,7 +202,7 @@ class TextSelectionRenderEdgeTest {
             Text text = Text.of(div);
             double contentWidth = Box.of(div).innerSize().width();
             double contentHeight = Box.of(div).innerSize().height();
-            Text.WrappedText wrapped = Text.wrapCached(div, text);
+            WrappedText wrapped = Text.wrap(div);
             List<String> rendered = div.resolveRenderedLines(text, contentWidth, contentHeight);
             assertTrue(wrapped.lines().size() > 2,
                     "precondition: text must wrap beyond 2 lines, got " + wrapped.lines().size());
@@ -249,7 +250,7 @@ class TextSelectionRenderEdgeTest {
             Text text = Text.of(div);
             double contentWidth = Box.of(div).innerSize().width();
             double contentHeight = Box.of(div).innerSize().height();
-            Text.WrappedText wrapped = Text.wrapCached(div, text);
+            WrappedText wrapped = Text.wrap(div);
             List<String> rendered = div.resolveRenderedLines(text, contentWidth, contentHeight);
             assertEquals(1, wrapped.lines().size(), "precondition: nowrap must keep a single wrapped line");
             assertEquals(1, rendered.size());

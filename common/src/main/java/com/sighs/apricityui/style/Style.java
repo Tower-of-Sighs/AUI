@@ -10,6 +10,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.AbstractMap;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -21,17 +22,20 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.layout.CssLength;
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.parser.CSS;
+import com.sighs.apricityui.parser.CssString;
 import com.sighs.apricityui.parser.HTML;
 
 public class Style extends AbstractMap<String, String> implements Cloneable {
     public static final Style DEFAULT = new Style();
+    static final String MULTILINE_OVERFLOW_WRAP = "break-word";
     static final Set<String> INHERITED_PROPERTIES = Set.of(
             "color", "selection-color", "font-size", "font-family", "font-weight", "font-style",
             "line-height", "direction", "letter-spacing", "text-align", "text-indent", "text-transform",
-            "white-space", "word-break", "cursor", "visibility", "accent-color", "text-stroke", "text-shadow",
+            "white-space", "word-break", "overflow-wrap", "cursor", "visibility", "accent-color", "text-stroke", "text-shadow",
             "dynamic-range-limit", "image-rendering",
             "fill", "fill-opacity", "fill-rule", "stroke", "stroke-opacity", "stroke-width",
             "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset", "stroke-miterlimit"
@@ -46,12 +50,12 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
     private static final Set<String> TEXT_PROPS = Set.of(
             "color", "font-size", "font-family", "font-weight", "font-style", "text-stroke", "text-decoration", "line-height",
             "direction", "letter-spacing", "text-align", "vertical-align", "text-indent", "text-transform", "white-space", "word-break", "text-overflow",
-            "line-clamp", "text-shadow"
+            "overflow-wrap", "line-clamp", "text-shadow"
     );
     private static final Set<String> TEXT_PROPS_WITHOUT_COLOR = Set.of(
             "font-size", "font-family", "font-weight", "font-style", "text-stroke", "text-decoration", "line-height",
             "direction", "letter-spacing", "text-align", "vertical-align", "text-indent", "text-transform", "white-space", "word-break", "text-overflow",
-            "line-clamp", "text-shadow"
+            "overflow-wrap", "line-clamp", "text-shadow"
     );
     /**
      * Shorthand properties that {@link #update} expands into several longhands.
@@ -219,6 +223,7 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
     public String textTransform = "unset";
     public String whiteSpace = "unset";
     public String wordBreak = "unset";
+    public String overflowWrap = "unset";
     public String textOverflow = "clip";
     public String lineClamp = "none";
     public String flexDirection = "row";
@@ -310,7 +315,9 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
     }
 
     public static String[] getSupportedPropertyNames() {
-        return STYLE_FIELD_CSS_NAMES.clone();
+        String[] names = Arrays.copyOf(STYLE_FIELD_CSS_NAMES, STYLE_FIELD_CSS_NAMES.length + 1);
+        names[STYLE_FIELD_CSS_NAMES.length] = "word-wrap";
+        return names;
     }
 
     public static Style createInlineDeclarationStyle() {
@@ -366,6 +373,10 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
         }
         String cache = STYLE_NAME.get(input);
         if (cache != null) return cache;
+        if ("wordWrap".equals(input) || "word-wrap".equalsIgnoreCase(input) || "overflow-wrap".equalsIgnoreCase(input)) {
+            STYLE_NAME.put(input, "overflowWrap");
+            return "overflowWrap";
+        }
 
         StringBuilder result = new StringBuilder();
         boolean nextUpperCase = false;
@@ -620,6 +631,14 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
         }
         if ("-webkit-appearance".equalsIgnoreCase(name)) name = "appearance";
         String cssName = InlineStyleDeclaration.normalizeProperty(name);
+        if ("overflow-wrap".equals(cssName)) {
+            if (value.contains("var(")) overflowWrap = value;
+            else {
+                String parsed = CssString.parseOverflowWrap(value);
+                if (parsed != null) overflowWrap = parsed;
+            }
+            return;
+        }
         if (!ShorthandParser.isValidGridDeclaration(cssName, value)) return;
         if (!ShorthandParser.isValidFlexDeclaration(cssName, value)) return;
         if (pendingShorthands != null) pendingShorthands.remove(cssName);
@@ -743,6 +762,11 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
         return useSvgViewportTransform && "none".equals(transform);
     }
 
+    static boolean multilineText(Element element) {
+        return element instanceof AbstractText control ? control.isMultiline()
+                : element != null && "TEXTAREA".equalsIgnoreCase(element.tagName);
+    }
+
     public void applyUserAgentDefaults(Element element) {
         display = defaultDisplayFor(element);
         if (element != null && ("TD".equalsIgnoreCase(element.tagName) || "TH".equalsIgnoreCase(element.tagName))) {
@@ -755,8 +779,9 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
         if (element != null && "PRE".equalsIgnoreCase(element.tagName)) {
             whiteSpace = "pre";
         }
-        if (element != null && "TEXTAREA".equalsIgnoreCase(element.tagName)) {
+        if (multilineText(element)) {
             whiteSpace = "pre-wrap";
+            overflowWrap = MULTILINE_OVERFLOW_WRAP;
         }
         if (element != null && "BUTTON".equalsIgnoreCase(element.tagName)) {
             // HTML's user-agent stylesheet centers button labels unless author CSS overrides it.

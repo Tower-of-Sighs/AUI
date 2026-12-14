@@ -1,5 +1,6 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.style.Text;
@@ -22,17 +23,14 @@ public final class NormalFlow {
         return input.bridge.tree.textRuns(input.id).stream()
                 .map(run -> new TextRunLayout(run.node() == null ? null : (TextNode) run.node().source(),
                         input.bridge.tree.getOwner(run.owner()), AuiLayoutBridge.text(run.text()), run.x(), run.y(),
-                        run.lines(), run.maxWidth(), run.lastLineWidth(), run.startedOnNewLine(), run.sourceStart()))
+                        run.wrapped(), run.lastLineWidth()))
                 .toList();
     }
 
-    public record TextRunLayout(TextNode node, Element owner, Text text, double x, double y, List<String> lines,
-                                double maxWidth, double lastLineWidth, boolean startedOnNewLine, int sourceStart) {
-        public TextRunLayout(TextNode node, Element owner, Text text, double x, double y, List<String> lines,
-                             double maxWidth, double lastLineWidth, boolean startedOnNewLine) {
-            this(node, owner, text, x, y, lines, maxWidth, lastLineWidth, startedOnNewLine, 0);
-        }
-
-        public int lineCount() { return lines.size(); }
+    public record TextRunLayout(TextNode node, Element owner, Text text, double x, double y,
+                                WrappedText wrapped, double lastLineWidth) {
+        public List<String> lines() { return wrapped.lines(); }
+        public int lineCount() { return wrapped.lines().size(); }
+        public double maxWidth() { return wrapped.width(); }
     }
 }

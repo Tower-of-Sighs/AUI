@@ -92,7 +92,7 @@ class TableLayoutTest {
         assertTrue(height > 30);
         assertEquals(height, Size.of(a).height(), .01);
         assertEquals(height, Size.of(b).height(), .01);
-        var lines = Text.wrap(a, Text.of(a));
+        var lines = Text.wrap(a);
         assertTrue(lines.lines().size() > 1);
         assertEquals(lines.height(20) + 10, Size.naturalAtContentWidth(a, Size.of(a).width() - 10).height(), .01);
         assertEquals(0, NormalFlow.computeTextRuns(a).get(0).y(), .01);
