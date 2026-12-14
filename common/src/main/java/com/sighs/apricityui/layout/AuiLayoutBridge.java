@@ -231,8 +231,6 @@ public final class AuiLayoutBridge {
     }
     public static Display display(String raw) { return keyword(raw, Display.BLOCK); }
     static Alignment alignment(String raw) {
-        // A specified self-stretch kept its intrinsic size in AUI. AUTO would inherit stretch.
-        if ("self-stretch".equalsIgnoreCase(raw)) return Alignment.START;
         return keyword(raw, Alignment.AUTO);
     }
     private static GridStyle.AutoFlow autoFlow(String raw) {
@@ -253,24 +251,42 @@ public final class AuiLayoutBridge {
         try { return Integer.parseInt(raw.trim()); }
         catch (NumberFormatException invalid) { return 0; }
     }
-    private static Length inset(String raw) {
-        if (raw == null || raw.isBlank() || "auto".equalsIgnoreCase(raw) || "unset".equalsIgnoreCase(raw))
-            return Length.auto();
-        // A specified, unsupported function still disables the static-position fallback.
+    private static Length margin(String raw) {
+        return "auto".equalsIgnoreCase(raw) ? Length.auto() : edgeLength(raw);
+    }
+
+    private static Length edgeLength(String raw) {
         Length value = length(raw);
         return value.isAuto() ? Length.px(0) : value;
     }
-    private static Length margin(Box box, String side, double pixels) {
-        return box.isMarginAuto(side) ? Length.auto() : Length.px(pixels);
+
+    private static Length padding(String raw) {
+        Length value = edgeLength(raw);
+        return value.pixels() ? Length.px(Math.max(0, value.number())) : Length.max(Length.px(0), value);
     }
-    private static LayoutStyle.BoxEdges boxEdges(Box box) {
+
+    private static LayoutStyle.BoxEdges boxEdges(Element element) {
+        Style style = element.getComputedStyle();
+        Box box = Box.of(element);
         return new LayoutStyle.BoxEdges(
-                new Edges(margin(box, "top", box.getMarginTop()), margin(box, "right", box.getMarginRight()),
-                        margin(box, "bottom", box.getMarginBottom()), margin(box, "left", box.getMarginLeft())),
-                new Edges(Length.px(box.getPaddingTop()), Length.px(box.getPaddingRight()),
-                        Length.px(box.getPaddingBottom()), Length.px(box.getPaddingLeft())),
+                new Edges(margin(style.marginTop), margin(style.marginRight),
+                        margin(style.marginBottom), margin(style.marginLeft)),
+                new Edges(padding(style.paddingTop), padding(style.paddingRight),
+                        padding(style.paddingBottom), padding(style.paddingLeft)),
                 new Borders(new Edges(Length.px(box.getBorderTop()), Length.px(box.getBorderRight()),
                         Length.px(box.getBorderBottom()), Length.px(box.getBorderLeft()))));
+    }
+
+    private static boolean hasGridContainingBlock(Element element, Style style) {
+        if (!"absolute".equalsIgnoreCase(style.position)) return false;
+        for (Element ancestor = element.parentElement; ancestor != null; ancestor = ancestor.parentElement) {
+            Style ancestorStyle = ancestor.getComputedStyle();
+            String position = ancestorStyle.position;
+            if (position == null || position.isBlank() || "static".equalsIgnoreCase(position)
+                    || "unset".equalsIgnoreCase(position)) continue;
+            return ancestorStyle.isGridDisplay();
+        }
+        return false;
     }
     static LayoutStyle toLayoutStyle(Element element) {
         Style s = element.getComputedStyle();
@@ -284,22 +300,23 @@ public final class AuiLayoutBridge {
                 .minWidth(s.minWidthLength().toLength()).minHeight(s.minHeightLength().toLength())
                 .maxWidth(s.maxWidthLength().toLength()).maxHeight(s.maxHeightLength().toLength())
                 .boxSizing(s.isBorderBox() ? BoxSizing.BORDER_BOX : BoxSizing.CONTENT_BOX)
-                .boxEdges(() -> boxEdges(Box.of(element)))
-                .inset(new Insets(inset(s.top), inset(s.right), inset(s.bottom), inset(s.left)))
+                .boxEdges(() -> boxEdges(element))
+                .inset(new Insets(length(s.top), length(s.right), length(s.bottom), length(s.left)))
                 .aspectRatio(CssLength.parseAspectRatio(s.aspectRatio))
                 .alignToBaseline(s.verticalAlign == null || s.verticalAlign.isBlank()
                         || "unset".equalsIgnoreCase(s.verticalAlign) || "baseline".equalsIgnoreCase(s.verticalAlign))
                 .alignContent(alignment(s.alignContent)).alignItems(alignment(s.alignItems)).alignSelf(alignment(s.alignSelf))
                 .justifyContent(alignment(s.justifyContent)).justifyItems(alignment(s.justifyItems)).justifySelf(alignment(s.justifySelf))
-                .automaticMinHeight(s.overflow == null || s.overflow.isBlank()
-                        || "unset".equalsIgnoreCase(s.overflow) || "visible".equalsIgnoreCase(s.overflow))
                 .contentBasis("content".equals(s.flexBasis))
                 .flex(FlexStyle.builder().direction(keyword(s.flexDirection, FlexStyle.Direction.ROW))
                         .wrap(keyword(s.flexWrap, FlexStyle.Wrap.NOWRAP)).rowGap(rowGap).columnGap(columnGap)
                         .basis(s.flexBasisLength().toLength()).grow(number(s.flexGrow, 0)).shrink(number(s.flexShrink, 1))
                         .order(order(s.order)).build());
-        if (s.isGridDisplay() || element.parentElement != null && element.parentElement.getComputedStyle().isGridDisplay())
-            builder.template(new GridSyntax(s)).gridAutoFlow(autoFlow(s.gridAutoFlow))
+        boolean gridParticipant = s.isGridDisplay()
+                || element.parentElement != null && element.parentElement.getComputedStyle().isGridDisplay();
+        if (gridParticipant || hasGridContainingBlock(element, s)) builder.template(new GridSyntax(s));
+        if (gridParticipant)
+            builder.gridAutoFlow(autoFlow(s.gridAutoFlow))
                     .grid(GridStyle.builder().rowGap(rowGap).columnGap(columnGap).build());
         if ("table-cell".equals(s.display))
             builder.table(new TableStyle(TableStyle.Layout.AUTO, span(element, "colspan", 1000), span(element, "rowspan", 65534)));

@@ -39,7 +39,7 @@ spotless {
         lineEndings = LineEnding.PRESERVE
         if (isAggregateBuild) {
             target 'common/src/*/java/**/*.java', 'targets/*/src/*/java/**/*.java'
-            targetExclude '**/src/generated/**'
+            targetExclude '**/src/generated/**', 'targets/apricitylayout/**'
         } else {
             target fileTree('src') { include '*/java/**/*.java'; exclude 'generated/**' }
         }

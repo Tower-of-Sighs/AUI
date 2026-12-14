@@ -2,6 +2,8 @@ name: Verify Common Changes
 
 on:
   push:
+    branches:
+      - snow
     paths:
       - 'common/**'
       - 'build.gradle'
