@@ -203,20 +203,24 @@ public class Element extends Node {
         REGISTRY.put(tagName.toUpperCase(Locale.ROOT), creator);
     }
 
+    static Element createDetached(Document document, String tagName) {
+        BiFunction<Document, String, ? extends Element> creator = REGISTRY.get(tagName);
+        return creator == null ? new Element(document, tagName) : creator.apply(document, tagName);
+    }
+
     // 只发生在解析html的时候，元素创建的时候，将基础元素用对应类的元素替代
     public static Element init(Element origin) {
-        if (!origin.getClass().equals(Element.class)) {
+        boolean needsContentEditableUpgrade = hasContentEditableAttribute(origin)
+                && !(origin instanceof RichText)
+                && !(origin instanceof ContentEditable);
+        if (!needsContentEditableUpgrade && !origin.getClass().equals(Element.class)) {
             origin.runInitFromDomOnce(origin);
             return origin;
         }
 
-        BiFunction<Document, String, ? extends Element> creator = REGISTRY.get(origin.tagName);
-        if (hasContentEditableAttribute(origin)) {
-            // 浏器语义:contenteditable 是编辑容器标记,优先于标签注册类。
-            // 即使该标签在 REGISTRY 注册了普通类(DIV->Div),contenteditable 也必须升级
-            // 为编辑容器(RichText/ContentEditable),否则点击/光标/输入/选区链路全部失效。
-            creator = isPlainTextOnly(origin) ? ContentEditable::new : RichText::new;
-        }
+        BiFunction<Document, String, ? extends Element> creator = needsContentEditableUpgrade
+                ? (isPlainTextOnly(origin) ? ContentEditable::new : RichText::new)
+                : REGISTRY.get(origin.tagName);
         if (creator != null) {
             Element element = creator.apply(origin.document, origin.tagName);
             element.id = origin.id;
