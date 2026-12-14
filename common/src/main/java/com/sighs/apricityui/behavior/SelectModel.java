@@ -137,7 +137,6 @@ public final class SelectModel {
 
     public static void invalidateSelectPresentation(Element select) {
         select.getRenderer().text.clear();
-        select.getRenderer().wrappedText.clear();
         select.invalidateStyle();
     }
 }

@@ -1,5 +1,6 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
@@ -215,7 +216,7 @@ class LayoutPositionTest {
         text.content = "alpha-beta";
 
         double wrapWidth = Text.measureLine(text, "alpha-") + 0.1;
-        Text.WrappedText wrapped = Text.wrap(text, wrapWidth);
+        WrappedText wrapped = AuiLayoutBridge.glyphs(null, text).wrap(wrapWidth);
 
         assertEquals(List.of("alpha-", "beta"), wrapped.lines());
     }
@@ -236,7 +237,6 @@ class LayoutPositionTest {
         document.invalidateFontMetrics();
 
         assertNull(label.getRenderer().text.get());
-        assertNull(label.getRenderer().wrappedText.get());
         assertNull(label.getLayout().size.get());
         assertTrue(document.hasPendingRenderState());
     }

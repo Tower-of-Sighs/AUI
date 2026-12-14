@@ -1,9 +1,10 @@
 package com.sighs.apricityui.style;
 
+import com.sighs.apricityui.parser.CssString;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -77,9 +78,11 @@ public final class InlineStyleDeclaration {
         if (colon < 0) return;
         String property = normalizeProperty(raw.substring(0, colon));
         String value = raw.substring(colon + 1).trim();
+        String bareValue = valueWithoutPriority(value);
         if (!property.isBlank() && !value.isBlank()
-                && ShorthandParser.isValidGridDeclaration(property, valueWithoutPriority(value))
-                && ShorthandParser.isValidFlexDeclaration(property, valueWithoutPriority(value))) {
+                && ShorthandParser.isValidGridDeclaration(property, bareValue)
+                && ShorthandParser.isValidFlexDeclaration(property, bareValue)
+                && CssString.isValidOverflowWrapDeclaration(property, bareValue)) {
             entries.add(new Entry(property, value));
         }
     }
@@ -133,7 +136,7 @@ public final class InlineStyleDeclaration {
         String cached = NORMALIZE_CACHE.get(property);
         if (cached != null) return cached;
         String normalized = property.trim();
-        String result = normalized.startsWith("--") ? normalized : camelToKebab(normalized).toLowerCase(Locale.ROOT);
+        String result = CssString.normalizePropertyName(normalized.indexOf('-') < 0 ? camelToKebab(normalized) : normalized);
         if (NORMALIZE_CACHE.size() < NORMALIZE_CACHE_LIMIT) {
             NORMALIZE_CACHE.putIfAbsent(property, result);
         }

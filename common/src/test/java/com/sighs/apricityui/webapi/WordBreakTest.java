@@ -1,5 +1,7 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricityui.layout.AuiLayoutBridge;
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +27,7 @@ class WordBreakTest {
 
         double naturalWidth = Text.measureLine(text, text.content);
         double wrapWidth = naturalWidth / 2.0;
-        Text.WrappedText wrapped = Text.wrap(text, wrapWidth);
+        WrappedText wrapped = AuiLayoutBridge.glyphs(null, text).wrap(wrapWidth);
 
         assertTrue(wrapped.lines().size() > 1, "break-all 应允许英文单词中间换行");
     }
@@ -41,7 +43,7 @@ class WordBreakTest {
 
         double naturalWidth = Text.measureLine(text, text.content);
         double wrapWidth = naturalWidth + 1.0;
-        Text.WrappedText wrapped = Text.wrap(text, wrapWidth);
+        WrappedText wrapped = AuiLayoutBridge.glyphs(null, text).wrap(wrapWidth);
 
         assertEquals(List.of("alphabetagamma"), wrapped.lines(),
                 "normal 下无空格/连字符的英文单词在容器足够宽时不应换行");
@@ -58,7 +60,7 @@ class WordBreakTest {
 
         double naturalWidth = Text.measureLine(text, text.content);
         double wrapWidth = naturalWidth / 2.0;
-        Text.WrappedText wrapped = Text.wrap(text, wrapWidth);
+        WrappedText wrapped = AuiLayoutBridge.glyphs(null, text).wrap(wrapWidth);
 
         assertTrue(wrapped.lines().size() > 1, "normal 下 CJK 字符之间应允许换行");
     }
@@ -74,7 +76,7 @@ class WordBreakTest {
 
         double naturalWidth = Text.measureLine(text, text.content);
         double wrapWidth = naturalWidth / 2.0;
-        Text.WrappedText wrapped = Text.wrap(text, wrapWidth);
+        WrappedText wrapped = AuiLayoutBridge.glyphs(null, text).wrap(wrapWidth);
 
         assertEquals(List.of("中文测试文本"), wrapped.lines(),
                 "keep-all 下 CJK 字符之间不应换行，应允许溢出");
@@ -99,9 +101,9 @@ class WordBreakTest {
 
         double wrapWidth = Text.measureLine(enabled, "xx 1-") + 0.1;
 
-        assertEquals(List.of("xx 1-", "2"), Text.wrap(enabled, wrapWidth).lines(),
+        assertEquals(List.of("xx 1-", "2"), AuiLayoutBridge.glyphs(null, enabled).wrap(wrapWidth).lines(),
                 "默认允许在 '-' 后换行");
-        assertEquals(List.of("xx", "1-2"), Text.wrap(disabled, wrapWidth).lines(),
+        assertEquals(List.of("xx", "1-2"), AuiLayoutBridge.glyphs(null, disabled).wrap(wrapWidth).lines(),
                 "关闭连字符断行后，编号 1-2 应整体移到下一行");
     }
 
@@ -115,7 +117,7 @@ class WordBreakTest {
         text.content = "alpha-beta";
 
         double wrapWidth = Text.measureLine(text, "alpha-") + 0.1;
-        Text.WrappedText wrapped = Text.wrap(text, wrapWidth);
+        WrappedText wrapped = AuiLayoutBridge.glyphs(null, text).wrap(wrapWidth);
 
         assertEquals(List.of("alpha-", "beta"), wrapped.lines(),
                 "keep-all 不影响 '-' 后的标准换行机会");

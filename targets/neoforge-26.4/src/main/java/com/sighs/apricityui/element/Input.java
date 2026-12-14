@@ -449,8 +449,7 @@ public class Input extends AbstractText {
         if (label == null || label.isBlank()) {
             label = "button";
         }
-        Text text = Text.of(this);
-        text.content = label;
+        Text text = controlTextRun(Text.of(this), label);
         text.color = new Color(Text.getFontColor(this));
         Position contentPos = rectRenderer.getContentPosition();
         FontDrawer.drawFont(poseStack, text, new Position(contentPos.x, singleLineDrawY(rectRenderer, text)));
@@ -554,8 +553,7 @@ public class Input extends AbstractText {
 
         if (renderContent.isEmpty() && !Element.isElementFocusing(this)) return;
 
-        Text text = Text.of(this);
-        text.content = renderContent;
+        Text text = controlTextRun(Text.of(this), renderContent);
         text.color = isPlaceholder ? new Color("#888888") : new Color(Text.getFontColor(this));
 
         Position contentPos = rectRenderer.getContentPosition();

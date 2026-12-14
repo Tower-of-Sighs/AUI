@@ -25,6 +25,7 @@ public final class TextMetrics {
         out.verticalAlign = base.verticalAlign;
         out.whiteSpace = base.whiteSpace;
         out.wordBreak = base.wordBreak;
+        out.overflowWrap = base.overflowWrap;
         out.hyphenBreak = base.hyphenBreak;
         out.textIndent = 0;
         out.letterSpacing = base.letterSpacing;

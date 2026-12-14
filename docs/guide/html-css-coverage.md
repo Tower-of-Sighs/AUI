@@ -151,7 +151,8 @@ AUI 是自研的 HTML/CSS 引擎，不是内嵌浏览器。这篇回答一个问
 
 - ✅ font-family（@font-face + 回退链）、font-size、line-height、text-indent、letter-spacing、white-space 六值、**word-break（normal/break-all/keep-all，含基础 CJK 检测）**、text-overflow:ellipsis、line-clamp、direction、text-transform（uppercase/lowercase/capitalize）；
 - 🟡 font-weight（bolder/lighter 固定映射 700/300，不按父权重算）；**font-style 只认 oblique，italic 不触发斜体**；text-align 的 **justify 等同 start**；text-decoration 只有 underline/line-through；text-stroke 支持简写、px 宽度（含小数）和颜色；text-shadow 支持多层、颜色/currentColor、px/em/rem/vw/vh 长度及模糊，模糊通过 13 点高斯采样近似，非像素级浏览器一致；
-- ❌ font 简写、overflow-wrap、word-spacing；
+- ✅ `overflow-wrap`（别名 `word-wrap`）默认继承，初始值为 `normal`。允许自动换行时，`break-word` 和 `anywhere` 都能拆开一整行放不下的长词。只有 `anywhere` 会把这些断点计入 `min-content` 最小宽度。`<textarea>` 默认使用 `break-word`，可用 CSS 覆盖。
+- ❌ font 简写、word-spacing。
 - 非标准扩展：`selection-color`（选区颜色）、`text-stroke`（描边）；
 - 默认字号固定 **16px**（web 语义：font-size 即实际渲染像素，em/rem 基准同为 16px）。
 

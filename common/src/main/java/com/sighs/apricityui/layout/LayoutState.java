@@ -237,7 +237,6 @@ public final class LayoutState {
     public void clearLocalLayoutCaches() {
         layoutVersion++;
         element.getRenderer().text.value = null;
-        element.getRenderer().wrappedText.value = null;
         size.value = null;
         box.value = null;
         position.value = null;
@@ -255,7 +254,6 @@ public final class LayoutState {
             state.box.value = null;
             state.position.value = null;
             current.getRenderer().text.value = null;
-            current.getRenderer().wrappedText.value = null;
             current.getRenderer().transform.value = null;
             state.clearCommittedLayout();
             for (Element child : current.getExistingLayoutChildren()) {

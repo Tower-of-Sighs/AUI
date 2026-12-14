@@ -1,5 +1,6 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.dom.TextTransform;
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.style.*;
@@ -25,11 +26,6 @@ public final class Layout {
                 }
             });
 
-    public static Double assignedTextContentWidth(Element element) {
-        var input = AuiLayoutBridge.input(element);
-        return input.bridge.tree.assignedTextContentWidth(input.id);
-    }
-
     public static double computeFlexTextAlignedX(Element element, Text text, double contentWidth, double lineWidth) {
         String align = text == null || text.textAlign == null ? "start" : TextMetrics.resolveLogicalTextAlign(text);
         if (element == null) {
@@ -50,7 +46,7 @@ public final class Layout {
         var input = AuiLayoutBridge.input(element);
         return input.bridge.tree.directTextLayouts(input.id).stream()
                 .map(run -> new DirectTextLayout(AuiLayoutBridge.text(run.text()), Position.view(run.position()),
-                        run.wrapped() == null ? null : new Text.WrappedText(run.wrapped().lines(), run.wrapped().starts(), run.wrapped().width())))
+                        run.wrapped()))
                 .toList();
     }
 
@@ -148,9 +144,11 @@ public final class Layout {
         return style.isInFlow();
     }
 
-    public record DirectTextLayout(Text text, Position position, Text.WrappedText wrapped) {
+    public record DirectTextLayout(Text text, Position position, WrappedText wrapped) {
         public List<String> lines() {
-            return wrapped == null ? List.of(text.content) : wrapped.lines();
+            if (wrapped == null) return List.of(text.content);
+            int clamp = text.glyphs == null ? 0 : text.glyphs.lineClamp;
+            return clamp > 0 && clamp < wrapped.lines().size() ? wrapped.lines().subList(0, clamp) : wrapped.lines();
         }
 
         public int[] lineStarts() {

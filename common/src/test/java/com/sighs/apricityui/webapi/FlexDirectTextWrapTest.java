@@ -8,6 +8,7 @@ import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
 
@@ -47,6 +48,23 @@ class FlexDirectTextWrapTest {
         assertTrue(layout.lines().size() > 1, "窄容器中的直接文本必须软换行");
         assertTrue(text.size.width() <= 120.01, "折行后宽度不能超过容器内容宽");
         assertEquals(layout.lines().size() * text.lineHeight, text.size.height(), 0.01);
+    }
+
+    @Test
+    void clampedDirectTextPaintsAndSelectsOnlyMeasuredLines() {
+        for (String display : List.of("flex", "grid")) {
+            Document document = TestDocumentFactory.createDocument();
+            Element parent = document.createElement("div");
+            parent.setAttribute("style", "display:" + display + ";width:120px;line-height:20px;line-clamp:2");
+            parent.setTextContent(LONG_TEXT);
+            document.body.appendChild(parent);
+            var flow = TextFlowGeometry.of(parent);
+            var run = flow.direct().get(0);
+            assertTrue(run.wrapped().lines().size() > 2, display);
+            assertEquals(2, run.lines().size(), display);
+            assertEquals(2, flow.directLines().size(), display);
+            assertEquals(40, run.text().size.height(), 0.01, display);
+        }
     }
 
     @Test

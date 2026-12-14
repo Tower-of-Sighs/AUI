@@ -7,6 +7,7 @@ import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.layout.NormalFlow;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.parser.CSS;
 import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.style.Text;
@@ -21,6 +22,20 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NormalFlowInlineTest {
+    @Test
+    void selectionUsesTheRunOffsetsAcrossRepeatedTextAndAnEmptyLine() {
+        Document document = TestDocumentFactory.createDocument();
+        Element parent = new Element(document, "div");
+        document.body.appendChild(parent);
+        Element span = new Element(document, "span");
+        span.setAttribute("style", "display: inline; white-space: pre-wrap;");
+        span.appendChild(new TextNode(document, "ab\n\nab"));
+        parent.appendChild(span);
+        var lines = TextFlowGeometry.of(parent).lines();
+        assertEquals(List.of("ab", "ab"), lines.stream().map(TextFlowGeometry.Line::content).toList());
+        assertEquals(List.of(0, 4), lines.stream().map(TextFlowGeometry.Line::start).toList());
+    }
+
     @Test
     void inlineElementTextWrapsAcrossLinesInsideNormalFlow() {
         Document document = TestDocumentFactory.createDocument();

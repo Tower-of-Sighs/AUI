@@ -125,6 +125,7 @@ public final class ComputedStyleResolver {
             Map.entry("text-transform", "none"),
             Map.entry("white-space", "normal"),
             Map.entry("word-break", "normal"),
+            Map.entry("overflow-wrap", "normal"),
             Map.entry("text-overflow", "clip"),
             Map.entry("line-clamp", "none"),
             Map.entry("flex-direction", "row"),
@@ -206,6 +207,10 @@ public final class ComputedStyleResolver {
 
     public static void finalize(Style style, Element context) {
         Style parentStyle = context == null || context.parentElement == null ? null : context.parentElement.getComputedStyle();
+        if (("revert".equals(style.overflowWrap) || "revert-layer".equals(style.overflowWrap))
+                && Style.multilineText(context)) {
+            style.overflowWrap = Style.MULTILINE_OVERFLOW_WRAP;
+        }
         boolean declaresTextShadow = style.textShadow != null && cssWideKeyword(style.textShadow) == 0;
         for (Property property : Metadata.PROPERTIES) {
             Field field = property.field;
