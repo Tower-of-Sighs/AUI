@@ -4,6 +4,7 @@ import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
+import com.sighs.apricityui.layout.ScrollLayout;
 import com.sighs.apricityui.layout.Size;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.event.MouseEvent;
@@ -163,7 +164,10 @@ public abstract class AbstractText extends Element {
             return;
         }
 
-        if (name.equals("value") || name.equals("type")) value = singleLineValue(value);
+        if (name.equals("value") || name.equals("type")) {
+            value = singleLineValue(value);
+            getLayout().invalidateTextVersion();
+        }
         if (name.equals("value")) {
             ensureValue();
             cursor = Math.min(cursor, value.length());
@@ -187,17 +191,20 @@ public abstract class AbstractText extends Element {
     @Override
     public void setValue(String value) {
         caretAtLineStart = false;
+        getLayout().invalidateTextVersion();
         super.setValue(singleLineValue(value));
     }
 
     @Override
     public void setDefaultValue(String value) {
+        getLayout().invalidateTextVersion();
         super.setDefaultValue(value);
         this.value = singleLineValue(this.value);
     }
 
     @Override
     protected void restoreFormValue(String restored) {
+        getLayout().invalidateTextVersion();
         super.restoreFormValue(singleLineValue(restored));
     }
 
@@ -307,8 +314,7 @@ public abstract class AbstractText extends Element {
             cursor = cursorValue;
             clearSelection();
         }
-        clampScroll();
-        getRenderer().text.clear();
+        updateEditedText();
         dispatchInputEvent("insertReplacementText", normalized);
     }
 
@@ -433,8 +439,7 @@ public abstract class AbstractText extends Element {
         cursor += str.length();
         selectionAnchor = cursor;
         clearSelection();
-        clampScroll();
-        getRenderer().text.clear();
+        updateEditedText();
         dispatchInputEvent(inputType, str);
     }
 
@@ -505,6 +510,7 @@ public abstract class AbstractText extends Element {
 
     private String controlLayoutContent;
     private long controlLayoutKey;
+    private double controlLayoutWidth;
     private ControlTextLayout controlTextLayout;
 
     /** Shared by control painting, caret navigation, hit testing and scroll extent measurement. */
@@ -514,13 +520,14 @@ public abstract class AbstractText extends Element {
             content = "*".repeat(content.length());
         }
         var layout = getLayout();
+        double width = Box.of(this).innerSize().width();
         long key = layout.layoutDependency() * 31 + layout.textDependency();
         key = key * 31 + Font.getMetricsRevision();
-        if (controlTextLayout != null && key == controlLayoutKey && content.equals(controlLayoutContent)) {
+        if (controlTextLayout != null && key == controlLayoutKey && width == controlLayoutWidth
+                && content.equals(controlLayoutContent)) {
             return controlTextLayout;
         }
         Text text = Text.of(this);
-        double width = Box.of(this).innerSize().width();
         Text run = content.equals(text.content) ? text : controlTextRun(text, content);
         WrappedText wrapped = AuiLayoutBridge.glyphs(this, run).wrapAtWidth(width);
         var advances = new ArrayList<TextFlowGeometry.Advances>(wrapped.lines().size());
@@ -532,6 +539,7 @@ public abstract class AbstractText extends Element {
             alignment[i] = line.isEmpty() || lineWidth > width ? 0 : TextMetrics.computeAlignedX(text, width, lineWidth, i == 0);
         }
         controlLayoutContent = content;
+        controlLayoutWidth = width;
         controlLayoutKey = layout.layoutDependency() * 31 + layout.textDependency();
         controlLayoutKey = controlLayoutKey * 31 + Font.getMetricsRevision();
         return controlTextLayout = new ControlTextLayout(content, wrapped, List.copyOf(advances), alignment);
@@ -701,8 +709,7 @@ public abstract class AbstractText extends Element {
         cursor = start;
         selectionAnchor = cursor;
         clearSelection();
-        clampScroll();
-        getRenderer().text.clear();
+        updateEditedText();
         dispatchInputEvent(inputType, null);
     }
 
@@ -720,8 +727,7 @@ public abstract class AbstractText extends Element {
             selectionEnd = clamp(state.selectionEnd, 0, value.length());
             selectionAnchor = clamp(state.selectionAnchor, 0, value.length());
             selectionDirection = normalizeSelectionDirection(state.selectionDirection);
-            clampScroll();
-            getRenderer().text.clear();
+            updateEditedText();
             dispatchInputEvent("historyUndo", null);
         } finally {
             restoringUndo = false;
@@ -770,10 +776,10 @@ public abstract class AbstractText extends Element {
         if (supportsMultilineInput()) {
             double lineHeight = Text.of(this).lineHeight;
             if (lineHeight <= 0) lineHeight = Size.DEFAULT_LINE_HEIGHT;
-            double y = mouseOffsetY - box.getBorderTop() - box.getPaddingTop() + getScrollTop();
+            double y = mouseOffsetY - box.offset("top") + getScrollTop();
             line = clamp((int) Math.floor(y / lineHeight), 0, layout.wrapped().lines().size() - 1);
         }
-        double x = mouseOffsetX - box.getBorderLeft() - box.getPaddingLeft() + scrollLeft - layout.align(line);
+        double x = mouseOffsetX - box.offset("left") + scrollLeft - layout.align(line);
         int offset = layout.wrapped().starts()[line] + layout.advances().get(line).offsetAt(x);
         cursor = snapTextBoundary(value, offset, false);
         caretAtLineStart = cursor == layout.wrapped().starts()[line];
@@ -798,7 +804,15 @@ public abstract class AbstractText extends Element {
         else selectionDirection = selectionEnd < selectionStart ? "backward" : "forward";
     }
 
+    /** The caret needs the edited extent immediately, before the next document tick. */
+    protected final void updateEditedText() {
+        getLayout().invalidateTextVersion();
+        getRenderer().text.clear();
+        clampScroll();
+    }
+
     protected void clampScroll() {
+        var metrics = ScrollLayout.resolve(this);
         var layout = controlTextLayout();
         var wrapped = layout.wrapped();
         cursor = snapTextBoundary(value, clamp(cursor, 0, layout.content().length()), false);
@@ -806,41 +820,23 @@ public abstract class AbstractText extends Element {
         double cursorX = layout.align(line) + layout.xAt(line, cursor - wrapped.starts()[line]);
         Size visibleSize = Box.of(this).innerSize();
         double visibleWidth = Math.max(0, visibleSize.width());
-        scrollWidth = wrapped.width();
         double desiredScrollLeft = scrollLeft;
         if (cursorX < desiredScrollLeft) desiredScrollLeft = cursorX;
         else if (cursorX > desiredScrollLeft + visibleWidth) desiredScrollLeft = cursorX - visibleWidth + 2;
-        setTextScrollLeftImmediate(desiredScrollLeft);
+        scrollLeft = targetScrollLeft = Math.max(0, Math.min(metrics.maxScrollLeft(), desiredScrollLeft));
 
         if (supportsMultilineInput()) {
             double lineHeight = Text.of(this).lineHeight;
             double cursorY = line * lineHeight;
             double visibleHeight = Math.max(0, visibleSize.height());
-            scrollHeight = wrapped.height(lineHeight);
             double desiredScrollTop = scrollTop;
             if (cursorY < desiredScrollTop) desiredScrollTop = cursorY;
             else if (cursorY + lineHeight > desiredScrollTop + visibleHeight) {
                 desiredScrollTop = cursorY + lineHeight - visibleHeight + 2;
             }
-            setTextScrollTopImmediate(desiredScrollTop);
+            scrollTop = targetScrollTop = Math.max(0, Math.min(metrics.maxScrollTop(), desiredScrollTop));
         }
         addDirtyFlags(Drawer.REPAINT);
-    }
-
-    protected final void setTextScrollLeftImmediate(double value) {
-        double visibleWidth = Math.max(0, Box.of(this).innerSize().width());
-        double maxScrollLeft = Math.max(0, scrollWidth - visibleWidth);
-        double clamped = Math.max(0, Math.min(maxScrollLeft, value));
-        scrollLeft = clamped;
-        targetScrollLeft = clamped;
-    }
-
-    protected final void setTextScrollTopImmediate(double value) {
-        double visibleHeight = Math.max(0, Box.of(this).innerSize().height());
-        double maxScrollTop = Math.max(0, scrollHeight - visibleHeight);
-        double clamped = Math.max(0, Math.min(maxScrollTop, value));
-        scrollTop = clamped;
-        targetScrollTop = clamped;
     }
 
     protected String getRenderText() {

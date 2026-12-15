@@ -77,8 +77,7 @@ public class TextArea extends AbstractText {
             cursor = Math.min(cursor, normalized.length());
             selectionAnchor = cursor;
             clearSelection();
-            clampScroll();
-            getRenderer().text.clear();
+            updateEditedText();
         }
     }
 
@@ -96,8 +95,7 @@ public class TextArea extends AbstractText {
         cursor = Math.min(cursor, normalized.length());
         selectionAnchor = cursor;
         clearSelection();
-        clampScroll();
-        getRenderer().text.clear();
+        updateEditedText();
         invalidateStyle();
     }
 

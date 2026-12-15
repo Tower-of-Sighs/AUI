@@ -124,7 +124,7 @@ public final class TextSelection {
         if (lines.isEmpty()) return 0;
         Position origin = Rect.of(unit).getContentPosition();
         double localX = x - origin.x + unit.scrollLeft;
-        double localY = y - origin.y;
+        double localY = y - origin.y + unit.scrollTop;
         TextFlowGeometry.Line chosen = null;
         double bestDistance = Double.POSITIVE_INFINITY;
         for (var line : lines) {
@@ -279,7 +279,7 @@ public final class TextSelection {
         if (lines.isEmpty()) return false;
         Position origin = Rect.of(unit).getContentPosition();
         double localX = x - origin.x + unit.scrollLeft;
-        double localY = y - origin.y;
+        double localY = y - origin.y + unit.scrollTop;
         for (var line : lines) {
             if (localY >= line.y() && localY < line.y() + line.height()
                     && localX >= line.x() && localX <= line.x() + line.width()) return true;
@@ -292,7 +292,7 @@ public final class TextSelection {
         if (lines.isEmpty()) return false;
         Position origin = Rect.of(unit).getContentPosition();
         double px = x - origin.x + unit.scrollLeft;
-        double py = y - origin.y;
+        double py = y - origin.y + unit.scrollTop;
         for (var line : lines) {
             if (py >= line.y() && py < line.y() + line.height()
                     && px >= line.x() && px <= line.x() + line.width()) return true;
@@ -304,7 +304,7 @@ public final class TextSelection {
         var lines = TextFlowGeometry.of(unit).leaf();
         if (lines.isEmpty()) return 0;
         Position origin = Rect.of(unit).getContentPosition();
-        double py = y - origin.y;
+        double py = y - origin.y + unit.scrollTop;
         var chosen = lines.get(0);
         double nearest = Double.POSITIVE_INFINITY;
         for (var line : lines) {
@@ -644,7 +644,7 @@ public final class TextSelection {
             int hi = Math.min(range[1], line.start() + line.selectableLength());
             if (lo >= hi) continue;
             double x = origin.x + line.x() - owner.scrollLeft;
-            double y = origin.y + line.y();
+            double y = origin.y + line.y() - owner.scrollTop;
             Graph.drawFillRect(PoseMatrices.of(poseStack),
                     (float) (x + line.advances().xAt(lo - line.start())), (float) y,
                     (float) (x + line.advances().xAt(hi - line.start())), (float) (y + line.height()),
@@ -663,7 +663,7 @@ public final class TextSelection {
             Text text = TextMetrics.cloneTextForSegment(line.text(), line.content(), Color.BLACK);
             text.color = color;
             reusableLinePos.x = origin.x + line.x() - owner.scrollLeft;
-            reusableLinePos.y = origin.y + line.y();
+            reusableLinePos.y = origin.y + line.y() - owner.scrollTop;
             FontDrawer.drawFont(poseStack, text, reusableLinePos);
         }
     }

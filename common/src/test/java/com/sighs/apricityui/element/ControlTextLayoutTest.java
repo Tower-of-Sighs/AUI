@@ -1,6 +1,7 @@
 package com.sighs.apricityui.element;
 
 import com.sighs.apricityui.layout.Box;
+import com.sighs.apricityui.layout.ScrollLayout;
 import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,53 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ControlTextLayoutTest {
+    @Test
+    void multilineCaretUsesTheSamePaddedScrollportAndMirroredGutterAsPainting() {
+        var document = TestDocumentFactory.createDocument();
+        var area = new TextArea(document);
+        area.setAttribute("style", "box-sizing:content-box;width:120px;height:40px;padding:5px 7px;"
+                + "line-height:20px;overflow:auto;scrollbar-gutter:stable both-edges;");
+        document.body.appendChild(area);
+        String value = "first\nsecond\nthird\n";
+        area.setValue(value);
+        document.tickFrame();
+        var metrics = ScrollLayout.metrics(area);
+        assertEquals(8, metrics.gutter().left(), 0.001);
+        assertEquals(118, area.getClientWidth(), 0.001);
+        assertEquals(50, area.getClientHeight(), 0.001);
+        assertEquals(90, area.scrollHeight, 0.001);
+        area.setSelectionRange(value.length(), value.length());
+        assertEquals(40, area.getScrollTop(), 0.001);
+        var box = Box.of(area);
+        double left = box.getBorderLeft() + 7 + 8;
+        area.locateCursor(left, box.getBorderTop() + 5 + 10);
+        assertEquals(value.indexOf("third"), area.getCursor());
+        area.setSelectionRange(0, 0);
+        assertEquals(0, area.getScrollTop(), 0.001);
+    }
+
+    @Test
+    void singleLineCaretStopsBeforeTheEndPaddingAndResetsAfterAnEdit() {
+        var document = TestDocumentFactory.createDocument();
+        var input = new Input(document);
+        input.setAttribute("style", "box-sizing:content-box;width:24px;padding:3px 9px;overflow:hidden;");
+        document.body.appendChild(input);
+        input.setValue("abcdefghijklmnopqrstuvwxyz");
+        document.tickFrame();
+        double width = input.controlTextLayout().wrapped().width();
+        assertTrue(width > 24);
+        assertEquals(width + 18, input.scrollWidth, 0.001);
+        input.moveCursorToEnd(false);
+        assertEquals(width - 24, input.getScrollLeft(), 0.001);
+        input.setValue("i");
+        input.moveCursorToEnd(false);
+        assertEquals(0, input.getScrollLeft(), 0.001);
+        input.insertText("abcdefghijklmnop");
+        assertEquals(input.controlTextLayout().wrapped().width() - 24, input.getScrollLeft(), 0.001);
+        assertTrue(input.undo());
+        assertEquals(0, input.getScrollLeft(), 0.001);
+    }
+
     @Test
     void softWrapKeepsTheClickedAndNavigatedLineAtSharedOffsets() {
         var document = TestDocumentFactory.createDocument();

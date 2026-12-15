@@ -1,8 +1,7 @@
 package com.sighs.apricityui.render;
 
+import com.sighs.apricityui.behavior.ScrollModel;
 import com.sighs.apricityui.layout.Position;
-import com.sighs.apricityui.layout.ScrollLayout;
-import com.sighs.apricityui.layout.Size;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -86,30 +85,12 @@ public final class HitTestCache {
         if (element == null || output == null || !element.isPointerEnabled || !element.isVisible) return;
         Rect rect = CommittedGeometry.committedRect(element);
         if (rect == null) return;
-        Position position = rect.getBodyRectPosition();
-        Size size = rect.getBodyRectSize();
-        var metrics = ScrollLayout.metrics(element);
-        double vertical = metrics.verticalGutter();
-        double horizontal = metrics.horizontalGutter();
         Bounds clip = resolveCommittedClipBounds(clipContext, boundsCache);
         if (clip != null && clip.isEmpty()) return;
-        if (metrics.vertical() && vertical > 0) {
-            Bounds bounds = new Bounds(
-                    position.x + size.width() - vertical,
-                    position.y,
-                    vertical,
-                    Math.max(0, size.height() - horizontal)
-            );
-            if (bounds.isValid())
-                output.add(new Entry(element, bounds, clip, resolveVisualBounds(element, bounds), paintIndex));
-        }
-        if (metrics.horizontal() && horizontal > 0) {
-            Bounds bounds = new Bounds(
-                    position.x,
-                    position.y + size.height() - horizontal,
-                    Math.max(0, size.width() - vertical),
-                    horizontal
-            );
+        for (int axis = 0; axis < 2; axis++) {
+            var bar = ScrollModel.scrollbarBounds(element, rect, axis == 0);
+            if (bar == null) continue;
+            Bounds bounds = new Bounds(bar.x(), bar.y(), bar.width(), bar.height());
             if (bounds.isValid())
                 output.add(new Entry(element, bounds, clip, resolveVisualBounds(element, bounds), paintIndex));
         }

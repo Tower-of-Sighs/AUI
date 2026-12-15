@@ -37,11 +37,11 @@ public final class RichTextNavigation {
         for (var line : lines) {
             int start = SelectionUnits.baseOffsetOfDescendant(unit, line.source()) + line.start();
             rows.add(new RunSegment(line.run().text(), line.content(), start,
-                    origin.x + line.x() - unit.scrollLeft, origin.y + line.y(), line.width(), line.advances()));
+                    origin.x + line.x() - unit.scrollLeft, origin.y + line.y() - unit.scrollTop, line.width(), line.advances()));
         }
         for (var line : flow.leaf()) {
             rows.add(new RunSegment(line.text(), line.content(), line.start(),
-                    origin.x + line.x() - unit.scrollLeft, origin.y + line.y(), line.width(), line.advances()));
+                    origin.x + line.x() - unit.scrollLeft, origin.y + line.y() - unit.scrollTop, line.width(), line.advances()));
         }
         rows.sort(Comparator.comparingDouble(RunSegment::y0).thenComparingDouble(RunSegment::x0));
         for (int i = 0; i < rows.size(); i++) {

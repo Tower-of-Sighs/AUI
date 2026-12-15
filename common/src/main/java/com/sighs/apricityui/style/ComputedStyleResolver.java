@@ -26,6 +26,7 @@ public final class ComputedStyleResolver {
             Map.entry("max-width", "unset"),
             Map.entry("max-height", "unset"),
             Map.entry("box-sizing", "content-box"),
+            Map.entry("scrollbar-gutter", "auto"),
             Map.entry("scrollbar-width", "auto"),
             Map.entry("scrollbar-color", "auto"),
             Map.entry("overflow", "visible"),
@@ -233,10 +234,10 @@ public final class ComputedStyleResolver {
             }
         }
         if (declaresTextShadow) style.textShadow = Text.computeTextShadowLengths(style, context);
-        var overflowX = style.overflowX();
-        var overflowY = style.overflowY();
-        if (ScrollbarStyle.scrollable(overflowY)) style.overflowX = normalizeOverflowAxis(overflowX);
-        if (ScrollbarStyle.scrollable(overflowX)) style.overflowY = normalizeOverflowAxis(overflowY);
+        var overflowX = style.overflowX().layout;
+        var overflowY = style.overflowY().layout;
+        if (overflowY.scrollable()) style.overflowX = overflowX.pairedWith(overflowY).name().toLowerCase(Locale.ROOT);
+        if (overflowX.scrollable()) style.overflowY = overflowY.pairedWith(overflowX).name().toLowerCase(Locale.ROOT);
         style.position = cssKeyword(style.position, "static", "relative", "absolute", "fixed", "sticky");
         style.clear = cssKeyword(style.clear, "none", "left", "right", "both");
         style.cssFloat = cssKeyword(style.cssFloat, "none", "left", "right");
@@ -320,14 +321,6 @@ public final class ComputedStyleResolver {
 
     private static String initialValue(String cssName) {
         return INITIAL_VALUES.getOrDefault(cssName, "unset");
-    }
-
-    private static String normalizeOverflowAxis(Interaction.Overflow overflow) {
-        return switch (overflow) {
-            case VISIBLE -> "auto";
-            case CLIP -> "hidden";
-            default -> overflow.cssValue();
-        };
     }
 
     private static String cssKeyword(String raw, String initial, String... alternatives) {

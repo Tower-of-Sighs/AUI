@@ -661,12 +661,10 @@ public class Input extends AbstractText {
         Element.DOMRect rect = getBoundingClientRect();
         if (rect == null || rect.width <= 0 || rect.height <= 0) return 0;
         Box box = Box.of(this);
-        double contentLeft = rect.x + box.getBorderLeft() + box.getPaddingLeft();
-        double contentTop = rect.y + box.getBorderTop() + box.getPaddingTop();
-        double contentWidth = Math.max(0d, rect.width - box.getBorderHorizontal()
-                - box.getPaddingHorizontal() - getVerticalScrollbarGutter());
-        double contentHeight = Math.max(0d, rect.height - box.getBorderVertical()
-                - box.getPaddingVertical() - getHorizontalScrollbarGutter());
+        double contentLeft = rect.x + box.offset("left");
+        double contentTop = rect.y + box.offset("top");
+        double contentWidth = rect.width - box.offset("left") - box.offset("right");
+        double contentHeight = rect.height - box.offset("top") - box.offset("bottom");
         double spinnerWidth = numberSpinnerWidth(contentWidth);
         double spinnerRight = contentLeft + contentWidth;
         double spinnerBottom = contentTop + contentHeight;
