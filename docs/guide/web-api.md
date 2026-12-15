@@ -142,7 +142,11 @@ classList 有 `length/contains/add/remove/toggle/item/toString`；dataset 方法
 
 **样式**：`element.style` 是稳定的 inline `CSSStyleDeclaration` 对象。字段赋值、`cssText`、`length/item()`、数字索引以及 `getPropertyValue/getPropertyPriority/setProperty/removeProperty` 都会和 `style` attribute、计算样式及布局实时双向同步；也可使用 `el.setAttribute("style", "...")` 或 `el.setInlineStyleProperty("background-color", "...")`。
 
-**几何和滚动**：`getBoundingClientRect()` 返回带 `x/y/width/height/left/top/right/bottom` 的 DOMRect，**含祖先 `transform` 的视觉效果**（元素自身或任一祖先有 `transform` 时返回变换后的包围盒）；`clientWidth/clientHeight` 是 padding box（不含边框与 classic 滚动条），`offsetWidth/offsetHeight` 是 border box（不受 transform 影响）；`scrollTop/scrollLeft/scrollTo/scrollBy` 用逻辑坐标。
+**几何和滚动**
+
+- `getBoundingClientRect()` 返回带 `x/y/width/height/left/top/right/bottom` 的 DOMRect，包含元素及祖先的 `transform` 带来的视觉变化。
+- `offsetWidth/offsetHeight` 包含边框，`clientWidth/clientHeight` 包含内边距并扣除边框和滚动条预留空间。这两组尺寸都使用变换前的布局坐标。
+- `scrollWidth/scrollHeight` 是最近一次布局提交的可滚动区域尺寸，含内边距，至少与可视区一样大。以普通滚动容器为例，`scrollHeight - clientHeight` 是纵向可滚动距离。使用 `scrollTop/scrollLeft/scrollTo/scrollBy` 时按逻辑坐标滚动。
 
 **图片元素**：`currentSrc`、`naturalWidth/naturalHeight`、`complete`。首次 ready 派发 `load`、首次失败派发 `error`，都不冒泡、不补发。
 
@@ -300,7 +304,7 @@ io.takeRecords();
 io.disconnect();
 ```
 
-`IntersectionObserver` 的 entry 有 `target/time/rootBounds/boundingClientRect/intersectionRect/isIntersecting/isVisible/intersectionRatio`。实例只读 `root/rootMargin/scrollMargin/thresholds/delay/trackVisibility`；rootMargin 和 scrollMargin 会规范为四值，threshold 会排序去重。`root` 可以是同一 Document 的 Element、Document 或 null；显式 root 的目标必须是它的后代。显式 root 在 overflow 裁剪时使用提交后的 padding clip（含滚动条 gutter），否则使用 border box；target 基于提交后的 border box，并沿目标到 root 的祖先链应用 overflow 裁剪。`rootMargin` 只扩大 root，`scrollMargin` 只扩大路径上的滚动裁剪，百分比均按未扩大的矩形宽度解析；支持 CSS 绝对长度和百分比，非法值会抛错。`trackVisibility` 开启后会填充 `isVisible`，且 `delay` 自动提升到至少 100ms。
+`IntersectionObserver` 的 entry 有 `target/time/rootBounds/boundingClientRect/intersectionRect/isIntersecting/isVisible/intersectionRatio`。实例只读 `root/rootMargin/scrollMargin/thresholds/delay/trackVisibility`；rootMargin 和 scrollMargin 会规范为四值，threshold 会排序去重。`root` 可以是同一 Document 的 Element、Document 或 null；显式 root 的目标必须是它的后代。显式 root 在 overflow 裁剪时使用提交后扣除滚动条预留空间的内边距区域，否则使用 border box；target 基于提交后的 border box，并沿目标到 root 的祖先链应用 overflow 裁剪。`rootMargin` 只扩大 root，`scrollMargin` 只扩大路径上的滚动裁剪，百分比均按未扩大的矩形宽度解析；支持 CSS 绝对长度和百分比，非法值会抛错。`trackVisibility` 开启后会填充 `isVisible`，且 `delay` 自动提升到至少 100ms。
 
 观察器按文档帧提交后的异步批量派发；目标可以在插入 DOM 前注册，断连或 `display:none` 时会产生不相交状态，而不会被静默删除。当前实现不提供跨 Document/跨源观察，也不承诺滤镜、遮挡等复杂合成场景的像素级可见性。
 

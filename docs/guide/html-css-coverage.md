@@ -123,7 +123,12 @@ AUI 是自研的 HTML/CSS 引擎，不是内嵌浏览器。这篇回答一个问
 
 **行内**：inline/inline-block 换行、基线对齐 ✅；**vertical-align**：baseline 行内基线对齐、middle/center/bottom/text-bottom 文本垂直对齐 ✅；sub/super/top/text-top 静默无效。
 
-**滚动**：overflow 五值 ✅（clip 裁剪不可滚）、自绘滚动条 ✅、`scrollbar-gutter: stable`/`stable both-edges` ✅（为滚动条预留独立 gutter，避免覆盖内容阴影；`auto` 为默认行为）、`scrollbar-width` ✅（`auto`/`thin`/`none`/`<length>`，`none` 隐藏滚动条但保留滚动能力）、`scrollbar-color` ✅（`auto` 或 `<thumb 色> <track 色>`）、`::-webkit-scrollbar` / `-track` / `-thumb` / `-thumb:hover` / `-corner` ✅（支持 `width`/`height`、`background-color`、`border-radius`、`display:none`）；`scroll-behavior` 属性不解析（平滑滚动是内建的）；scroll-snap 等 ❌。
+**滚动与裁剪** ✅
+
+- `overflow` 支持 `visible`、`clip`、`hidden`、`auto`、`scroll`。写两个值时分别控制横向和纵向，例如 `overflow: hidden auto`。如果一轴为 `auto`、`scroll` 或 `hidden`，另一轴的 `visible` 会按 `auto` 计算，`clip` 会按 `hidden` 计算。
+- `scrollbar-gutter` 默认是 `auto`。横排时，`stable` 为 `auto`、`scroll` 或 `hidden` 的纵向滚动区域预留一侧空间，`stable both-edges` 在左右两侧对称留空。横向滚动条出现时才扣减高度。占位变化会同步更新文字换行、Flex 和 Grid 布局。
+- `scrollbar-width` 支持 `auto`、`thin`、`none` 和 AUI 扩展的像素长度。`none` 隐藏滚动条并取消占位，仍可滚动。`::-webkit-scrollbar` 的 `width` 控制竖条宽度，`height` 控制横条高度。AUI 在轨道两侧各留出轨道粗细的六分之一，因此 12px 的竖条会占用 16px 宽度。
+- 支持 `scrollbar-color`（`auto` 或滑块色和轨道色）及 `::-webkit-scrollbar`、`-track`、`-thumb`、`-thumb:hover`、`-corner` 的自绘样式，包括 `background-color`、`border-radius` 和 `display:none`。AUI 内建平滑滚动，暂不解析 `scroll-behavior` 和 scroll-snap。
 
 ## 绘制与视觉
 

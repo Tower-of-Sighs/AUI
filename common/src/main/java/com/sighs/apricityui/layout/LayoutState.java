@@ -1,6 +1,6 @@
 package com.sighs.apricityui.layout;
 
-import com.sighs.apricityui.layout.Position;
+import com.sighs.apricitylayout.api.scroll.ScrollMetrics;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.style.Style;
@@ -57,7 +57,7 @@ public final class LayoutState {
         if (input != null) input.bridge.tree.childrenChanged(input.id);
     }
     long nodeVersion() { return mix(layoutVersion, styleVersion); }
-    ScrollLayout.Metrics scrollMetrics = ScrollLayout.Metrics.EMPTY;
+    ScrollMetrics scrollMetrics = ScrollMetrics.EMPTY;
     private TextFlowGeometry textFlow;
     private long textFlowLayoutDependency;
     private long textFlowTextDependency;
@@ -175,6 +175,15 @@ public final class LayoutState {
 
     public void invalidateLayoutVersion() {
         layoutVersion++;
+        invalidatePendingSlice();
+    }
+
+    // Between slices a layout or text change invalidates AL's provisional scroll ranges.
+    // During the pass, changes from scrollbar reservations are handled by AL itself.
+    private void invalidatePendingSlice() {
+        if (element.document == null) return;
+        var slice = element.document.getLayout().getInitialCommitSlice();
+        if (slice != null && !slice.advancing) slice.invalidated = true;
     }
 
     public void invalidateLayoutAncestors() {
@@ -235,7 +244,7 @@ public final class LayoutState {
      * Clears one node; callers traversing a subtree must not recursively clear it again.
      */
     public void clearLocalLayoutCaches() {
-        layoutVersion++;
+        invalidateLayoutVersion();
         element.getRenderer().text.value = null;
         size.value = null;
         box.value = null;
@@ -244,6 +253,7 @@ public final class LayoutState {
     }
 
     public void invalidateLayoutSubtree() {
+        invalidatePendingSlice();
         ArrayDeque<Element> stack = new ArrayDeque<>();
         stack.push(element);
         while (!stack.isEmpty()) {
@@ -272,6 +282,7 @@ public final class LayoutState {
 
     public void invalidateTextVersion() {
         textVersion++;
+        invalidatePendingSlice();
     }
 
     public void invalidateScrollVersion() {

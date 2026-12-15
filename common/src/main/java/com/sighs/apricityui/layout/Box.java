@@ -1,5 +1,6 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.geometry.BoxMetrics;
 import com.sighs.apricityui.style.*;
 
 import com.sighs.apricityui.init.Element;
@@ -13,7 +14,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.function.IntFunction;
 
 import com.sighs.apricityui.parser.Color;
@@ -52,32 +52,9 @@ public class Box {
     private SideBorder borderRight = SideBorder.getDefault();
     private SideBorder borderBottom = SideBorder.getDefault();
     private SideBorder borderLeft = SideBorder.getDefault();
-    private double marginTop = 0d;
-    private double marginRight = 0d;
-    private double marginBottom = 0d;
-    private double marginLeft = 0d;
-    private boolean autoMarginTop = false;
-    private boolean autoMarginRight = false;
-    private boolean autoMarginBottom = false;
-    private boolean autoMarginLeft = false;
-    private double paddingTop = 0d;
-    private double paddingRight = 0d;
-    private double paddingBottom = 0d;
-    private double paddingLeft = 0d;
-    private Size cachedRawElementSize;
-    private Size cachedRawInnerSize;
-    private Size cachedInnerRawSize;
-    private Size cachedInnerSize;
-    private Size cachedSizeElementSize;
-    private Size cachedSize;
-    private double cachedSizeMarginHorizontal = Double.NaN;
-    private double cachedSizeMarginVertical = Double.NaN;
-    private double cachedRawBorderHorizontal = Double.NaN;
-    private double cachedRawBorderVertical = Double.NaN;
-    private double cachedRawPaddingHorizontal = Double.NaN;
-    private double cachedRawPaddingVertical = Double.NaN;
-    private double cachedInnerVerticalGutter = Double.NaN;
-    private double cachedInnerHorizontalGutter = Double.NaN;
+    // Only cache AUI value objects. AL owns the geometry and its invalidation.
+    private BoxMetrics viewsFor;
+    private Size outerView, rawInnerView, innerView;
 
     public Box() {
     }
@@ -93,10 +70,6 @@ public class Box {
         return !s.equals("unset");
     }
 
-    private static boolean isAuto(String value) {
-        return value != null && "auto".equalsIgnoreCase(value.trim());
-    }
-
     public static Box of(Element element) {
         Box cache = element.getLayout().box.get();
         if (cache != null) return cache;
@@ -110,18 +83,6 @@ public class Box {
         if (valid(style.borderBottom)) resultBox.applyBorder("bottom", style.borderBottom);
         if (valid(style.borderLeft)) resultBox.applyBorder("left", style.borderLeft);
         if (valid(style.borderRight)) resultBox.applyBorder("right", style.borderRight);
-
-        if (valid(style.margin)) resultBox.applyMarginAll(style.margin);
-        if (valid(style.marginTop)) resultBox.applyMargin("top", style.marginTop);
-        if (valid(style.marginBottom)) resultBox.applyMargin("bottom", style.marginBottom);
-        if (valid(style.marginLeft)) resultBox.applyMargin("left", style.marginLeft);
-        if (valid(style.marginRight)) resultBox.applyMargin("right", style.marginRight);
-
-        if (valid(style.padding)) resultBox.applyPaddingAll(style.padding);
-        if (valid(style.paddingTop)) resultBox.applyPadding("top", style.paddingTop);
-        if (valid(style.paddingBottom)) resultBox.applyPadding("bottom", style.paddingBottom);
-        if (valid(style.paddingLeft)) resultBox.applyPadding("left", style.paddingLeft);
-        if (valid(style.paddingRight)) resultBox.applyPadding("right", style.paddingRight);
 
         String radiusStr = style.borderRadius;
         if (!radiusStr.equals("unset")) {
@@ -623,104 +584,40 @@ public class Box {
         SIDE.forEach(side -> applyBorder(side, value));
     }
 
-    public void applyMargin(String side, String value) {
-        boolean auto = isAuto(value);
-        setAutoMargin(side, auto);
-        setMargin(side, auto ? 0d : resolveMarginLength(value));
+    public BoxMetrics.Sides sides() {
+        if (element == null) return BoxMetrics.Sides.ZERO;
+        var input = AuiLayoutBridge.input(element);
+        return input.bridge.tree.resolveBoxSides(input.id);
     }
 
-    public void applyMarginAll(String value) {
-        BoxLength[] values = parseFourSideBoxLengths(value);
-        applyParsedMargin("top", values[0]);
-        applyParsedMargin("right", values[1]);
-        applyParsedMargin("bottom", values[2]);
-        applyParsedMargin("left", values[3]);
+    public BoxMetrics metrics() {
+        if (element == null) return BoxMetrics.ZERO;
+        var input = AuiLayoutBridge.input(element);
+        return input.bridge.tree.resolveBoxMetrics(input.id);
     }
 
-    public void applyPadding(String side, String value) {
-        setPadding(side, resolveBoxLength(value));
-    }
-
-    public void applyPaddingAll(String value) {
-        double[] values = parseFourSideLengths(value);
-        paddingTop = values[0];
-        paddingRight = values[1];
-        paddingBottom = values[2];
-        paddingLeft = values[3];
-    }
-
-    private void applyParsedMargin(String side, BoxLength value) {
-        if (value == null) value = BoxLength.zero();
-        setAutoMargin(side, value.auto());
-        setMargin(side, value.length());
+    private void refreshViews() {
+        BoxMetrics current = metrics();
+        if (viewsFor == current) return;
+        viewsFor = current;
+        outerView = Size.view(current.outerSize());
+        rawInnerView = Size.view(current.rawInnerSize());
+        innerView = Size.view(current.innerSize());
     }
 
     public Size size() {
-        Size elementSize = Size.of(element);
-        double marginHorizontal = getMarginHorizontal();
-        double marginVertical = getMarginVertical();
-        if (cachedSize != null
-                && cachedSizeElementSize == elementSize
-                && Double.compare(cachedSizeMarginHorizontal, marginHorizontal) == 0
-                && Double.compare(cachedSizeMarginVertical, marginVertical) == 0) {
-            return cachedSize;
-        }
-        double resultWidth = elementSize.width() + marginHorizontal;
-        double resultHeight = elementSize.height() + marginVertical;
-        cachedSizeElementSize = elementSize;
-        cachedSizeMarginHorizontal = marginHorizontal;
-        cachedSizeMarginVertical = marginVertical;
-        cachedSize = new Size(resultWidth, resultHeight);
-        return cachedSize;
+        refreshViews();
+        return outerView;
     }
 
     public Size innerSize() {
-        Size raw = rawInnerSize();
-        double verticalGutter = ScrollLayout.gutter(element, false);
-        double horizontalGutter = ScrollLayout.gutter(element, true);
-        if (cachedInnerSize != null
-                && cachedInnerRawSize == raw
-                && Double.compare(cachedInnerVerticalGutter, verticalGutter) == 0
-                && Double.compare(cachedInnerHorizontalGutter, horizontalGutter) == 0) {
-            return cachedInnerSize;
-        }
-        double resultWidth = Math.max(0, raw.width() - verticalGutter);
-        double resultHeight = Math.max(0, raw.height() - horizontalGutter);
-        cachedInnerRawSize = raw;
-        cachedInnerVerticalGutter = verticalGutter;
-        cachedInnerHorizontalGutter = horizontalGutter;
-        cachedInnerSize = new Size(resultWidth, resultHeight);
-        return cachedInnerSize;
+        refreshViews();
+        return innerView;
     }
 
-    /**
-     * Content-box size before classic scrollbars consume their gutter.
-     */
     public Size rawInnerSize() {
-        Size elementSize = Size.of(element);
-        double borderHorizontal = getBorderHorizontal();
-        double borderVertical = getBorderVertical();
-        double paddingHorizontal = getPaddingHorizontal();
-        double paddingVertical = getPaddingVertical();
-        if (cachedRawInnerSize != null
-                && cachedRawElementSize.equals(elementSize)
-                && Double.compare(cachedRawBorderHorizontal, borderHorizontal) == 0
-                && Double.compare(cachedRawBorderVertical, borderVertical) == 0
-                && Double.compare(cachedRawPaddingHorizontal, paddingHorizontal) == 0
-                && Double.compare(cachedRawPaddingVertical, paddingVertical) == 0) {
-            return cachedRawInnerSize;
-        }
-        double resultWidth = elementSize.width() - borderHorizontal - paddingHorizontal;
-        double resultHeight = elementSize.height() - borderVertical - paddingVertical;
-        cachedRawElementSize = elementSize;
-        cachedRawBorderHorizontal = borderHorizontal;
-        cachedRawBorderVertical = borderVertical;
-        cachedRawPaddingHorizontal = paddingHorizontal;
-        cachedRawPaddingVertical = paddingVertical;
-        cachedRawInnerSize = new Size(resultWidth, resultHeight);
-        cachedInnerRawSize = null;
-        cachedInnerSize = null;
-        return cachedRawInnerSize;
+        refreshViews();
+        return rawInnerView;
     }
 
     public Size elementSize() {
@@ -736,94 +633,17 @@ public class Box {
         return element != null && element.getComputedStyle().isBorderBox();
     }
 
-    private double resolveBoxLength(String value) {
-        if (element == null) return Math.max(0, Size.resolveLength(value, 0, 0));
-        double basis = Size.isPercent(value) ? Size.getScaleWidth(element) : 0;
-        return Math.max(0, Size.resolveLength(value, basis, 0));
-    }
-
-    /**
-     * margin 允许负值（CSS2 §8.3 未限制符号），例如 absolute 居中常用的
-     * margin: -10px 0 0 -10px；不能像 padding 一样钳制到 0。
-     */
-    private double resolveMarginLength(String value) {
-        if (element == null) return Size.resolveLength(value, 0, 0);
-        double basis = Size.isPercent(value) ? Size.getScaleWidth(element) : 0;
-        return Size.resolveLength(value, basis, 0);
-    }
-
-    /**
-     * 按空白切分最多 4 个 token，逐 token 映射后做 1-4 简写展开。
-     */
-    private <T> T[] parseFourSideShorthand(String raw, Function<String, T> mapper,
-                                           IntFunction<T[]> allocator, T zero) {
-        if (raw == null || raw.isBlank() || "unset".equals(raw)) {
-            T[] out = allocator.apply(4);
-            Arrays.fill(out, zero);
-            return out;
-        }
-        List<String> parts = Layout.splitTopLevelWhitespace(raw);
-        List<T> values = new ArrayList<>(4);
-        for (int i = 0; i < Math.min(parts.size(), 4); i++) {
-            values.add(mapper.apply(parts.get(i)));
-        }
-        return expandFourSideShorthand(values, allocator, zero);
-    }
-
-    private double[] parseFourSideLengths(String raw) {
-        Double[] expanded = parseFourSideShorthand(raw, this::resolveBoxLength, Double[]::new, 0.0);
-        return new double[]{expanded[0], expanded[1], expanded[2], expanded[3]};
-    }
-
-    private BoxLength[] parseFourSideBoxLengths(String raw) {
-        return parseFourSideShorthand(raw,
-                token -> isAuto(token) ? BoxLength.autoValue() : new BoxLength(resolveMarginLength(token), false),
-                BoxLength[]::new, BoxLength.zero());
-    }
-
-    /**
-     * 内容盒原点相对自身 border-box 原点的偏移（border + padding）。
-     * 不含 margin：margin 在 border-box 之外，子元素/滚动内容的定位基准
-     * 都是 border-box 原点；把 margin 算进来会让 Position.of 沿父链累加时
-     * 把每个中间祖先的 margin 重复计入一次。
-     */
     public double offset(String side) {
-        return getBorder(side).size + getPadding(side);
+        return metrics().offset(normalizeSide(side));
     }
 
-    public double getMarginHorizontal() {
-        return getMarginLeft() + getMarginRight();
-    }
-
-    public double getMarginVertical() {
-        return getMarginTop() + getMarginBottom();
-    }
-
-    public double getMarginLeft() {
-        return marginLeft;
-    }
-
-    public double getMarginTop() {
-        return marginTop;
-    }
-
-    public double getMarginRight() {
-        return marginRight;
-    }
-
-    public double getMarginBottom() {
-        return marginBottom;
-    }
-
-    public boolean isMarginAuto(String side) {
-        return switch (normalizeSide(side)) {
-            case "top" -> autoMarginTop;
-            case "right" -> autoMarginRight;
-            case "bottom" -> autoMarginBottom;
-            case "left" -> autoMarginLeft;
-            default -> false;
-        };
-    }
+    public double getMarginHorizontal() { return sides().margin().horizontal(); }
+    public double getMarginVertical() { return sides().margin().vertical(); }
+    public double getMarginLeft() { return sides().margin().left(); }
+    public double getMarginTop() { return sides().margin().top(); }
+    public double getMarginRight() { return sides().margin().right(); }
+    public double getMarginBottom() { return sides().margin().bottom(); }
+    public boolean isMarginAuto(String side) { return sides().isMarginAuto(normalizeSide(side)); }
 
     public double getBorderHorizontal() {
         return getBorderLeft() + getBorderRight();
@@ -849,29 +669,12 @@ public class Box {
         return borderBottom.size;
     }
 
-    public double getPaddingHorizontal() {
-        return getPaddingLeft() + getPaddingRight();
-    }
-
-    public double getPaddingVertical() {
-        return getPaddingTop() + getPaddingBottom();
-    }
-
-    public double getPaddingLeft() {
-        return paddingLeft;
-    }
-
-    public double getPaddingRight() {
-        return paddingRight;
-    }
-
-    public double getPaddingTop() {
-        return paddingTop;
-    }
-
-    public double getPaddingBottom() {
-        return paddingBottom;
-    }
+    public double getPaddingHorizontal() { return sides().padding().horizontal(); }
+    public double getPaddingVertical() { return sides().padding().vertical(); }
+    public double getPaddingLeft() { return sides().padding().left(); }
+    public double getPaddingTop() { return sides().padding().top(); }
+    public double getPaddingRight() { return sides().padding().right(); }
+    public double getPaddingBottom() { return sides().padding().bottom(); }
 
     public SideBorder getBorderSide(String side) {
         return getBorder(side);
@@ -903,26 +706,6 @@ public class Box {
         };
     }
 
-    private double getMargin(String side) {
-        return switch (normalizeSide(side)) {
-            case "top" -> marginTop;
-            case "right" -> marginRight;
-            case "bottom" -> marginBottom;
-            case "left" -> marginLeft;
-            default -> 0d;
-        };
-    }
-
-    private double getPadding(String side) {
-        return switch (normalizeSide(side)) {
-            case "top" -> paddingTop;
-            case "right" -> paddingRight;
-            case "bottom" -> paddingBottom;
-            case "left" -> paddingLeft;
-            default -> 0d;
-        };
-    }
-
     private void setBorder(String side, SideBorder value) {
         SideBorder border = value == null ? SideBorder.getDefault() : value;
         switch (normalizeSide(side)) {
@@ -930,35 +713,6 @@ public class Box {
             case "right" -> borderRight = border;
             case "bottom" -> borderBottom = border;
             case "left" -> borderLeft = border;
-        }
-    }
-
-    private void setMargin(String side, double value) {
-        switch (normalizeSide(side)) {
-            case "top" -> marginTop = value;
-            case "right" -> marginRight = value;
-            case "bottom" -> marginBottom = value;
-            case "left" -> marginLeft = value;
-        }
-        cachedSize = null;
-        cachedSizeElementSize = null;
-    }
-
-    private void setAutoMargin(String side, boolean value) {
-        switch (normalizeSide(side)) {
-            case "top" -> autoMarginTop = value;
-            case "right" -> autoMarginRight = value;
-            case "bottom" -> autoMarginBottom = value;
-            case "left" -> autoMarginLeft = value;
-        }
-    }
-
-    private void setPadding(String side, double value) {
-        switch (normalizeSide(side)) {
-            case "top" -> paddingTop = value;
-            case "right" -> paddingRight = value;
-            case "bottom" -> paddingBottom = value;
-            case "left" -> paddingLeft = value;
         }
     }
 
@@ -1049,16 +803,6 @@ public class Box {
 
         public boolean isEmpty() {
             return source == null || source.equals("none");
-        }
-    }
-
-    private record BoxLength(double length, boolean auto) {
-        private static BoxLength zero() {
-            return new BoxLength(0, false);
-        }
-
-        private static BoxLength autoValue() {
-            return new BoxLength(0, true);
         }
     }
 }

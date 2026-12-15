@@ -119,7 +119,12 @@ This subset uses zero cell spacing and separate borders. `border-spacing:0` can 
 
 **Inline**: inline/inline-block line breaking, baseline alignment ✅; **vertical-align only has a real effect with baseline** — all other keywords are silently inert.
 
-**Scrolling**: the five overflow values ✅ (clip clips without scrolling), custom-drawn scrollbars ✅, `scrollbar-gutter: stable`/`stable both-edges` ✅ (reserves a dedicated gutter so the scrollbar does not overlap content shadows; `auto` is the default), `scrollbar-width` ✅ (`auto`/`thin`/`none`/`<length>`; `none` hides the scrollbar but keeps scrolling), `scrollbar-color` ✅ (`auto` or `<thumb> <track>`), `::-webkit-scrollbar` / `-track` / `-thumb` / `-thumb:hover` / `-corner` ✅ (supports `width`/`height`, `background-color`, `border-radius`, `display:none`); the `scroll-behavior` property is not parsed (smooth scrolling is built in); scroll-snap, etc. ❌.
+**Scrolling and clipping** ✅
+
+- `overflow` accepts `visible`, `clip`, `hidden`, `auto` and `scroll`. With two values, the first controls the horizontal axis and the second controls the vertical axis, as in `overflow: hidden auto`. When one axis uses `auto`, `scroll` or `hidden`, the other axis computes `visible` to `auto` and `clip` to `hidden`.
+- `scrollbar-gutter` defaults to `auto`. With horizontal text, `stable` reserves one side when vertical overflow is `auto`, `scroll` or `hidden`. `stable both-edges` reserves equal space on the left and right. Only a horizontal scrollbar takes space from the height. Text wrapping, Flex and Grid update when the available space changes.
+- `scrollbar-width` accepts `auto`, `thin`, `none` and an AUI extension for pixel lengths. `none` hides the scrollbar and removes its gutter while keeping scrolling enabled. On `::-webkit-scrollbar`, `width` sizes the vertical track and `height` sizes the horizontal track. AUI adds one sixth of the track thickness on each side, so a 12px vertical track occupies 16px.
+- AUI supports `scrollbar-color` (`auto` or thumb and track colors) and custom styles for `::-webkit-scrollbar`, `-track`, `-thumb`, `-thumb:hover` and `-corner`, including `background-color`, `border-radius` and `display:none`. Smooth scrolling is built in. AUI does not parse `scroll-behavior` or scroll-snap properties.
 
 ## Painting and Visuals
 

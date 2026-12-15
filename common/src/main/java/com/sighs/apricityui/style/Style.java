@@ -713,10 +713,11 @@ public class Style extends AbstractMap<String, String> implements Cloneable {
             return;
         }
         if ("overflow".equals(styleName)) {
-            value = Interaction.normalizeOverflow(value);
-            overflow = value;
-            overflowX = value;
-            overflowY = value;
+            String[] axes = value.trim().split("\\s+", 3);
+            if (axes.length > 2) return;
+            overflowX = Interaction.normalizeOverflow(axes[0]);
+            overflowY = axes.length == 2 ? Interaction.normalizeOverflow(axes[1]) : overflowX;
+            overflow = overflowX.equals(overflowY) ? overflowX : overflowX + " " + overflowY;
             return;
         }
         if ("scrollbarGutter".equals(styleName)) {

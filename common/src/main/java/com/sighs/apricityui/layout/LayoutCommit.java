@@ -20,8 +20,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 
-import com.sighs.apricityui.style.Transform;
-
 public final class LayoutCommit {
     // visited 集合池：动画期间 commit 逐帧执行，每帧 new IdentityHashMap 从空表
     // 重新扩容到全文档元素数（内部 Object[] 链，JFR 归因约 81MB）。栈式池
@@ -183,7 +181,8 @@ public final class LayoutCommit {
             return true;
         }
         LayoutLifecycle.InitialCommitSlice slice = lifecycle.getInitialCommitSlice();
-        if (slice != null && (slice.generation != document.getRefreshGeneration()
+        if (slice != null && (slice.invalidated || slice.viewportVersion != document.getViewportVersion()
+                || slice.generation != document.getRefreshGeneration()
                 || slice.paintListRevision != lifecycle.getPaintListRevision())) {
             lifecycle.endInitialCommitSlice();
             slice = null;
@@ -193,12 +192,7 @@ public final class LayoutCommit {
             RenderBatchStats.recordFullLayoutCommit(RenderBatchStats.FullCommitReason.INITIAL);
         }
         slice.advancedThisFrame = true;
-        if (slice.gutterChanged) {
-            slice.gutterChanged = false;
-            slice.cursor = 0;
-            slice.scrollCursor = 0;
-            slice.textCursor = 0;
-        }
+        slice.advancing = true;
         RectFrameCache.begin();
         TransformFrameCache.begin();
         RectFrameCache.disableCommittedFallback();
@@ -223,20 +217,14 @@ public final class LayoutCommit {
                         || slice.transformDependencies[i] != target.getLayout().transformDependency(document)
                         || (displayed && !target.getLayout().hasCommittedRect(slice.rectDependencies[i]))) {
                     slice.cursor = 0;
-                    slice.scrollCursor = 0;
                     slice.textCursor = 0;
                     return false;
                 }
             }
             if (slice.paintListRevision != lifecycle.getPaintListRevision()) return false;
-            if (slice.scrollers == null) slice.scrollers = ScrollLayout.candidates(slice.targets, element -> true);
-            while (slice.scrollPrepareCursor < slice.scrollers.size()) {
-                slice.gutterChanged |= ScrollLayout.begin(slice.scrollers.get(slice.scrollPrepareCursor++));
-            }
-            while (slice.scrollCursor < slice.scrollers.size()) {
-                Element target = slice.scrollers.get(slice.scrollCursor++);
-                slice.gutterChanged |= ScrollLayout.measure(target);
-                if (slice.gutterChanged) return false; // resume with a new geometry pass
+            while (!slice.scrollComplete) {
+                slice.scrollComplete = slice.scrollPass.advance();
+                slice.scrollCursor++;
                 if (System.nanoTime() - sliceStartNs >= Math.max(0L, budgetNs)) return false;
             }
 
@@ -248,7 +236,6 @@ public final class LayoutCommit {
                 boolean displayed = Interaction.isDisplayed(target);
                 if (displayed && !target.getLayout().hasCommittedRect(target.getLayout().rectDependency(document))) {
                     slice.cursor = 0;
-                    slice.scrollCursor = 0;
                     slice.textCursor = 0;
                     return false;
                 }
@@ -268,6 +255,7 @@ public final class LayoutCommit {
             lifecycle.endInitialCommitSlice();
             return true;
         } finally {
+            slice.advancing = false;
             MeasurementScope.end();
             TransformFrameCache.enableCommittedFallback();
             RectFrameCache.enableCommittedFallback();
@@ -294,9 +282,10 @@ public final class LayoutCommit {
         RectFrameCache.disableCommittedFallback();
         TransformFrameCache.disableCommittedFallback();
         MeasurementScope.begin();
-        var scrollPass = new ScrollLayout.Pass();
+        var scrollPass = ScrollLayout.begin(document, targets);
         try (var ignored = scrollPass.enter()) {
-            if (settleScrollbars(ScrollLayout.candidates(targets, element -> true))) document.markHitTestDirtyAll();
+            while (!scrollPass.advance()) { /* finish the full pass */ }
+            if (scrollPass.guttersChanged()) document.markHitTestDirtyAll();
             for (Element target : targets) commitElement(target);
             prepareTextGeometries(targets);
             scrollPass.publish();
@@ -340,16 +329,11 @@ public final class LayoutCommit {
         RectFrameCache.begin();
         TransformFrameCache.begin();
         MeasurementScope.begin();
-        var scrollPass = new ScrollLayout.Pass();
+        List<Element> targets = document.getLayout().getCommitTargets();
+        var scrollPass = ScrollLayout.begin(document, targets);
         try (var ignored = scrollPass.enter()) {
-            List<Element> targets = document.getLayout().getCommitTargets();
-            boolean gutterChanged = settleScrollbars(ScrollLayout.candidates(targets, element -> {
-                if (isInSubtreeOf(element, roots)) return true;
-                for (Element root : roots) {
-                    if (RenderNode.isSameOrDescendant(root, element)) return true;
-                }
-                return false;
-            }));
+            while (!scrollPass.advance()) { /* settle any affected ancestor */ }
+            boolean gutterChanged = scrollPass.guttersChanged();
             if (gutterChanged) document.markHitTestDirtyAll();
             for (Element target : targets) {
                 if (isInSubtreeOf(target, roots) || gutterChanged && target.getLayout().getCommittedRectIfValid() == null) {
@@ -363,18 +347,6 @@ public final class LayoutCommit {
             TransformFrameCache.end();
             RectFrameCache.end();
         }
-    }
-
-    private static boolean settleScrollbars(List<Element> scrollers) {
-        boolean changed = false;
-        for (Element scroller : scrollers) changed |= ScrollLayout.begin(scroller);
-        boolean repeat;
-        do {
-            repeat = false;
-            for (Element scroller : scrollers) repeat |= ScrollLayout.measure(scroller);
-            changed |= repeat;
-        } while (repeat);
-        return changed;
     }
 
     public static void commitTransforms(Document document, Set<Element> roots) {
@@ -481,7 +453,7 @@ public final class LayoutCommit {
                 double[] shift = accumulateShift(target, deltas);
                 if (AuiLayoutBridge.hasStickyAncestorOrSelf(target)) {
                     commitElement(target);
-                } else if (shift[0] != 0 || shift[1] != 0) {
+                } else if (shift != null) {
                     commitScrollTranslatedElement(target, shift[0], shift[1]);
                 }
             }
@@ -493,23 +465,28 @@ public final class LayoutCommit {
     }
 
     /**
-     * 沿 route 累加本帧滚动位移，与 Position.forRender 的滚动烘焙一一对应：
-     * 每个祖先减去其 scroll（forRender: x -= scrollLeft，滚动增大坐标减小），
-     * 遇到 fixed 元素时自身计入、再向上断开。
+     * Keep translations consistent with AL's positioning rules. A skipped scroll still
+     * changes the route's dependency stamp, so only unrelated nodes return null.
      */
     private static double[] accumulateShift(Element target, IdentityHashMap<Element, double[]> deltas) {
         double shiftX = 0;
         double shiftY = 0;
+        boolean affected = false, bypass = false, fixed = false;
         for (Element routeElement : target.getRouteArray()) {
-            if (routeElement != target) {
-                double[] delta = deltas.get(routeElement);
-                if (delta != null) {
-                    shiftX -= delta[0];
-                    shiftY -= delta[1];
-                }
+            double[] delta = deltas.get(routeElement);
+            if (delta != null) affected = true;
+            if (fixed) continue;
+            String position = routeElement.getComputedStyle().position;
+            if (bypass && position != null && !position.isBlank() && !"static".equals(position)
+                    && !"unset".equals(position)) bypass = false;
+            if (delta != null && routeElement != target && (!bypass || routeElement == target.document.documentElement)) {
+                shiftX -= delta[0];
+                shiftY -= delta[1];
             }
-            if ("fixed".equals(routeElement.getComputedStyle().position)) break;
+            if ("absolute".equals(position)) bypass = true;
+            if ("fixed".equals(position)) fixed = true;
         }
+        if (!affected) return null;
         SHIFT_SCRATCH[0] = shiftX;
         SHIFT_SCRATCH[1] = shiftY;
         return SHIFT_SCRATCH;
@@ -525,7 +502,7 @@ public final class LayoutCommit {
             return;
         }
 
-        rect.translate(dx, dy);
+        if (dx != 0 || dy != 0) rect.translate(dx, dy);
         target.getLayout().commitRect(rect, target.getLayout().rectDependency(target.document));
         RectFrameCache.put(target, rect);
 

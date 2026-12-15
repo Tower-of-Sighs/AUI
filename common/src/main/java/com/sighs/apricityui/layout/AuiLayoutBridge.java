@@ -22,7 +22,7 @@ import com.sighs.apricitylayout.api.style.FloatType;
 import com.sighs.apricitylayout.api.style.GridStyle;
 import com.sighs.apricitylayout.api.style.LayoutStyle;
 import com.sighs.apricitylayout.api.style.Length;
-import com.sighs.apricitylayout.api.style.Overflow;
+import com.sighs.apricitylayout.api.scroll.ScrollMetrics;
 import com.sighs.apricitylayout.api.style.PositionType;
 import com.sighs.apricitylayout.api.style.TableStyle;
 
@@ -97,11 +97,7 @@ public final class AuiLayoutBridge {
                             : e instanceof Iframe frame ? frame.getIntrinsicSize() : ((Select) e).getIntrinsicSize();
                     return MeasureResult.of(size.width(), size.height());
                 });
-            tree.setScrollProvider(id, e -> {
-                var metrics = ScrollLayout.constraints(e);
-                return new ScrollInfo(e.getScrollLeft(), e.getScrollTop(), metrics.port().width(), metrics.port().height(),
-                        metrics.content().width(), metrics.content().height());
-            });
+            tree.setScrollProvider(id, e -> new ScrollInfo(e.getScrollLeft(), e.getScrollTop(), 0, 0, 0, 0));
         }
         public NodeId parent() { return node(element.parentElement); }
         public Object routeIdentity() { return element.getRouteArray(); }
@@ -149,7 +145,7 @@ public final class AuiLayoutBridge {
                 if (viewport.layoutWidth() > 1 && viewport.layoutHeight() > 1)
                     return new com.sighs.apricitylayout.api.geometry.Size(viewport.layoutWidth(), viewport.layoutHeight());
             }
-            return Size.getWindowSize().core();
+            return new com.sighs.apricitylayout.api.geometry.Size(viewportWidth(), viewportHeight());
         }
         public String textContent() { return element.innerText; }
         public String translatedContent() { return element instanceof Translation t ? t.getTranslatedText() : null; }
@@ -160,7 +156,21 @@ public final class AuiLayoutBridge {
         public boolean replaced() { return Layout.isReplacedElement(element); }
         public boolean atomicInline() { return requiresIndependentInlinePaint(element); }
         public boolean scrollContainer() { return ScrollbarStyle.isLocalScrollContainer(element); }
-        public double gutter(boolean horizontal) { return ScrollLayout.gutter(element, horizontal); }
+        public boolean scrollViewport() { return ScrollbarStyle.isViewport(element); }
+        public com.sighs.apricitylayout.api.geometry.Size controlContent() {
+            return ((AbstractText) element).measureControlScrollContent().core();
+        }
+        public void guttersChanged() {
+            var state = element.getLayout();
+            state.invalidateLayoutSubtree();
+            state.invalidateLayoutAncestors();
+        }
+        public void publishScrollMetrics(ScrollMetrics metrics) {
+            element.getLayout().scrollMetrics = metrics;
+            element.scrollWidth = metrics.content().width();
+            element.scrollHeight = metrics.content().height();
+            if (element.document != null) element.document.onScrollMetricsCommitted(element);
+        }
         public long layoutVersion() { return element.getLayout().layoutDependency(); }
         public long textVersion() { return element.getLayout().textDependency(); }
         public void publishSize(com.sighs.apricitylayout.api.geometry.Size value) {
@@ -303,7 +313,9 @@ public final class AuiLayoutBridge {
         var builder = LayoutStyle.builder().display(display(s.display))
                 .position(keyword(s.position, PositionType.STATIC)).floatType(keyword(s.cssFloat, FloatType.NONE))
                 .clearType(keyword(s.clear, ClearType.NONE)).direction(keyword(s.direction, Direction.LTR))
-                .overflowX(keyword(s.overflowX().name(), Overflow.VISIBLE)).overflowY(keyword(s.overflowY().name(), Overflow.VISIBLE))
+                .overflowX(ScrollbarStyle.overflow(element, true).layout)
+                .overflowY(ScrollbarStyle.overflow(element, false).layout)
+                .scrollbar(ScrollbarStyle.layout(element))
                 .width(s.widthLength().toLength()).height(s.heightLength().toLength())
                 .minWidth(s.minWidthLength().toLength()).minHeight(s.minHeightLength().toLength())
                 .maxWidth(s.maxWidthLength().toLength()).maxHeight(s.maxHeightLength().toLength())
@@ -371,10 +383,10 @@ public final class AuiLayoutBridge {
         String zIndex = style.zIndex == null ? "auto" : style.zIndex.trim().toLowerCase();
         if (!"static".equals(position) || !"auto".equals(zIndex)) return true;
 
-        Box box = Box.of(element);
-        if (box.getPaddingHorizontal() != 0 || box.getPaddingVertical() != 0
-                || box.getBorderHorizontal() != 0 || box.getBorderVertical() != 0
-                || box.getMarginHorizontal() != 0 || box.getMarginVertical() != 0
+        var box = Box.of(element).sides();
+        if (box.padding().horizontal() != 0 || box.padding().vertical() != 0
+                || box.border().horizontal() != 0 || box.border().vertical() != 0
+                || box.margin().horizontal() != 0 || box.margin().vertical() != 0
                 || box.isMarginAuto("left") || box.isMarginAuto("right")
                 || box.isMarginAuto("top") || box.isMarginAuto("bottom")) {
             return true;

@@ -105,6 +105,7 @@ public final class Interaction {
         String value = raw.trim().toLowerCase(Locale.ROOT);
         return switch (value) {
             case "auto", "stable", "stable both-edges" -> value;
+            case "both-edges stable" -> "stable both-edges";
             default -> "auto";
         };
     }
@@ -241,6 +242,7 @@ public final class Interaction {
     public enum Overflow {
         VISIBLE("visible"), HIDDEN("hidden"), SCROLL("scroll"), AUTO("auto"), CLIP("clip");
 
+        public final com.sighs.apricitylayout.api.style.Overflow layout = com.sighs.apricitylayout.api.style.Overflow.valueOf(name());
         private final String css;
 
         Overflow(String css) {
