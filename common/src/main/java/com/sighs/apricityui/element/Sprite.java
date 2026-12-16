@@ -46,7 +46,7 @@ public class Sprite extends Div {
     private String pendingFrameMetricsSrc = "";
 
     public Sprite(Document document) {
-        super(document);
+        super(document, TAG_NAME);
     }
 
     private static boolean isHandleReady(ImageHandle handle) {
