@@ -5,6 +5,7 @@ import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.render.RenderBatchStats.FullCommitReason;
 import com.sighs.apricityui.render.RenderNode;
+import com.sighs.apricitylayout.api.scroll.ScrollPass;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -322,7 +323,7 @@ public final class LayoutLifecycle {
         public int cursor;
         public int scrollCursor;
         public int textCursor;
-        final com.sighs.apricitylayout.api.scroll.ScrollPass scrollPass;
+        final ScrollPass scrollPass;
         boolean scrollComplete;
         boolean advancing, invalidated;
         public long generation;

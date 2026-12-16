@@ -44,7 +44,7 @@ public final class LayoutState {
         }
         @Override public void set(Position next) {
             var id = AuiLayoutBridge.node(element);
-            input.bridge.tree.assignPosition(id, next == null ? null : new com.sighs.apricitylayout.api.geometry.Position(next.x, next.y));
+            input.bridge.tree.assignPosition(id, next == null ? null : next.core());
             value = next;
         }
         @Override public void expandClear() {

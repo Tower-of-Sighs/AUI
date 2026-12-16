@@ -9,8 +9,6 @@ import java.util.List;
 
 /** Coordinates publication with the host's paint gate. All measurements belong to the layout tree. */
 public final class ScrollLayout {
-    private ScrollLayout() {}
-
     public static ScrollMetrics metrics(Element element) { return element.getLayout().scrollMetrics; }
 
     public static ScrollMetrics resolve(Element element) {
