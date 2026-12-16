@@ -342,6 +342,10 @@ public final class GlyphCache {
             AuiServices.render().writeImagePixels(image, 0, 0, width, height, abgr);
             String name = "apricityui:font/glyph/" + Integer.toHexString(UUID.randomUUID().hashCode());
             Object texture = AuiServices.render().createDynamicTexture(name, image, true);
+            if (texture == null) {
+                image.close();
+                return;
+            }
             entry.location = TextureKey.of(name.substring("apricityui:".length()));
             entry.standaloneTexture = texture;
             entry.texW = width;
@@ -565,6 +569,7 @@ public final class GlyphCache {
             }
             if (cursorY + height > ATLAS_SIZE) return false;
             ensureTexture();
+            if (texture == null) return false;
             lastUsed = ++clock;
             return true;
         }
@@ -596,19 +601,31 @@ public final class GlyphCache {
             if (texture != null) return;
             NativeImage image = new NativeImage(NativeImage.Format.RGBA, ATLAS_SIZE, ATLAS_SIZE, true);
             Object created = AuiServices.render().createDynamicTexture(name, image, true);
+            if (created == null) {
+                // Headless/test backends do not create GPU textures. Reusing the
+                // failed page would allocate a fresh full-size image for every glyph.
+                image.close();
+                return;
+            }
             pixels = image;
             texture = created;
             AuiServices.render().registerTexture(created, AuiServices.resources().textureLocation(location));
         }
 
         void close() {
-            if (texture == null) return;
-            try {
-                AuiServices.render().releaseTexture(AuiServices.resources().textureLocation(location));
-            } catch (RuntimeException ignored) {
+            if (texture != null) {
+                try {
+                    AuiServices.render().releaseTexture(AuiServices.resources().textureLocation(location));
+                } catch (RuntimeException ignored) {
+                }
+                texture = null;
             }
-            texture = null;
-            pixels = null;
+            // Headless backends return null from createDynamicTexture; the CPU image
+            // still has to be freed even though there is no GPU texture to release.
+            if (pixels != null) {
+                pixels.close();
+                pixels = null;
+            }
         }
     }
 }

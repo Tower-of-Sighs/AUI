@@ -346,7 +346,7 @@ public class WorldWindow {
     }
 
     private static float sanitizeFollowFactor(float value) {
-        return Float.isFinite(value) ? Mth.clamp(value, 0.0f, 1.0f) : DEFAULT_FOLLOW_FACTOR;
+        return Float.isFinite(value) ? Math.max(0.0f, Math.min(1.0f, value)) : DEFAULT_FOLLOW_FACTOR;
     }
 
     private static float sanitizeDimension(float value) {

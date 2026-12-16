@@ -1,4 +1,4 @@
-def renderPearl = project.projectDir.name.endsWith('26.3')
+def renderPearl = project.projectDir.name.endsWith('26.3') || project.projectDir.name.endsWith('26.4')
 tasks.named('processResources', ProcessResources).configure {
     inputs.property 'backgroundRenderPearl', renderPearl
     filesMatching('assets/apricityui/shaders/core/background.vsh') {

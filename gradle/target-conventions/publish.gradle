@@ -99,6 +99,7 @@ def publishMinecraftVersion = [
         neoforge : providers.gradleProperty('neoforge_121_minecraft_version')
                 .orElse(providers.gradleProperty('neoforge_261_minecraft_version'))
                 .orElse(providers.gradleProperty('neoforge_263_minecraft_version'))
+                .orElse(providers.gradleProperty('neoforge_264_minecraft_version'))
 ][publishLoader]
 
 def publishArtifactTask = tasks.findByName('remapJar') != null ?
