@@ -5,6 +5,7 @@ import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.render.RenderBatchStats.FullCommitReason;
 import com.sighs.apricityui.render.RenderNode;
+import com.sighs.apricitylayout.api.scroll.ScrollPass;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -18,6 +19,7 @@ import java.util.Set;
  */
 public final class LayoutLifecycle {
     private final Document owner;
+    final AuiLayoutBridge bridge = new AuiLayoutBridge();
     private volatile long timedLayoutGeneration = -1L;
     private volatile InitialCommitSlice initialCommitSlice;
     private boolean paintListDirty;
@@ -297,37 +299,41 @@ public final class LayoutLifecycle {
     }
 
     public InitialCommitSlice beginInitialCommitSlice() {
-        InitialCommitSlice slice = new InitialCommitSlice(getCommitTargets(), paintListRevision);
+        InitialCommitSlice slice = new InitialCommitSlice(owner, getCommitTargets(), paintListRevision);
         slice.generation = owner.getRefreshGeneration();
         initialCommitSlice = slice;
         return slice;
     }
 
     public void endInitialCommitSlice() {
+        InitialCommitSlice previous = initialCommitSlice;
         initialCommitSlice = null;
+        if (previous != null) previous.scrollPass.cancel();
     }
 
     /** Main-thread state bound to a versioned, unique geometry sequence, never a paint cursor. */
     public static final class InitialCommitSlice {
         public final List<Element> targets;
         public final long paintListRevision;
+        final long viewportVersion;
         public final long[] rectDependencies;
         public final long[] transformDependencies;
         public final boolean[] displayed;
         public final long startNs = System.nanoTime();
         public int cursor;
         public int scrollCursor;
-        public int scrollPrepareCursor;
         public int textCursor;
-        final ScrollLayout.Pass scrollPass = new ScrollLayout.Pass();
-        public boolean gutterChanged;
-        List<Element> scrollers;
+        final ScrollPass scrollPass;
+        boolean scrollComplete;
+        boolean advancing, invalidated;
         public long generation;
         public boolean advancedThisFrame;
 
-        InitialCommitSlice(List<Element> targets, long paintListRevision) {
+        InitialCommitSlice(Document document, List<Element> targets, long paintListRevision) {
+            scrollPass = ScrollLayout.begin(document, targets);
             this.targets = targets;
             this.paintListRevision = paintListRevision;
+            viewportVersion = document.getViewportVersion();
             rectDependencies = new long[targets.size()];
             transformDependencies = new long[targets.size()];
             displayed = new boolean[targets.size()];

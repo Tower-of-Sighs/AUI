@@ -35,7 +35,7 @@ public final class LayoutInvalidation {
     private static final Set<String> TEXT_LAYOUT_PROPS = Set.of(
             "fontSize", "lineHeight", "fontFamily", "fontWeight", "fontStyle", "textStroke",
             "direction", "letterSpacing", "textAlign", "verticalAlign", "textIndent", "whiteSpace", "wordBreak", "textOverflow",
-            "lineClamp", "textTransform"
+            "overflowWrap", "lineClamp", "textTransform"
     );
     private static final String[] BORDER_SIDES = {"top", "right", "bottom", "left"};
 
@@ -127,7 +127,6 @@ public final class LayoutInvalidation {
 
     public static void textCachesChanged(Element element) {
         element.getRenderer().text.clear();
-        element.getRenderer().wrappedText.clear();
         element.getLayout().size.clear();
     }
 
@@ -151,7 +150,6 @@ public final class LayoutInvalidation {
         boolean textGeometryChanged = check.test(Style.getTextPropWithoutColor());
         if (textChanged) {
             renderer.text.clear();
-            renderer.wrappedText.clear();
             dirtyMask |= Drawer.REPAINT;
         }
         if (textGeometryChanged) {
@@ -186,6 +184,5 @@ public final class LayoutInvalidation {
 
         return dirtyMask;
     }
-
 
 }

@@ -1,7 +1,7 @@
 package com.sighs.apricityui.render;
 
 import com.sighs.apricityui.init.Document;
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.spi.AuiClientService;
 import com.sighs.apricityui.spi.AuiRenderService;
@@ -129,7 +129,7 @@ class FilterRendererStencilTest {
             composites.clear();
             RectFrameCache.begin();
             TransformFrameCache.begin();
-            LayoutMeasureCache.begin();
+            MeasurementScope.begin();
             StyleFrameCache.begin();
             try {
                 for (RenderNode node : List.copyOf(document.getPaintList())) render(node);
@@ -140,7 +140,7 @@ class FilterRendererStencilTest {
                 assertSame(main, bound);
             } finally {
                 StyleFrameCache.end();
-                LayoutMeasureCache.end();
+                MeasurementScope.end();
                 TransformFrameCache.end();
                 RectFrameCache.end();
                 document.remove();

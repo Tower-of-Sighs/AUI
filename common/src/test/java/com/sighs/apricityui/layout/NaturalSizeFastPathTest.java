@@ -1,5 +1,7 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.style.Style;
@@ -18,12 +20,12 @@ class NaturalSizeFastPathTest {
         Size.setViewportOverride(1000, 800);
         document = TestDocumentFactory.createDocument();
         document.body.setAttribute("style", "margin:0;padding:0;width:800px;");
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
     }
 
     @AfterEach
     void cleanup() {
-        LayoutMeasureCache.end();
+        MeasurementScope.end();
         Size.clearViewportOverride();
         document.remove();
     }

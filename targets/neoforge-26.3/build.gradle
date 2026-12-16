@@ -119,6 +119,9 @@ neoForge {
 }
 
 repositories {
+    maven { url = 'https://maven.sighs.cc/repository/maven-releases/' }
+    maven { url = 'https://maven.sighs.cc/repository/maven-snapshots/' }
+
     mavenCentral()
     mavenLocal()
     // Rhino (and KubeJS, when a 26.3 coordinate exists) live on the Latvian maven.
@@ -170,6 +173,12 @@ dependencies {
     runtimeOnly "dev.latvian.mods:rhino:${rhino_version}"
     // KubeJS is optional: only add compileOnly+kubejs-neoforge for 26.3 when a
     // coordinate is published; the mod main class guards on ModList.isLoaded.
+    jarJar(implementation("com.sighs:apricitylayout:${apricity_layout_version}")) {
+        version {
+            strictly "[${apricity_layout_version}]"
+            prefer "${apricity_layout_version}"
+        }
+    }
 }
 
 tasks.named('sourcesJar', Jar).configure {

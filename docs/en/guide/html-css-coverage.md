@@ -119,7 +119,12 @@ This subset uses zero cell spacing and separate borders. `border-spacing:0` can 
 
 **Inline**: inline/inline-block line breaking, baseline alignment ✅; **vertical-align only has a real effect with baseline** — all other keywords are silently inert.
 
-**Scrolling**: the five overflow values ✅ (clip clips without scrolling), custom-drawn scrollbars ✅, `scrollbar-gutter: stable`/`stable both-edges` ✅ (reserves a dedicated gutter so the scrollbar does not overlap content shadows; `auto` is the default), `scrollbar-width` ✅ (`auto`/`thin`/`none`/`<length>`; `none` hides the scrollbar but keeps scrolling), `scrollbar-color` ✅ (`auto` or `<thumb> <track>`), `::-webkit-scrollbar` / `-track` / `-thumb` / `-thumb:hover` / `-corner` ✅ (supports `width`/`height`, `background-color`, `border-radius`, `display:none`); the `scroll-behavior` property is not parsed (smooth scrolling is built in); scroll-snap, etc. ❌.
+**Scrolling and clipping** ✅
+
+- `overflow` accepts `visible`, `clip`, `hidden`, `auto` and `scroll`. With two values, the first controls the horizontal axis and the second controls the vertical axis, as in `overflow: hidden auto`. When one axis uses `auto`, `scroll` or `hidden`, the other axis computes `visible` to `auto` and `clip` to `hidden`.
+- `scrollbar-gutter` defaults to `auto`. With horizontal text, `stable` reserves one side when vertical overflow is `auto`, `scroll` or `hidden`. `stable both-edges` reserves equal space on the left and right. Only a horizontal scrollbar takes space from the height. Text wrapping, Flex and Grid update when the available space changes.
+- `scrollbar-width` accepts `auto`, `thin`, `none` and an AUI extension for pixel lengths. `none` hides the scrollbar and removes its gutter while keeping scrolling enabled. On `::-webkit-scrollbar`, `width` sizes the vertical track and `height` sizes the horizontal track. AUI adds one sixth of the track thickness on each side, so a 12px vertical track occupies 16px.
+- AUI supports `scrollbar-color` (`auto` or thumb and track colors) and custom styles for `::-webkit-scrollbar`, `-track`, `-thumb`, `-thumb:hover` and `-corner`, including `background-color`, `border-radius` and `display:none`. Smooth scrolling is built in. AUI does not parse `scroll-behavior` or scroll-snap properties.
 
 ## Painting and Visuals
 
@@ -147,7 +152,8 @@ This subset uses zero cell spacing and separate borders. `border-spacing:0` can 
 
 - ✅ font-family (@font-face + fallback chain), font-size, line-height, text-indent, letter-spacing, the six white-space values, **word-break (normal/break-all/keep-all, with basic CJK detection)**, text-overflow:ellipsis, line-clamp, direction;
 - 🟡 font-weight (bolder/lighter map fixed to 700/300, not computed from the parent's weight); **font-style only honors oblique — italic does not trigger italics**; text-align's **justify is equivalent to start**; text-decoration only has underline/line-through; text-stroke supports the shorthand, px widths (including fractions), and color; text-shadow supports multiple layers, color/currentColor, px/em/rem/vw/vh lengths, and blur, with blur approximated by a 13-tap Gaussian kernel rather than pixel-identical browser rendering;
-- ❌ font shorthand, text-transform, overflow-wrap, word-spacing;
+- ✅ `overflow-wrap` (alias `word-wrap`) is inherited and defaults to `normal`. When soft wrapping is allowed, both `break-word` and `anywhere` can split a word too long to fit on a line. Only `anywhere` counts those extra breaks when calculating the `min-content` width. A `<textarea>` defaults to `break-word` and accepts CSS overrides.
+- ❌ font shorthand, text-transform, word-spacing.
 - Non-standard extensions: `selection-color` (selection color);
 - The default font size is fixed at **16px** (web semantics: font-size equals the rendered pixel size, and em/rem are based on 16px as well).
 

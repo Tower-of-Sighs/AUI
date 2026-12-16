@@ -30,6 +30,8 @@ sourceSets {
     test.resources.srcDir '../../common/src/test/resources'
 }
 
+jarJar.enable()
+
 minecraft {
     mappings channel: 'official', version: forge_minecraft_version
     accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
@@ -98,6 +100,9 @@ tasks.register('runGameTestServer') {
 }
 
 repositories {
+    maven { url = 'https://maven.sighs.cc/repository/maven-releases/' }
+    maven { url = 'https://maven.sighs.cc/repository/maven-snapshots/' }
+
     mavenCentral()
     maven {
         name = 'MinecraftForge'
@@ -133,6 +138,15 @@ dependencies {
     testImplementation fg.deobf('curse.maven:rhino-416294:3525704')
     implementation 'org.joml:joml:1.10.5'
     embeddedJoml 'org.joml:joml:1.10.5'
+    minecraftLibrary "com.sighs:apricitylayout:${apricity_layout_version}"
+    jarJar(group: 'com.sighs', name: 'apricitylayout', version: "[${apricity_layout_version}]")
+}
+
+tasks.named('jar', Jar) {
+    dependsOn tasks.named('jarJar')
+    from({ zipTree(tasks.named('jarJar').get().archiveFile.get().asFile) }) {
+        include 'META-INF/jarjar/**'
+    }
 }
 
 tasks.named('createMcpToSrg').configure {

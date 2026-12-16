@@ -59,6 +59,9 @@ tasks.register('prepareCommonSources', Sync) {
 tasks.named('compileJava').configure { dependsOn 'prepareCommonSources' }
 
 repositories {
+    maven { url = 'https://maven.sighs.cc/repository/maven-releases/' }
+    maven { url = 'https://maven.sighs.cc/repository/maven-snapshots/' }
+
     mavenCentral()
     maven { url = 'https://www.cursemaven.com' }
     maven { url = 'https://maven.latvian.dev/releases' }
@@ -76,6 +79,7 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'com.google.code.gson:gson:2.10.1'
+    include(implementation("com.sighs:apricitylayout:${apricity_layout_version}"))
 }
 
 tasks.named('processResources', ProcessResources).configure {

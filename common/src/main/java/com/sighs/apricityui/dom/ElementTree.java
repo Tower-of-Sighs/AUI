@@ -345,7 +345,6 @@ public final class ElementTree {
         }
     }
 
-
     private void updateSubtree(Node root, Node parent, int depth, Document document) {
         root.parentNode = parent;
         root.depth = depth;
@@ -431,6 +430,7 @@ public final class ElementTree {
             }
         }
         element.children = elementChildren;
+        element.getLayout().childrenChanged();
         element.syncSelectStateAfterChildrenChanged();
     }
 

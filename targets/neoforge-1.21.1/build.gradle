@@ -101,6 +101,9 @@ neoForge {
 }
 
 repositories {
+    maven { url = 'https://maven.sighs.cc/repository/maven-releases/' }
+    maven { url = 'https://maven.sighs.cc/repository/maven-snapshots/' }
+
     mavenCentral()
     mavenLocal()
     // KubeJS / Rhino (see D:\work\reference\AUI for the reference coordinates)
@@ -167,6 +170,13 @@ dependencies {
         def jars = devLibs.listFiles()?.findAll { it.name.endsWith('.jar') }
         if (jars) runtimeOnly files(jars)
     }
+    jarJar(implementation("com.sighs:apricitylayout:${apricity_layout_version}")) {
+        version {
+            strictly "[${apricity_layout_version}]"
+            prefer "${apricity_layout_version}"
+        }
+    }
+    additionalRuntimeClasspath "com.sighs:apricitylayout:${apricity_layout_version}"
 }
 
 tasks.named('sourcesJar', Jar).configure {

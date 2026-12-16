@@ -55,6 +55,21 @@ cd targets\forge-1.20.1
 .\gradlew.bat testMatrix
 ```
 
+### 联调 ApricityLayout（可选）
+
+默认使用 `gradle.properties` 中 `apricity_layout_version` 指定的 Maven 包，无需下载子模块。
+要同时修改 AUI 和 AL，在 AUI 根目录执行以下命令。
+
+```powershell
+git submodule update --init -- targets/apricitylayout
+.\gradlew.bat -p common test -PuseLocalApricityLayout=true
+.\gradlew.bat build -PuseLocalApricityLayout=true
+```
+
+开启后，Gradle 会直接编译 `targets/apricitylayout` 中的源码。这个目录与 AUI 旁边单独克隆的 AL 各自独立。
+在各平台目录里运行 `build` 或 `runClient` 时也可以加同一个参数。省略该参数即可恢复默认的 Maven 依赖。
+子模块固定在 AUI 记录的 AL 提交上。拉取 AUI 更新后，可再次执行上面的 `git submodule update` 命令同步。
+
 ## 开发规范
 
 ### 边界约定

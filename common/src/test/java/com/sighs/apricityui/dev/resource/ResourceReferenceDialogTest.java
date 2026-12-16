@@ -1,5 +1,7 @@
 package com.sighs.apricityui.dev.resource;
 
+import com.sighs.apricitylayout.api.style.Display;
+
 import com.sighs.apricityui.loader.Loader;
 import org.junit.jupiter.api.Test;
 

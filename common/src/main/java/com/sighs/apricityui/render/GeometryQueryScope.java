@@ -1,6 +1,6 @@
 package com.sighs.apricityui.render;
 
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.style.StyleFrameCache;
 
 /**
@@ -12,7 +12,7 @@ public final class GeometryQueryScope implements AutoCloseable {
 
     private GeometryQueryScope() {
         RectFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         StyleFrameCache.begin();
     }
 
@@ -25,7 +25,7 @@ public final class GeometryQueryScope implements AutoCloseable {
         if (closed) return;
         closed = true;
         StyleFrameCache.end();
-        LayoutMeasureCache.end();
+        MeasurementScope.end();
         RectFrameCache.end();
     }
 }

@@ -1,6 +1,8 @@
 package com.sighs.apricityui.style;
 
+import com.sighs.apricitylayout.api.scroll.ScrollbarGutter;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.parser.CSS;
 import com.sighs.apricityui.parser.Selector.PseudoElement;
 import java.util.HashMap;
@@ -32,15 +34,10 @@ public final class ScrollbarStyle {
         return root.overflowX() == Interaction.Overflow.VISIBLE && root.overflowY() == Interaction.Overflow.VISIBLE;
     }
 
-    public static boolean scrollable(Interaction.Overflow overflow) {
-        return overflow == Interaction.Overflow.AUTO || overflow == Interaction.Overflow.SCROLL
-                || overflow == Interaction.Overflow.HIDDEN;
-    }
-
     public static boolean isLocalScrollContainer(Element element) {
         return !isViewport(element) && !propagatesBodyOverflow(element)
-                && !"inline".equals(element.getComputedStyle().display)
-                && (scrollable(overflow(element, true)) || scrollable(overflow(element, false)));
+                && (!"inline".equals(element.getComputedStyle().display) || Layout.isReplacedElement(element))
+                && (overflow(element, true).layout.scrollable() || overflow(element, false).layout.scrollable());
     }
 
     public static boolean auto(Element owner, Interaction.Overflow overflow) {
@@ -62,16 +59,33 @@ public final class ScrollbarStyle {
         return scale > 0 && Double.isFinite(scale) ? devicePixels / scale : devicePixels;
     }
 
-    public static double trackSize(Element owner) {
-        Double size = explicitSize(owner);
-        return size == null ? devicePixels(owner, 6.0) : size;
+    // AUI draws a six-pixel track with one pixel of space on either side at native scale.
+    private static final double TRACK_FRACTION = 6.0 / 8.0;
+
+    public static double trackSize(double occupied) {
+        return occupied * TRACK_FRACTION;
     }
 
-    public static double inset(double trackSize) { return trackSize / 6.0; }
+    public static com.sighs.apricitylayout.api.scroll.ScrollbarStyle layout(Element owner) {
+        if (!isViewport(owner) && !isLocalScrollContainer(owner)) {
+            return com.sighs.apricitylayout.api.scroll.ScrollbarStyle.OVERLAY;
+        }
+        var gutter = switch (Interaction.normalizeScrollbarGutter(owner.getComputedStyle().scrollbarGutter)) {
+            case "stable" -> ScrollbarGutter.STABLE;
+            case "stable both-edges" -> ScrollbarGutter.STABLE_BOTH_EDGES;
+            default -> ScrollbarGutter.AUTO;
+        };
+        if (hidden(owner)) return com.sighs.apricitylayout.api.scroll.ScrollbarStyle.OVERLAY;
+        Double size = parseCssLength(Interaction.normalizeScrollbarWidth(owner.getComputedStyle().scrollbarWidth));
+        double fallback = size == null ? devicePixels(owner, 6.0) : size;
+        return new com.sighs.apricitylayout.api.scroll.ScrollbarStyle(gutter,
+                thickness(owner, "height", fallback), thickness(owner, "width", fallback));
+    }
 
-    public static double gutter(Element owner) {
-        double size = trackSize(owner);
-        return size + 2 * inset(size);
+    private static double thickness(Element owner, String property, double fallback) {
+        Double track = parseCssLength(pseudoValue(owner, PseudoElement.SCROLLBAR, property, null));
+        double thickness = Math.max(0, track == null ? fallback : track) / TRACK_FRACTION;
+        return Double.isFinite(thickness) ? thickness : 0;
     }
 
     public static boolean mayPaint(Element owner) {
@@ -91,7 +105,6 @@ public final class ScrollbarStyle {
         if (declaration == null || declaration.value() == null || declaration.value().isBlank()) return fallback;
         return declaration.value().trim();
     }
-
 
     // Cache only parsing; scale-dependent DP conversion stays outside this cache.
     private static final ThreadLocal<Map<String, Double>> PARSED_LENGTHS = ThreadLocal.withInitial(
@@ -124,18 +137,6 @@ public final class ScrollbarStyle {
         } catch (NumberFormatException ignored) {
             return null;
         }
-    }
-
-    private static Double explicitSize(Element owner) {
-        Double fromPseudo = parseCssLength(pseudoValue(owner, PseudoElement.SCROLLBAR, "width", null));
-        if (fromPseudo != null) return Math.max(0d, fromPseudo);
-
-        String normalized = Interaction.normalizeScrollbarWidth(
-                owner.getComputedStyle().scrollbarWidth);
-        if ("none".equals(normalized)) return null;
-        if ("thin".equals(normalized)) return devicePixels(owner, 6.0);
-        Double length = parseCssLength(normalized);
-        return length == null ? null : Math.max(0d, length);
     }
 
 }

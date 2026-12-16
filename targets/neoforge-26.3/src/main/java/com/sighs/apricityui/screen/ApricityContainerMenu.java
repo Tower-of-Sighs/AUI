@@ -261,7 +261,6 @@ public class ApricityContainerMenu extends AbstractContainerMenu {
         super.clicked(slotIndex, buttonNum, input, player);
     }
 
-
     @Override
     public @Nonnull ItemStack quickMoveStack(@Nonnull Player player, int slotIndex) {
         if (slotIndex < 0 || slotIndex >= slots.size()) return ItemStack.EMPTY;
@@ -357,7 +356,6 @@ public class ApricityContainerMenu extends AbstractContainerMenu {
         }
         return inserted;
     }
-
 
     private boolean isPlayerSlot(int slotIndex) {
         return hasPlayerPool() && slotIndex >= playerSlotStart && slotIndex < playerSlotEnd;

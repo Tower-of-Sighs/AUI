@@ -1,8 +1,10 @@
 package com.sighs.apricityui.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.sighs.apricitylayout.api.geometry.LayoutResult;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.loader.Loader;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
@@ -15,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Rect {
+    private LayoutResult layout;
     private final Size elementSize;
     private final boolean displayed;
     public Element element;
@@ -40,12 +43,18 @@ public class Rect {
     public Rect(Element element) {
         this.element = element;
         displayed = Interaction.isDisplayed(element);
-        position = displayed ? Position.forRender(element) : Position.ZERO;
+        layout = displayed ? AuiLayoutBridge.resolve(element) : LayoutResult.hidden();
         box = Box.of(element);
-        elementSize = displayed ? box.elementSize() : Size.ZERO;
+        position = displayed ? new Position(layout.renderOrigin().x, layout.renderOrigin().y) : Position.ZERO;
+        elementSize = displayed ? new Size(layout.borderBox().width(), layout.borderBox().height()) : Size.ZERO;
         paintBox = box;
         paintVersion = element.getLayout().paintVersion();
         documentPath = element.document.getPath();
+    }
+
+    /** Snapshot for this frame. Geometry readers must never re-enter layout during paint. */
+    public LayoutResult layout() {
+        return layout;
     }
 
     public static Rect of(Element element) {
@@ -199,7 +208,8 @@ public class Rect {
      * 不就地修改 position 字段——它可能引用共享的 {@link Position#ZERO}。
      */
     public void translate(double dx, double dy) {
-        position = new Position(position.x + dx, position.y + dy);
+        layout = layout.withPosition(layout.borderBox().x() + dx, layout.borderBox().y() + dy);
+        position = new Position(layout.renderOrigin().x, layout.renderOrigin().y);
         visualBounds = null;
         transformedBounds = null;
         transformedBoundsComputed = false;
@@ -264,8 +274,8 @@ public class Rect {
      */
     private double[] visualBox() {
         Box box = paintBox();
-        double x = position.x + box.getMarginLeft();
-        double y = position.y + box.getMarginTop();
+        double x = layout.borderBox().x();
+        double y = layout.borderBox().y();
         double w = elementSize.width();
         double h = elementSize.height();
 
@@ -324,8 +334,8 @@ public class Rect {
         Graph.beginBatch();
         Graph.drawComplexRoundedBorder(
                 PoseMatrices.of(poseStack),
-                (float) (position.x + box.getMarginLeft()) - expand,
-                (float) (position.y + box.getMarginTop()) - expand,
+                (float) layout.borderBox().x() - expand,
+                (float) layout.borderBox().y() - expand,
                 outerWidth,
                 outerHeight,
                 radii,
@@ -352,8 +362,8 @@ public class Rect {
         int leftC = leftBorder.color().getValue();
         int rightC = rightBorder.color().getValue();
 
-        double x = position.x + box.getMarginLeft();
-        double y = position.y + box.getMarginTop();
+        double x = layout.borderBox().x();
+        double y = layout.borderBox().y();
         double w = elementSize.width();
         double h = elementSize.height();
 
@@ -375,28 +385,23 @@ public class Rect {
                         (float) x, (float) y, (float) w, (float) h,
                         radii, box.borderImage.gradient);
             }
-            Position p = position.add(new Position(box.getMarginLeft(), box.getMarginTop()));
             Size s = getShadowSize();
             String path = Loader.resolve(documentPath, box.borderImage.source);
             Base.commitDraws();
-            ImageDrawer.drawNineSlice(poseStack, path, (int) p.x, (int) p.y, (int) s.width(), (int) s.height(), box.borderImage, element);
+            ImageDrawer.drawNineSlice(poseStack, path, (int) x, (int) y, (int) s.width(), (int) s.height(), box.borderImage, element);
             return;
         }
     }
 
     public Position getBodyRectPosition() {
         if (bodyRectPosition != null) return bodyRectPosition;
-        double x = position.x + box.getMarginLeft() + box.getBorderLeft();
-        double y = position.y + box.getMarginTop() + box.getBorderTop();
-        bodyRectPosition = new Position(x, y);
+        bodyRectPosition = new Position(layout.paddingBox().x(), layout.paddingBox().y());
         return bodyRectPosition;
     }
 
     public Size getBodyRectSize() {
         if (bodyRectSize != null) return bodyRectSize;
-        double width = elementSize.width() - box.getBorderHorizontal();
-        double height = elementSize.height() - box.getBorderVertical();
-        bodyRectSize = new Size(width, height);
+        bodyRectSize = new Size(layout.paddingBox().width(), layout.paddingBox().height());
         return bodyRectSize;
     }
 
@@ -414,8 +419,11 @@ public class Rect {
     }
 
     public float[] getContentRadius() {
-        return Box.insetRadii(getBodyRadius(), (float) box.getPaddingTop(), (float) box.getPaddingRight(),
-                (float) box.getPaddingBottom(), (float) box.getPaddingLeft());
+        var padding = layout.boxMetrics().padding();
+        var gutter = layout.boxMetrics().gutter();
+        return Box.insetRadii(getBodyRadius(), (float) (padding.top() + gutter.top()),
+                (float) (padding.right() + gutter.right()), (float) (padding.bottom() + gutter.bottom()),
+                (float) (padding.left() + gutter.left()));
     }
 
     public void drawBody(PoseStack poseStack) {
@@ -613,8 +621,8 @@ public class Rect {
 
     public Position getShadowPosition() {
         if (shadowPosition != null) return shadowPosition;
-        double x = position.x + box.getMarginLeft() + box.shadow.x();
-        double y = position.y + box.getMarginTop() + box.shadow.y();
+        double x = layout.borderBox().x() + box.shadow.x();
+        double y = layout.borderBox().y() + box.shadow.y();
         shadowPosition = new Position(x, y);
         return shadowPosition;
     }
@@ -640,8 +648,8 @@ public class Rect {
         boolean layered = outerShadowCount > 1;
         if (layered) Graph.beginLayeredBatch();
         else Graph.beginBatch();
-        double sourceX = position.x + box.getMarginLeft();
-        double sourceY = position.y + box.getMarginTop();
+        double sourceX = layout.borderBox().x();
+        double sourceY = layout.borderBox().y();
         // CSS paints the first shadow on top, so layers are submitted back-to-front.
         for (int i = box.shadows.size() - 1; i >= 0; i--) {
             Box.Shadow shadow = box.shadows.get(i);
@@ -781,9 +789,7 @@ public class Rect {
 
     public Position getContentPosition() {
         if (contentPosition != null) return contentPosition;
-        double x = position.x + box.getMarginLeft() + box.getBorderLeft() + box.getPaddingLeft();
-        double y = position.y + box.getMarginTop() + box.getBorderTop() + box.getPaddingTop();
-        contentPosition = new Position(x, y);
+        contentPosition = new Position(layout.contentBox().x(), layout.contentBox().y());
         return contentPosition;
     }
 }

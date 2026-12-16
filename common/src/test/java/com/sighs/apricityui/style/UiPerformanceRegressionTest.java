@@ -4,7 +4,7 @@ import com.sighs.apricityui.element.Canvas;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.CssLength;
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.parser.CSS;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
@@ -37,7 +37,7 @@ class UiPerformanceRegressionTest {
         int measurements = element.measurements;
         assertSame(first, Size.natural(element));
         assertEquals(measurements, element.measurements);
-        assertFalse(LayoutMeasureCache.isActive());
+        assertFalse(MeasurementScope.isActive());
         element.setAttribute("style", "width:300px");
         document.commitStyleRecalc();
         assertEquals(300, Size.natural(element).width(), .001);

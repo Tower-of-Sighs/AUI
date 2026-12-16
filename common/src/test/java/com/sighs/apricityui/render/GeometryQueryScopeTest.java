@@ -2,7 +2,7 @@ package com.sighs.apricityui.render;
 
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.webapi.TestDocumentFactory;
 import org.junit.jupiter.api.Test;
@@ -13,15 +13,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class GeometryQueryScopeTest {
     @Test
     void nestedScopesKeepLayoutCachingActiveUntilTheOuterScopeCloses() {
-        assertFalse(LayoutMeasureCache.isActive());
+        assertFalse(MeasurementScope.isActive());
         try (GeometryQueryScope outer = GeometryQueryScope.open()) {
-            assertTrue(LayoutMeasureCache.isActive());
+            assertTrue(MeasurementScope.isActive());
             try (GeometryQueryScope inner = GeometryQueryScope.open()) {
-                assertTrue(LayoutMeasureCache.isActive());
+                assertTrue(MeasurementScope.isActive());
             }
-            assertTrue(LayoutMeasureCache.isActive());
+            assertTrue(MeasurementScope.isActive());
         }
-        assertFalse(LayoutMeasureCache.isActive());
+        assertFalse(MeasurementScope.isActive());
     }
 
     @Test
@@ -34,7 +34,7 @@ class GeometryQueryScopeTest {
         element.getBoundingClientRect();
 
         assertTrue(element.observedLayoutScope);
-        assertFalse(LayoutMeasureCache.isActive());
+        assertFalse(MeasurementScope.isActive());
     }
 
     @Test
@@ -60,7 +60,7 @@ class GeometryQueryScopeTest {
         }
 
         assertTrue(element.observedLayoutScope, "size query must enable layout caching");
-        assertFalse(LayoutMeasureCache.isActive());
+        assertFalse(MeasurementScope.isActive());
     }
 
     private static final class ProbeElement extends Element {
@@ -72,7 +72,7 @@ class GeometryQueryScopeTest {
 
         @Override
         public Style getComputedStyle() {
-            observedLayoutScope |= LayoutMeasureCache.isActive();
+            observedLayoutScope |= MeasurementScope.isActive();
             return super.getComputedStyle();
         }
     }

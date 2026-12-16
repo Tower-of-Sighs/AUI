@@ -14,7 +14,7 @@ import com.sighs.apricityui.task.FrameScheduler;
 import com.sighs.apricityui.style.StyleFrameCache;
 import com.sighs.apricityui.viewport.ApricityViewport;
 import com.sighs.apricityui.layout.Box;
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.style.*;
@@ -346,7 +346,7 @@ public class Base {
             FontDrawer.beginFrame();
             RectFrameCache.begin();
             TransformFrameCache.begin();
-            LayoutMeasureCache.begin();
+            MeasurementScope.begin();
             StyleFrameCache.begin();
             FilterRenderer.beginFrame();
             poseStack.pushPose();
@@ -395,7 +395,7 @@ public class Base {
                 FontDrawer.popDocumentPixelScale();
                 poseStack.popPose();
                 StyleFrameCache.end();
-                LayoutMeasureCache.end();
+                MeasurementScope.end();
                 TransformFrameCache.end();
                 RectFrameCache.end();
                 Base.commitDraws();

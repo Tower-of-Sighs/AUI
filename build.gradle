@@ -22,6 +22,7 @@ if (selectedTarget != null && !targetBuilds.containsKey(selectedTarget)) {
 }
 
 def windowsHost = System.getProperty('os.name').toLowerCase().contains('windows')
+def useLocalApricityLayout = providers.gradleProperty('useLocalApricityLayout')
 
 targetBuilds.each { targetName, targetBuild ->
     tasks.register(targetBuild.task, Exec) {
@@ -32,6 +33,9 @@ targetBuilds.each { targetName, targetBuild ->
             commandLine 'cmd', '/c', 'gradlew.bat', 'build', '--console', 'plain', '--no-daemon'
         } else {
             commandLine 'sh', './gradlew', 'build', '--console', 'plain', '--no-daemon'
+        }
+        if (useLocalApricityLayout.isPresent()) {
+            args "-PuseLocalApricityLayout=${useLocalApricityLayout.get().toBoolean()}"
         }
     }
 }

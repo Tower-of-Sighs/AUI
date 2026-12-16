@@ -1,0 +1,3 @@
+[submodule "targets/apricitylayout"]
+	path = targets/apricitylayout
+	url = git@github.com:The-Stray-Moon/ApricityLayout.git

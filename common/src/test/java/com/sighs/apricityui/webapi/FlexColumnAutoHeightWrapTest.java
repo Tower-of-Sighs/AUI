@@ -1,8 +1,10 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricityui.layout.AuiLayoutBridge;
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.layout.Flex;
+
 import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.layout.LayoutCommit;
 import com.sighs.apricityui.layout.Position;
@@ -49,7 +51,7 @@ class FlexColumnAutoHeightWrapTest {
         LayoutCommit.commit(document);
 
         Text descText = Text.of(desc);
-        Text.WrappedText wrapped = Text.wrap(descText, 196.0d);
+        WrappedText wrapped = AuiLayoutBridge.glyphs(null, descText).wrap(196.0d);
         assertTrue(wrapped.lines().size() >= 2,
                 "Precondition: CJK description must wrap into multiple lines, got " + wrapped.lines().size());
 
@@ -102,13 +104,13 @@ class FlexColumnAutoHeightWrapTest {
         document.commitPendingStyleRecalcForRender();
         document.commitRenderState();
 
-        Layout.DirectTextLayout wrappedLayout = Flex.computeDirectTextLayouts(column).get(0);
+        Layout.DirectTextLayout wrappedLayout = Layout.computeDirectTextLayouts(column).get(0);
         assertTrue(wrappedLayout.lines().size() >= 4,
                 "Direct text in 100px inner column must wrap across multiple lines, got " + wrappedLayout.lines().size());
         double expectedColumnHeight = 20.0d + wrappedLayout.lines().size() * 18.0d;
         assertEquals(expectedColumnHeight, Size.of(column).height(), 0.5d);
 
-        Layout.DirectTextLayout nowrapLayout = Flex.computeDirectTextLayouts(nowrapColumn).get(0);
+        Layout.DirectTextLayout nowrapLayout = Layout.computeDirectTextLayouts(nowrapColumn).get(0);
         assertEquals(1, nowrapLayout.lines().size());
         assertEquals(38.0d, Size.of(nowrapColumn).height(), 0.5d);
 
@@ -142,7 +144,7 @@ class FlexColumnAutoHeightWrapTest {
             document.commitPendingStyleRecalcForRender();
             document.commitRenderState();
 
-            Text.WrappedText wrapped = Text.wrap(Text.of(desc), 180.0d);
+            WrappedText wrapped = AuiLayoutBridge.glyphs(null, Text.of(desc)).wrap(180.0d);
             double expectedDescH = wrapped.lines().size() * 18.0d;
             double expectedContainerH = 20.0d + expectedDescH + 6.0d + 24.0d;
 
@@ -188,7 +190,7 @@ class FlexColumnAutoHeightWrapTest {
         document.commitPendingStyleRecalcForRender();
         document.commitRenderState();
 
-        double expectedChildH = Text.wrap(Text.of(childWidth), 98.0d).lines().size() * 18.0d;
+        double expectedChildH = AuiLayoutBridge.glyphs(null, Text.of(childWidth)).wrap(98.0d).lines().size() * 18.0d;
         double expectedContainerH = expectedChildH + 8.0d + 20.0d;
         double expectedSiblingY = expectedChildH + 8.0d;
 
@@ -231,7 +233,7 @@ class FlexColumnAutoHeightWrapTest {
         LayoutCommit.commit(document);
 
         // modal content width = 220 - 20 = 200; bodyWrap content = 200 - 20 = 180; desc content = 180 - 24 = 156.
-        double expectedDescH = Text.wrap(Text.of(desc), 156.0d).lines().size() * 18.0d;
+        double expectedDescH = AuiLayoutBridge.glyphs(null, Text.of(desc)).wrap(156.0d).lines().size() * 18.0d;
         double expectedModalH = 20.0d + expectedDescH + 6.0d + 16.0d;
 
         assertEquals(220.0d, Size.of(modal).width(), 0.5d);

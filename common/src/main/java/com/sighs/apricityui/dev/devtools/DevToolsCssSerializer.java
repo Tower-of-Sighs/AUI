@@ -3,6 +3,7 @@ package com.sighs.apricityui.dev.devtools;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.loader.Loader;
 import com.sighs.apricityui.parser.CSS;
+import com.sighs.apricityui.parser.CssString;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -303,11 +304,12 @@ final class DevToolsCssSerializer {
             if (pair == null || pair.isBlank()) continue;
             String[] parts = pair.split(":", 2);
             if (parts.length != 2) continue;
-            String property = normalizeProperty(parts[0]);
+            String property = CssString.normalizePropertyName(parts[0]);
             if (property.isBlank()) continue;
             CSS.Declaration declaration = stripImportant(parts[1].trim());
             String value = declaration.value();
             if (value == null || value.isBlank()) continue;
+            if (!CssString.isValidOverflowWrapDeclaration(property, value)) continue;
             if (value.contains("url(")) value = normalizeUrlValue(value, sourcePath);
             CSS.Declaration normalized = new CSS.Declaration(value, declaration.important());
             CSS.Declaration old = result.get(property);
@@ -324,13 +326,6 @@ final class DevToolsCssSerializer {
                     normalized.substring(0, normalized.length() - "!important".length()).trim(), true);
         }
         return new CSS.Declaration(normalized, false);
-    }
-
-    private static String normalizeProperty(String raw) {
-        String property = raw == null ? "" : raw.trim();
-        if (property.startsWith("--")) return property;
-        String normalized = property.toLowerCase(Locale.ROOT);
-        return "-webkit-appearance".equals(normalized) ? "appearance" : normalized;
     }
 
     private static String normalizeUrlValue(String value, String sourcePath) {

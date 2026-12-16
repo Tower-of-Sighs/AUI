@@ -7,7 +7,7 @@ import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.event.Event;
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.loader.Loader;
 import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.render.RectFrameCache;
@@ -142,7 +142,7 @@ class ResourceManagerScrollTest {
         RenderBatchStats.beginFrame();
         RectFrameCache.begin();
         TransformFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         StyleFrameCache.begin();
         try {
             assertTrue(document.prepareRender());
@@ -158,7 +158,7 @@ class ResourceManagerScrollTest {
             }
         } finally {
             StyleFrameCache.end();
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.end();
             RectFrameCache.end();
             RenderBatchStats.endFrame();

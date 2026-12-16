@@ -1,5 +1,7 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.parser.CSS;
@@ -130,7 +132,7 @@ class AnimationFirstFrameTest {
         RenderBatchStats.beginFrame();
         RectFrameCache.begin();
         TransformFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         StyleFrameCache.begin();
         try {
             assertTrue(document.prepareRender());
@@ -151,7 +153,7 @@ class AnimationFirstFrameTest {
             }
         } finally {
             StyleFrameCache.end();
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.end();
             RectFrameCache.end();
             RenderBatchStats.endFrame();
@@ -169,13 +171,13 @@ class AnimationFirstFrameTest {
         RenderBatchStats.beginFrame();
         RectFrameCache.begin();
         TransformFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         StyleFrameCache.begin();
         try {
             document.prepareRender();
         } finally {
             StyleFrameCache.end();
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.end();
             RectFrameCache.end();
             RenderBatchStats.endFrame();
@@ -186,14 +188,14 @@ class AnimationFirstFrameTest {
         RenderBatchStats.beginFrame();
         RectFrameCache.begin();
         TransformFrameCache.begin();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         StyleFrameCache.begin();
         try {
             document.prepareRender();
             return Double.parseDouble(card.getComputedStyle().opacity);
         } finally {
             StyleFrameCache.end();
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.end();
             RectFrameCache.end();
             RenderBatchStats.endFrame();

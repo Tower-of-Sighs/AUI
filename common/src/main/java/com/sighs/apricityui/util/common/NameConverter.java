@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-
 /**
  * 命名规范转换器
  * 目前支持小驼峰命名法、大驼峰命名法和蛇形命名法这些命名规范之间的相互转换

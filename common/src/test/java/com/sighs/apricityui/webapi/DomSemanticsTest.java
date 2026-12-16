@@ -2,7 +2,6 @@ package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.element.Body;
 import com.sighs.apricityui.layout.Box;
-import com.sighs.apricityui.layout.NormalFlow;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.dom.CommentNode;
@@ -15,7 +14,6 @@ import com.sighs.apricityui.init.Window;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -618,13 +616,6 @@ class DomSemanticsTest {
     }
 
     @Test
-    void textNodeRunsPreserveWhitespaceAroundInlineElements() {
-        assertEquals("Hello ", normalizeInlineFragment("Hello ", "normal"));
-        assertEquals(" !", normalizeInlineFragment(" !", "normal"));
-        assertEquals("line \n next", normalizeInlineFragment("line  \n  next", "pre-line"));
-    }
-
-    @Test
     void textNodeOnlyElementsRemainSelectableAndOptionFallbackUsesTextNodes() {
         Document document = TestDocumentFactory.createDocument();
         Element label = new Element(document, "div");
@@ -664,14 +655,12 @@ class DomSemanticsTest {
         document.body.appendChild(host);
 
         host.getRenderer().text.set(new Text());
-        host.getRenderer().wrappedText.set(new Text.WrappedTextCache(1, 2, 3, 4L, new Text.WrappedText(List.of("a"), new int[]{0}, 1)));
         host.getLayout().size.set(new Size(10, 10));
 
         textNode.setTextContent("alphabet");
 
         assertNull(host.getLayout().size.get());
         assertNull(host.getRenderer().text.get());
-        assertNull(host.getRenderer().wrappedText.get());
         assertTrue(document.getDirtyElements().contains(host));
     }
 
@@ -703,16 +692,6 @@ class DomSemanticsTest {
         assertEquals("20px", style.get("height"));
         assertEquals("block", style.getPropertyValue("display"));
         assertEquals("", style.getPropertyValue("missing-prop"));
-    }
-
-    private static String normalizeInlineFragment(String content, String whiteSpace) {
-        try {
-            Method method = NormalFlow.class.getDeclaredMethod("normalizeInlineTextFragment", String.class, String.class);
-            method.setAccessible(true);
-            return (String) method.invoke(null, content, whiteSpace);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
     }
 
     private static final class TestBody extends Body {

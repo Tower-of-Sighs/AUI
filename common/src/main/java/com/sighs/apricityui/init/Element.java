@@ -1,5 +1,7 @@
 package com.sighs.apricityui.init;
 
+import com.sighs.apricityui.layout.AuiLayoutBridge;
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.element.ContentEditable;
@@ -114,6 +116,7 @@ public class Element extends Node {
     public boolean isHover = false;
     public boolean isActive = false;
     public boolean isFocus = false;
+    /** Last committed scrollable area, including padding. Updated together with the layout snapshot. */
     public double scrollWidth = 0;
     public double scrollHeight = 0;
     public double scrollLeft = 0;
@@ -492,6 +495,7 @@ public class Element extends Node {
         String normalizedValue = value == null ? "" : value.trim();
         String normalizedPriority = priority == null ? "" : priority.trim().toLowerCase(Locale.ROOT);
         if (!normalizedPriority.isEmpty() && !"important".equals(normalizedPriority)) return;
+        if (!normalizedValue.isEmpty() && !CssString.isValidOverflowWrapDeclaration(property, normalizedValue)) return;
         // CSSOM setProperty 语义：移除该属性的全部声明后追加一条新声明（浏览器同款）。
         InlineStyleDeclaration.removeAll(inlineDeclarations, property);
         if (!normalizedValue.isEmpty()) {
@@ -627,7 +631,6 @@ public class Element extends Node {
                 this.value = value;
             }
             getRenderer().text.clear();
-            getRenderer().wrappedText.clear();
         }
         if (name.equals("id")) {
             if (oldId != null && !oldId.isBlank() && document != null && !oldId.equals(value)) {
@@ -665,7 +668,6 @@ public class Element extends Node {
                 this.value = null;
             }
             getRenderer().text.clear();
-            getRenderer().wrappedText.clear();
         }
         if (name.equals("id")) {
             if (oldId != null && !oldId.isBlank() && document != null) {
@@ -1063,7 +1065,6 @@ public class Element extends Node {
         if (!valueDirty || this.value == null) {
             this.value = normalized;
             getRenderer().text.clear();
-            getRenderer().wrappedText.clear();
         }
         invalidateStyle();
     }
@@ -1092,14 +1093,12 @@ public class Element extends Node {
             this.value = normalized;
             valueDirty = true;
             getRenderer().text.clear();
-            getRenderer().wrappedText.clear();
             invalidateStyle();
             return;
         }
         this.value = normalized;
         valueDirty = true;
         getRenderer().text.clear();
-        getRenderer().wrappedText.clear();
         invalidateStyle();
     }
 
@@ -1801,7 +1800,6 @@ public class Element extends Node {
         lastSyncedPseudoStyles = null;
         renderElement.computedStyle.clear();
         renderElement.text.clear();
-        renderElement.wrappedText.clear();
         layoutState.size.clear();
         layoutState.box.clear();
         layoutState.position.clear();
@@ -2398,7 +2396,6 @@ public class Element extends Node {
         value = restored == null ? "" : restored;
         valueDirty = false;
         getRenderer().text.clear();
-        getRenderer().wrappedText.clear();
         invalidateStyle();
     }
 
@@ -2454,19 +2451,17 @@ public class Element extends Node {
      */
     public double getClientWidth() {
         Rect rect = synchronizeGeometryQuery();
-        if (rect != null) return CommittedGeometry.clientSize(this, rect).width();
+        if (rect != null) return rect.layout().clientBox().width();
         try (GeometryQueryScope geometryScope = GeometryQueryScope.open()) {
-            Box box = Box.of(this);
-            return Math.max(0, box.innerSize().width() + box.getPaddingHorizontal());
+            return Box.of(this).metrics().clientSize().width();
         }
     }
 
     public double getClientHeight() {
         Rect rect = synchronizeGeometryQuery();
-        if (rect != null) return CommittedGeometry.clientSize(this, rect).height();
+        if (rect != null) return rect.layout().clientBox().height();
         try (GeometryQueryScope geometryScope = GeometryQueryScope.open()) {
-            Box box = Box.of(this);
-            return Math.max(0, box.innerSize().height() + box.getPaddingVertical());
+            return Box.of(this).metrics().clientSize().height();
         }
     }
 
@@ -2504,12 +2499,11 @@ public class Element extends Node {
         try (GeometryQueryScope geometryScope = GeometryQueryScope.open()) {
             Rect rect = Rect.of(this);
             if (!rect.isDisplayed()) return new DOMRect(0, 0, 0, 0);
-            Box box = rect.box;
-            double x = rect.position.x + box.getMarginLeft();
-            double y = rect.position.y + box.getMarginTop();
-            Size elementSize = rect.getElementSize();
-            double width = elementSize.width();
-            double height = elementSize.height();
+            var border = rect.layout().borderBox();
+            double x = border.x();
+            double y = border.y();
+            double width = border.width();
+            double height = border.height();
             // CSSOM View §7.1.1：返回值是变换后的视觉盒。页面拿它量被 scale/translate 的元素
             // 时（流程图画布把整棵树缩放平移），不带上 transform 会得到完全不同的数字。
             double[] visual = Base.visualBounds(this, x, y, width, height);
@@ -2980,7 +2974,6 @@ public class Element extends Node {
         renderElement.transform.clear();
         renderElement.opacity.clear();
         renderElement.text.clear();
-        renderElement.wrappedText.clear();
         layoutState.size.clear();
         layoutState.box.clear();
         layoutState.position.clear();
@@ -3005,6 +2998,7 @@ public class Element extends Node {
             }
         }
         children = elementChildren;
+        layoutState.childrenChanged();
     }
 
     private void enforceRadioGroupChecked() {
@@ -3055,11 +3049,11 @@ public class Element extends Node {
         for (int i = 0; i < renderLines.size(); i++) {
             String line = renderLines.get(i);
             double lineTop = i * text.lineHeight;
-            if (lineTop >= contentHeight) break;
+            if (lineTop - scrollTop >= contentHeight) break;
             double lineWidth = Text.measureLine(text, line);
             double drawX = contentPos.x + TextMetrics.computeAlignedX(text, contentWidth, lineWidth, i == 0);
             Text lineText = cloneTextForCurrentColor(text, line, currentColor);
-            FontDrawer.drawFont(poseStack, lineText, new Position(drawX - scrollLeft, drawY + lineTop));
+            FontDrawer.drawFont(poseStack, lineText, new Position(drawX - scrollLeft, drawY + lineTop - scrollTop));
         }
     }
 
@@ -3093,7 +3087,7 @@ public class Element extends Node {
         for (var row : geometry.lines()) {
             var run = row.run();
             drawPos.x = contentPos.x + row.x() - scrollLeft;
-            drawPos.y = contentPos.y + row.y();
+            drawPos.y = contentPos.y + row.y() - scrollTop;
             drawInlineFragmentBackground(poseStack, run.owner(), drawPos, row.width(), row.height());
             if (selection != null) {
                 int start = SelectionUnits.baseOffsetOfDescendant(this, row.source()) + row.start();
@@ -3223,11 +3217,12 @@ public class Element extends Node {
     }
 
     public List<String> resolveRenderedLines(Text text, double contentWidth, double contentHeight) {
-        Text.WrappedText wrapped = Text.wrap(this, text);
+        WrappedText wrapped = Text.wrap(this);
         List<String> lines = new ArrayList<>(wrapped.lines());
         if (lines.isEmpty()) return lines;
 
-        int heightLineCount = Math.max(1, (int) Math.floor(contentHeight / Math.max(1.0, text.lineHeight)));
+        int heightLineCount = getComputedStyle().overflowY().layout.scrollable() ? lines.size()
+                : Math.max(1, (int) Math.floor(contentHeight / Math.max(1.0, text.lineHeight)));
         int lineClamp = Text.resolveLineClamp(this);
         int visibleLineCount = lineClamp > 0 ? Math.min(heightLineCount, lineClamp) : heightLineCount;
         boolean truncated = visibleLineCount < lines.size();
@@ -3250,18 +3245,17 @@ public class Element extends Node {
 
     private boolean shouldApplyEllipsis(Text text, double contentWidth) {
         if (contentWidth <= 0) return false;
-        String overflow = getComputedStyle().overflow;
         String textOverflow = getComputedStyle().textOverflow;
-        if (!Interaction.clipsOverflow(overflow)) return false;
+        if (getComputedStyle().overflowX() == Interaction.Overflow.VISIBLE) return false;
         if (!"ellipsis".equalsIgnoreCase(textOverflow)) return false;
-        if (Text.allowsSoftWrap(text.whiteSpace)) return false;
+        if (AuiLayoutBridge.glyphs(this, text).whiteSpace.allowsSoftWrap()) return false;
         return true;
     }
 
     private boolean shouldApplyClampedEllipsis(double contentWidth, int lineClamp, boolean truncated) {
         if (contentWidth <= 0 || lineClamp <= 0 || !truncated) return false;
         Style style = getComputedStyle();
-        return Interaction.clipsOverflow(style.overflow)
+        return style.clipsOverflow()
                 && "ellipsis".equalsIgnoreCase(style.textOverflow);
     }
 

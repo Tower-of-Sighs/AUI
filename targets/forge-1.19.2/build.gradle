@@ -201,6 +201,9 @@ jar {
 }
 
 repositories {
+    maven { url = 'https://maven.sighs.cc/repository/maven-releases/' }
+    maven { url = 'https://maven.sighs.cc/repository/maven-snapshots/' }
+
     mavenCentral()
     // Forge 1.18.2/1.19.2 are only published to the legacy maven.minecraftforge.net
     // mirror; maven.neoforged.net starts at 1.20. Filtering by group keeps this
@@ -249,6 +252,13 @@ dependencies {
     implementation ("org.joml:joml:1.10.5")
     additionalRuntimeClasspath ("org.joml:joml:1.10.5")
 
+    jarJar(implementation("com.sighs:apricitylayout:${apricity_layout_version}")) {
+        version {
+            strictly "[${apricity_layout_version}]"
+            prefer "${apricity_layout_version}"
+        }
+    }
+    additionalRuntimeClasspath "com.sighs:apricitylayout:${apricity_layout_version}"
 }
 
 configurations {

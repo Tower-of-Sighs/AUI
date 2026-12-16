@@ -20,7 +20,6 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.server.ServerLifecycleHooks;
 
-
 /**
  * Forge entry point. The mod loading wiring (config registration, KubeJS
  * package scan, menu/network registration, service bootstrap) lives here in the

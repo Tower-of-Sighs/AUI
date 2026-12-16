@@ -210,13 +210,7 @@ public class Window {
     private static boolean isScrollContainer(Element element) {
         if (element == null) return false;
         Style style = element.getComputedStyle();
-        return isScrollOverflow(Interaction.resolveOverflowX(style))
-                || isScrollOverflow(Interaction.resolveOverflowY(style));
-    }
-
-    private static boolean isScrollOverflow(String overflow) {
-        String normalized = Interaction.normalizeOverflow(overflow);
-        return !"visible".equals(normalized) && !"clip".equals(normalized);
+        return style.overflowX().layout.scrollable() || style.overflowY().layout.scrollable();
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.style.Alignment;
+import com.sighs.apricitylayout.api.style.GridStyle;
 import com.sighs.apricityui.behavior.SelectionUnits;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
@@ -38,14 +40,14 @@ class GridLayoutTest {
         assertEquals(w, Size.of(e).width(), 0.001);
         assertEquals(h, Size.of(e).height(), 0.001);
     }
-    @Test void keywordCacheRefreshesAndLayoutUsesCurrentValues() {
+    @Test void gridKeywordsAndGeometryUpdateTogether() {
         Element g = grid("width:100px;height:50px;grid-template:10px 10px / 20px 20px;place-content:start;place-items:start");
         item(g, "width:4px;height:2px");
         Element second = item(g, "width:4px;height:2px");
-        Grid cached = Grid.of(g);
-        assertSame(cached, Grid.of(g));
-        assertTrue(cached.gridAutoFlow.is("row"));
-        assertEquals("start", cached.justifyItems.value());
+        var input = AuiLayoutBridge.input(g);
+        var initial = input.bridge.tree.getStyle(input.id);
+        assertEquals(GridStyle.AutoFlow.ROW, initial.gridAutoFlow());
+        assertEquals(Alignment.START, initial.justifyItems());
         rect(second, 20, 0, 4, 2);
 
         String[] properties = {"grid-auto-flow", "align-content", "justify-content", "align-items", "justify-items"};
@@ -53,15 +55,17 @@ class GridLayoutTest {
         for (int i = 0; i < properties.length; i++) {
             g.getStyle().setProperty(properties[i], i == 0 ? "COLUMN DENSE" : "end");
             g.document.flushPendingStyleUpdates();
-            Grid current = Grid.of(g);
-            assertNotSame(cached, current, properties[i]);
-            assertSame(current, Grid.of(g));
+            var style = input.bridge.tree.getStyle(input.id);
+            assertEquals(GridStyle.AutoFlow.COLUMN_DENSE, style.gridAutoFlow());
+            assertEquals(i >= 1 ? Alignment.END : Alignment.START, style.alignContent());
+            assertEquals(i >= 2 ? Alignment.END : Alignment.START, style.justifyContent());
+            assertEquals(i >= 3 ? Alignment.END : Alignment.START, style.alignItems());
+            assertEquals(i >= 4 ? Alignment.END : Alignment.START, style.justifyItems());
             rect(second, positions[i][0], positions[i][1], 4, 2);
-            cached = current;
         }
         g.getStyle().setProperty("grid-template-columns", "30px 30px");
         g.document.flushPendingStyleUpdates();
-        assertSame(cached, Grid.of(g));
+        assertEquals(Alignment.END, input.bridge.tree.getStyle(input.id).justifyItems());
         rect(second, 66, 48, 4, 2);
     }
     @Test void explicitItemsReserveCellsBeforeAutomaticItems() {
@@ -252,7 +256,7 @@ class GridLayoutTest {
         Element g = grid("width:200px;grid-template-columns:fit-content(60px) 1fr;font-size:12px;justify-content:start");
         Element a = item(g, ""); a.setTextContent("alpha beta gamma delta");
         Element b = item(g, "height:10px");
-        double minimum = Text.minContentWidth(Text.of(a)), cap = minimum + 10;
+        double minimum = AuiLayoutBridge.glyphs(a, Text.of(a)).minWidth(), cap = minimum + 10;
         g.getStyle().setProperty("grid-template-columns", "fit-content(" + cap + "px) 1fr");
         g.document.flushPendingStyleUpdates();
         assertEquals(cap, Position.getOffset(b).x, .001);

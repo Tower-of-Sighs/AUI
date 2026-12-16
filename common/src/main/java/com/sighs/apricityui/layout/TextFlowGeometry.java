@@ -1,5 +1,7 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
 import com.sighs.apricityui.dom.CommentNode;
 import com.sighs.apricityui.dom.TextTransform;
 import com.sighs.apricityui.dom.TextNode;
@@ -79,15 +81,10 @@ public final class TextFlowGeometry {
         List<Line> lines = new ArrayList<>();
         for (int r = 0; r < runs.size(); r++) {
             var run = runs.get(r);
-            int start = run.sourceStart();
             for (int i = 0; i < run.lines().size(); i++) {
                 String content = run.lines().get(i);
-                if (i > 0) {
-                    start += run.lines().get(i - 1).length();
-                    int found = run.text().content.indexOf(content, start);
-                    if (found >= 0) start = found;
-                }
                 if (content.isEmpty()) continue;
+                int start = run.wrapped().starts()[i];
                 double lineWidth = Text.measureLine(run.text(), content);
                 double align = alignDirect && run.owner() == element
                         ? TextMetrics.computeAlignedX(run.text(), width, lineWidth, i == 0) : 0;
@@ -102,9 +99,9 @@ public final class TextFlowGeometry {
         String content = TextTransform.apply(Text.directNormalizedText(element), element);
         if (content == null || content.codePoints().noneMatch(c -> c != 0xfffc
                 && !Character.isWhitespace(c) && !Character.isSpaceChar(c))) return EMPTY;
-        Text text = TextMetrics.cloneTextForSegment(Text.of(element), content, Color.BLACK);
+        Text text = Text.of(element);
         Size inner = Box.of(element).innerSize();
-        var wrapped = Text.wrapCached(element, text);
+        var wrapped = Text.wrap(element);
         List<String> rendered = element.resolveRenderedLines(text, inner.width(), inner.height());
         double height = Math.max(text.lineHeight, rendered.size() * text.lineHeight);
         double top = TextMetrics.computeVerticalOffset(text, inner.height(), height);
@@ -161,7 +158,7 @@ public final class TextFlowGeometry {
         }
 
         public static Advances measure(Text text, String line, double width) {
-            LayoutMeasureCache.recordMeasurement();
+            MeasurementScope.recordMeasurement();
             int count = line.codePointCount(0, line.length());
             int[] offsets = new int[count + 1];
             double[] positions = new double[count + 1];

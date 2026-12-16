@@ -1,6 +1,5 @@
 package com.sighs.apricityui.network.client;
 
-
 import com.sighs.apricityui.network.packet.CloseContainerRequestPacket;
 import com.sighs.apricityui.network.packet.OpenScreenRequestPacket;
 import com.sighs.apricityui.network.packet.SelectorFilterIndicesPacket;
@@ -9,7 +8,6 @@ import java.util.List;
 
 import com.sighs.apricityui.network.api.NetworkManager;
 import net.minecraft.client.Minecraft;
-
 
 /**
  * Client-only network requests.

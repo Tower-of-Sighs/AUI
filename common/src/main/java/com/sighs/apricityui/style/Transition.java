@@ -113,7 +113,6 @@ public record Transition(String name, double start, double end, double duration,
         renderer.backdropFilter.clear();
         renderer.background.clear();
         renderer.text.clear();
-        renderer.wrappedText.clear();
     }
 
     private static boolean hasSameTransitionTargets(List<Transition> existing, List<Transition> next) {

@@ -20,6 +20,18 @@ import com.sighs.apricityui.layout.Layout;
  * 供子类以继承方式调用。
  */
 public final class CssString {
+    /** Resolve aliases before comparing declaration order, priority or specificity. */
+    public static String normalizePropertyName(String raw) {
+        String name = raw == null ? "" : raw.trim();
+        if (name.startsWith("--")) return name;
+        String normalized = name.toLowerCase(Locale.ROOT);
+        return switch (normalized) {
+            case "-webkit-appearance" -> "appearance";
+            case "word-wrap" -> "overflow-wrap";
+            default -> normalized;
+        };
+    }
+
     public static Set<String> parseClassNames(String value) {
         if (value == null) return Collections.emptySet();
         String trimmed = value.trim();
@@ -261,6 +273,19 @@ public final class CssString {
             case "normal", "break-all", "keep-all" -> value;
             default -> "normal";
         };
+    }
+
+    /** Return null for invalid values so a preceding valid declaration survives. */
+    public static String parseOverflowWrap(String raw) {
+        String value = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        return switch (value) {
+            case "normal", "break-word", "anywhere", "inherit", "initial", "unset", "revert", "revert-layer" -> value;
+            default -> null;
+        };
+    }
+
+    public static boolean isValidOverflowWrapDeclaration(String property, String value) {
+        return !"overflow-wrap".equals(property) || value != null && (value.contains("var(") || parseOverflowWrap(value) != null);
     }
 
     /**
