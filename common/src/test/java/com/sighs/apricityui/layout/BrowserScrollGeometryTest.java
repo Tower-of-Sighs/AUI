@@ -12,7 +12,7 @@ import com.sighs.apricitylayout.api.scroll.ScrollbarStyle;
 import com.sighs.apricitylayout.api.style.Direction;
 import com.sighs.apricitylayout.api.style.Display;
 import com.sighs.apricitylayout.api.style.FlexStyle;
-import com.sighs.apricitylayout.api.style.GridStyle;
+import com.sighs.apricitylayout.api.style.GridTemplate;
 import com.sighs.apricitylayout.api.style.LayoutStyle;
 import com.sighs.apricitylayout.api.style.Overflow;
 import com.sighs.apricityui.init.Document;
@@ -159,7 +159,8 @@ class BrowserScrollGeometryTest {
             case "rtl" -> style.direction(Direction.RTL);
             case "mixed" -> style.overflowX(Overflow.CLIP);
             case "absolute" -> style.position(PositionType.RELATIVE);
-            case "grid" -> style.display(Display.GRID).grid(GridStyle.builder().columns(List.of(GridStyle.TrackSize.fr(1))).build());
+            case "grid" -> style.display(Display.GRID).template(GridTemplate.builder()
+                    .columns(GridTemplate.AxisTemplate.tracks(GridTemplate.GridTrack.fr(1))).build());
             case "flex" -> style.display(Display.FLEX).flex(FlexStyle.builder().direction(FlexStyle.Direction.COLUMN).build());
         }
         return style.build();

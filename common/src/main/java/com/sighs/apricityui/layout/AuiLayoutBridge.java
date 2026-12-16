@@ -334,7 +334,7 @@ public final class AuiLayoutBridge {
                         .order(order(s.order)).build());
         boolean gridParticipant = s.isGridDisplay()
                 || element.parentElement != null && element.parentElement.getComputedStyle().isGridDisplay();
-        if (gridParticipant || hasGridContainingBlock(element, s)) builder.template(new GridSyntax(s));
+        if (gridParticipant || hasGridContainingBlock(element, s)) builder.template(GridSyntax.compile(s));
         if (gridParticipant)
             builder.gridAutoFlow(autoFlow(s.gridAutoFlow))
                     .grid(GridStyle.builder().rowGap(rowGap).columnGap(columnGap).build());

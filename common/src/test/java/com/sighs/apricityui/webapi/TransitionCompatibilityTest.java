@@ -233,7 +233,7 @@ class TransitionCompatibilityTest {
         Transition.create(element, start, end);
         Style sampled = end.clone();
         Transition.updateStyle(element, sampled);
-        var tracks = ShorthandParser.splitGridTokens(sampled.gridTemplateColumns);
+        var tracks = ShorthandParser.splitGridTokensCached(sampled.gridTemplateColumns);
         assertEquals(30, CssLength.parse(tracks.get(0)).resolve(200), .001);
         assertEquals(50, CssLength.parse(tracks.get(1)).resolve(200), .001);
         assertEquals(90, CssLength.parse(tracks.get(1)).resolve(400), .001);
@@ -273,7 +273,7 @@ class TransitionCompatibilityTest {
         Transition.create(element, end, reversed);
         Style sampled = reversed.clone();
         Transition.updateStyle(element, sampled);
-        var tracks = ShorthandParser.splitGridTokens(sampled.gridTemplateColumns);
+        var tracks = ShorthandParser.splitGridTokensCached(sampled.gridTemplateColumns);
         assertEquals(60, CssLength.parse(tracks.get(0)).resolve(100), .1);
         assertEquals(2, Double.parseDouble(tracks.get(1).replace("fr", "")), .01);
         Style instant = end.clone();

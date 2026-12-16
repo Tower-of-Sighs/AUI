@@ -611,13 +611,6 @@ public final class ShorthandParser {
         return out;
     }
 
-    /**
-     * 顶层切分保留命名线组和区域字符串，名称大小写交由布局原样使用。
-     */
-    public static List<String> splitGridTokens(String raw) {
-        return raw == null ? List.of() : new ArrayList<>(splitGridTokensCached(raw));
-    }
-
     private static <T> Map<String, T> gridSyntaxCache() {
         return new LinkedHashMap<>(64, 0.75f, true) {
             @Override
@@ -636,7 +629,7 @@ public final class ShorthandParser {
 
     private static final ThreadLocal<GridSyntaxCache> GRID_SYNTAX = ThreadLocal.withInitial(GridSyntaxCache::new);
 
-    /** Immutable, bounded syntax cache; it never stores resolved track sizes. */
+    /** 仅缓存不可变的语法标记，保留命名线组、区域字符串和名称大小写。 */
     public static List<String> splitGridTokensCached(String raw) {
         if (raw == null) return List.of();
         if (raw.length() > 4096) return List.copyOf(parseGridTokens(raw));
@@ -669,10 +662,6 @@ public final class ShorthandParser {
         if (quote != 0 || depth != 0) return List.of();
         if (start >= 0) out.add(raw.substring(start));
         return out;
-    }
-
-    public static List<String> parseGridFunctionArguments(String function) {
-        return new ArrayList<>(parseGridFunctionArgumentsCached(function));
     }
 
     public static List<String> parseGridFunctionArgumentsCached(String function) {
@@ -865,9 +854,13 @@ public final class ShorthandParser {
                 && splitGridTokensCached(token.substring(1, token.length() - 1)).stream().allMatch(ShorthandParser::isGridIdentifier);
     }
 
-    public static Map<String, int[]> parseGridTemplateAreas(String raw) {
+    public record GridAreas(Map<String, int[]> rectangles, int rows, int columns) {
+    }
+
+    public static GridAreas parseGridTemplateAreas(String raw) {
+        if (raw == null) return null;
+        if ("none".equalsIgnoreCase(raw.trim())) return new GridAreas(Map.of(), 0, 0);
         LinkedHashMap<String, int[]> result = new LinkedHashMap<>();
-        if ("none".equalsIgnoreCase(raw.trim())) return result;
         List<String> rows = splitGridTokensCached(raw);
         int width = -1;
         Map<String, Integer> counts = new LinkedHashMap<>();
@@ -897,7 +890,7 @@ public final class ShorthandParser {
             int[] a = entry.getValue();
             if ((a[2] - a[0]) * (a[3] - a[1]) != counts.get(entry.getKey())) return null;
         }
-        return result;
+        return new GridAreas(result, rows.size(), width);
     }
 
     public static boolean isValidGridDeclaration(String property, String raw) {

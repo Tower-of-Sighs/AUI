@@ -13,6 +13,10 @@ public class Position {
         this.y = y;
     }
 
+    com.sighs.apricitylayout.api.geometry.Position core() {
+        return new com.sighs.apricitylayout.api.geometry.Position(x, y);
+    }
+
     static Position view(com.sighs.apricitylayout.api.geometry.Position p) {
         return p == null ? null : new Position(p.x, p.y);
     }
