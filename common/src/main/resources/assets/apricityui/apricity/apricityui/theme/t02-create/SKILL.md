@@ -6,7 +6,7 @@
 - 强调色是**黄铜**，次强调色是**蓝图蓝**，表单是**羊皮纸**；
 - 斜角是**2px 硬台阶**，不是圆角、模糊阴影和内发光；
 - 像素纹理只用于 CSS 画不出来的东西：**斜角、铆钉、棋盘抖动、纸边、槽位内阴影**；
-- 字体不设置 `font-family`，让引擎回落到 **Minecraft 自带字体**——Create 原版用的就是它。
+- 正文与控件使用带 CJK 回退的系统字体，避免小字号中文重叠。需要 Minecraft 位图字时，可在作用域根覆盖 `--font-body: unset`。
 
 主题 ID：`t02-create`，作用域类：`.t02-create-theme`，入口：
 `apricityui/theme/t02-create/t02-create.css`。
@@ -48,7 +48,7 @@ Java 内置切换器会扫描 `theme/` 下所有 `t` 开头的文件夹并自动
 4. **9-slice 的边框宽度必须等于 slice**。例如 `border: 8px` 配 `border-image: … 8 / 8px`。
    改了任一边（比如 `border-left-width: 0`）只用于拼接控件，不能改主边框厚度，否则 2px 像素会被缩放出半像素。
 5. **图片只做纹理细节**。不要往背景里贴齿轮、管道、铜板图案；主题的识别度来自材质层次，不来自贴图花纹。
-6. **不设 `font-family`**。正文与标题都走 MC 字体；只有 `.code-block` 用 `monospace`。
+6. **文字使用 `--font-body`**。标题继承正文，表单控件显式跟随主题；代码块用 `--font-mono`。
 7. **不用 web 效果**：毛玻璃、模糊投影、径向渐变、Mesh 渐变、外发光、大圆角、斜切 transform 全部禁止。
 8. **彩色底上的字用 `--ink-on-accent`，深色面用 `--ink`，羊皮纸用 `--paper-ink`**。不要写死 `#fff`。
 9. **焦点环必须用 `outline`**：`2px solid var(--focus)`，偏移 2px（整行控件用 `-2px` 内嵌）。
@@ -140,8 +140,7 @@ python build/t02-create-research/gen_theme_textures.py
 - 卡片：8px 材质边框，header / body / footer 分别 10–14px 内边距。
 - 字体阶梯：13 / 16 / 20 / 28px；`h1` 带 4px 黄铜下划线，`h2` 带 2px 钢线。
 - 动效一律 `steps()`（80ms / 140ms / 900ms），不要缓动曲线；这是 GUI，不是网页。
-- **浏览器预览会显示衬线字体**，因为主题刻意不设 `font-family`，而浏览器没有 MC 字体。验收时临时加
-  `.t02-create-theme{font-family:Consolas,monospace}` 只用于看布局；游戏内不要加，否则会丢 MC 字体。
+- 在游戏里检查长句、表头和输入框的中文小字。浏览器不提供 MC 位图字，不能替代原版字体模式的验收。
 
 ---
 
@@ -233,7 +232,7 @@ python build/t02-create-research/gen_theme_textures.py
 | `border-radius` 不可做圆环 | 开关、单选、槽位全部直角 |
 | `@media` 只认宽高 / orientation | 响应式只写 `max-width`；不要依赖 `prefers-*` |
 | 自绘滚动条只能改颜色 / 宽度 | 滚动条是“黄铜条 + 深槽”，不做斜角滑块 |
-| `font-family` 一设就丢 MC 字体 | 主题不设正文 `font-family`；只有代码块用等宽 |
+| 原版 MC 位图小字可能重叠 | 正文与表单默认使用 `--font-body`，代码块使用 `--font-mono` |
 | 工具类被组件自己的 `display` 覆盖 | `.hidden` / `.invisible` 必须放在样式表最末尾（本主题已这么做） |
 
 ---
@@ -303,6 +302,6 @@ python build/t02-create-research/gen_theme_textures.py
   392 个文字节点对比度 0 失败；模态、抽屉、侧栏、通知、加载、标签页、折叠、下拉、开关交互全部通过。
 - **未做**：没有在 NeoForge 客户端里跑实际 Screen。浏览器截图与像素抽样见
   `build/t02-create-validation/sections/*.png`、`build/t02-create-validation/elements/*.png`；
-  交付前建议在游戏里打开 `apricityui/theme/t00-example.html` 目检一次 MC 字体与 GUI 缩放。
+  交付前建议在游戏里打开 `apricityui/theme/t00-example.html` 目检一次中文小字与 GUI 缩放。
 
 按需求未编写 Java 测试。

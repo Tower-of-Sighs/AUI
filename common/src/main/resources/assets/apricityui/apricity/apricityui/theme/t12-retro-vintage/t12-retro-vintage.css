@@ -111,7 +111,7 @@
 .t12-retro-vintage-theme .tab{font:inherit;cursor:pointer}
 .t12-retro-vintage-theme .tab:hover,.t12-retro-vintage-theme .tab.active{box-shadow:none}
 .t12-retro-vintage-theme .modal-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:900;padding:24px;background:rgba(92, 46, 10, .68);display:none;align-items:center;justify-content:center}
-.t12-retro-vintage-theme .modal-backdrop.open{display:flex}
+.t12-retro-vintage-theme .modal-backdrop.open,.t12-retro-vintage-theme .modal-backdrop.show,.t12-retro-vintage-theme .modal-backdrop[data-state="open"],.t12-retro-vintage-theme .modal-backdrop[aria-expanded="true"]{display:flex}
 #t12-retro-vintage-modal-toggle:checked~#exampleModal{display:flex}
 .t12-retro-vintage-theme .modal-dismiss{position:absolute;inset:0;cursor:default}
 .t12-retro-vintage-theme .modal{position:relative;z-index:1;width:520px;max-width:100%;border:4px solid var(--edge);background:var(--surface);box-shadow:8px 8px rgba(92, 46, 10, .42)}
@@ -149,7 +149,7 @@
 .t12-retro-vintage-theme .text-info{color:var(--gold)}
 .t12-retro-vintage-theme .font-sm{font-size:var(--font-sm)}
 .t12-retro-vintage-theme .font-lg{font-size:var(--font-lg)}
-.t12-retro-vintage-theme .hidden{display:none}
+.t12-retro-vintage-theme .hidden,.t12-retro-vintage-theme [hidden]{display:none!important}
 .t12-retro-vintage-theme .invisible{visibility:hidden}
 .t12-retro-vintage-theme .w-full{width:100%}
 .t12-retro-vintage-theme .m-0{margin:0}
@@ -761,7 +761,7 @@
 .t12-retro-vintage-theme .slider::after,.t12-retro-vintage-theme .slider-2::after{width:20px;height:20px;border:2px solid var(--edge);background:var(--canvas);transform:translate(-50%, -50%)}
 .t12-retro-vintage-theme .slider:hover::after,.t12-retro-vintage-theme .slider-2:hover::after{border-color:var(--ink-dark);background:var(--surface-hover);transform:translate(-50%, -50%)}
 .t12-retro-vintage-theme .slider:active::after,.t12-retro-vintage-theme .slider-2:active::after{border-color:var(--ink-dark);background:var(--surface-deep);transform:translate(-50%, -50%)}
-.t12-retro-vintage-theme{--paper-2:#ede0c8;--forest-dark:#1a2d26;--rust-dark:#8b2c2c;--ink-90:rgba(139, 69, 19, .9);--ink-70:rgba(139, 69, 19, .7);--ink-60:rgba(139, 69, 19, .6);--ink-50:rgba(139, 69, 19, .5);--ink-40:rgba(139, 69, 19, .4);--ink-35:rgba(139, 69, 19, .35);--ink-20:rgba(139, 69, 19, .2);--label-size:10px;--label-tracking:.3em;--font-display:"Yeseva One", "Playfair Display", Georgia, Cambria, "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;--font-body:"Yeseva One", "Playfair Display", Georgia, Cambria, "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif}
+.t12-retro-vintage-theme{--paper-2:#ede0c8;--forest-dark:#1a2d26;--rust-dark:#8b2c2c;--ink-90:rgba(139, 69, 19, .9);--ink-70:rgba(139, 69, 19, .7);--ink-60:rgba(139, 69, 19, .6);--ink-50:rgba(139, 69, 19, .5);--ink-40:rgba(139, 69, 19, .4);--ink-35:rgba(139, 69, 19, .35);--ink-20:rgba(139, 69, 19, .2);--label-size:var(--font-sm);--label-tracking:.1em;--font-display:"Yeseva One", "Playfair Display", Georgia, Cambria, "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif;--font-body:"Yeseva One", "Playfair Display", Georgia, Cambria, "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Songti SC", SimSun, serif}
 .t12-retro-vintage-theme h1,.t12-retro-vintage-theme h2,.t12-retro-vintage-theme h3,.t12-retro-vintage-theme h4,.t12-retro-vintage-theme h5,.t12-retro-vintage-theme h6{font-family:var(--font-display);font-weight:500;text-transform:uppercase;letter-spacing:-.02em;line-height:1.33;color:var(--ink)}
 .t12-retro-vintage-theme h1{font-size:40px}
 .t12-retro-vintage-theme h2{font-size:24px}
@@ -860,8 +860,8 @@
 .t12-retro-vintage-theme .divider::before,.t12-retro-vintage-theme .divider::after,.t12-retro-vintage-theme .divider-label::before,.t12-retro-vintage-theme .divider-label::after{content:"";flex:1 1 auto;height:0;border:0;background:transparent}
 .t12-retro-vintage-theme .menu-separator{border:0;border-top:2px solid var(--ink-20);margin:8px 0}
 .t12-retro-vintage-theme .table-wrap{border:2px solid var(--edge)}
-.t12-retro-vintage-theme .table th,.t12-retro-vintage-theme .table td{padding:16px 20px;border-right:1px solid var(--ink-20);border-bottom:1px solid var(--ink-20)}
-.t12-retro-vintage-theme .table th{border-bottom:2px solid var(--edge);color:var(--ink);background:transparent;font-family:var(--font-display);font-size:var(--label-size);font-weight:400;text-transform:uppercase;letter-spacing:var(--label-tracking)}
+.t12-retro-vintage-theme .table th,.t12-retro-vintage-theme .table td{padding:12px 14px;border-right:1px solid var(--ink-20);border-bottom:1px solid var(--ink-20)}
+.t12-retro-vintage-theme .table th{border-bottom:2px solid var(--edge);color:var(--ink);background:transparent;font-family:var(--font-display);font-size:var(--label-size);font-weight:700;text-transform:uppercase;letter-spacing:var(--label-tracking)}
 .t12-retro-vintage-theme .table td{font-size:16px}
 .t12-retro-vintage-theme .table td:first-child{color:var(--ink)}
 .t12-retro-vintage-theme .stat{padding:16px;border:0;border-top:2px solid var(--ink-50);background:transparent;box-shadow:none}

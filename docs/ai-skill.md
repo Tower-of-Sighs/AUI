@@ -10,6 +10,8 @@
 
 先定个调：AUI 页面就是普通的 HTML/CSS/JS，浏览器常用的特性基本都能用，按正常的 web 方式写就行。只有两条：别用太冷门的特性，别把结构和样式写得过于复杂。真正要注意的是模组本身的东西——路径、页面配置、四种界面形态、容器、调试，这些和 web 经验无关，全在下面。
 
+**需求出现「多主题」「深浅切换」「换肤」「跟随全局主题」「适配所有内置主题」时，先读第五步的[多主题 UI 开发](#多主题-ui-开发)。** 在写第一张页面前确定支持范围、谁负责切换、哪些窗口跟随。不要先按一套皮肤写完，再给每套主题打补丁。
+
 ## 这个模组是什么
 
 AUI 让你用 HTML/CSS/JS 写 Minecraft 界面。它不是内嵌浏览器：HTML 解析、CSS 布局、绘制是自研引擎。支持页面脚本的 target 使用 Rhino（写 `var` + 普通 `function` 最稳）。一个 HTML 文件解析成一个 Document，放进四种宿主之一显示。
@@ -181,16 +183,16 @@ Compixel 两套是平级基主题，不是互相 import 的变体。**它们不�
 
 #### 4. 背景与四种宿主
 
-- **Screen / 容器 Screen**：显式铺主题画布。Compixel 用 `background-color: var(--canvas)`，Ore 用 `var(--ore-canvas)`；需要满屏时页面另写 `min-height:100vh`。
-- **WorldWindow**：同样按需铺底，并且必须配置 `mode=fixed` 视口。
-- **透明 Overlay / HUD**：不要给页面铺画布。Compixel 根块不画背景，可直接只挂作用域类；经典 Ore 根规则会画深色背景，必须先检查并针对宿主处理，不能原样套用后声称透明。
-- 主题作用域挂在 `body` 或明确的根容器上。作用域之外的元素不受主题保护，不要在 `body` 外再混用一套全局组件样式。
+- **Screen / 容器 Screen**：按设计选择铺满页面还是仅画窗口本体。全屏编号主题用 `background-color: var(--canvas)`，经典 Ore 用 `var(--ore-canvas)`。
+- **WorldWindow**：按需铺底，并且必须配置 `mode=fixed` 视口。
+- **透明 Overlay / HUD**：不给文档铺底，不加 `theme-canvas`。经典 Ore 根规则会画深色背景，必须先检查并针对宿主处理。
+- 使用内置切换器时主题作用域必须挂在 `body`，否则切换器不能清理嵌套容器上的旧类。仅固定皮肤可把作用域限定在局部容器。
 
 #### 5. 组件与 token 的正确用法
 
 通用类名包括 `.button`、`.card`、`.form-input`、`.table`、`.badge`、`.alert`、`.tabs`、`.modal`、`.dropdown` 等，但**类名相同不代表不同主题的最小 DOM 完全相同**。以所选主题源码为准。
 
-Ore 经典使用 `--ore-*`，例如 `--ore-green`、`--ore-surface`、`--ore-space-3`；Compixel 与核心契约主题使用无前缀通用 token，例如 `--primary` / `--green`、`--surface`、`--space-3`。业务 CSS 必须引用当前体系的 token，不要把 `--ore-*` 写进 Compixel 页面，也不要写死主题色。
+Ore 经典使用 `--ore-*`，例如 `--ore-green`、`--ore-surface`、`--ore-space-3`；编号主题使用通用 token，例如 `--color-primary`、`--surface`、`--ink`、`--space-3`。不要把 `--ore-*` 或 Compixel 专有的 `--primary` 当作所有编号主题的公共接口，也不要写死主题色。
 
 Ore 经典的进度条是 `.progress > .progress-bar`，滑杆有实际子元素；Compixel 使用 `--value` 驱动自绘填充和滑块：
 
@@ -259,6 +261,116 @@ document.addEventListener("aui-theme-change", function (event) {
 - **表格错位或窄屏溢出**：恢复真实 table 布局，保留 `.table-wrap` 滚动，不强行固定列数。
 
 仓库内可用 `apricityui/theme/t00-example.html` 检查核心组件，用 Ore 自己的 `example.html` 检查经典主题；交付业务页面前仍必须打开业务页面本身验证。
+
+### 多主题 UI 开发
+
+目标：**一份业务 DOM、一份布局 CSS、一个主题状态来源**。换肤只换样式表和作用域；不重建窗口，不丢输入、焦点、选择、滚动位置或未提交数据。
+
+#### 先定范围，再写模板
+
+| 需求 | 选用方案 | 不要做 |
+| --- | --- | --- |
+| 单页开放全部内置主题 | 默认一套编号主题 + 一个 `<theme-switcher></theme-switcher>` | 不另写一份全量主题清单或重复加载选中的表 |
+| 只允许深浅两套、白名单或指定顺序 | 自己提供选择控件和允许的 ID，例如 `t17-compixel-dark`、`t18-compixel-light` | 内置按钮会列出所有发现的主题，不要靠隐藏菜单行、反射或 Mixin 过滤 |
+| 多窗口跟随全局选择 | 由宿主统一保存选择，分发到每个参与的 Document | 不假定父窗口的 CSS、事件或存储会自动同步到其他文档 |
+| 固定皮肤、真实槽位等有特殊约束的窗口 | 明确列为固定或跟随；固定页独立初始化，不订阅也不回写全局主题 | 不因一个页面排版失败就禁用整个应用的某个主题 |
+
+先核对**目标版本实际装载的资源**。源码根是 `common/src/main/resources/assets/apricityui/apricity/apricityui/theme/`，JAR 内从 `assets/` 开始。读 [theme-spec.md](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/theme-spec.md) 的核心契约，参照 [t00-example.html](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/t00-example.html) 的标记和切换流程，再查目标 CSS 和同目录 `SKILL.md`（如有）。在线 `snow` 分支可能比依赖新，**不要把新版兜底当作旧版保证**。既有项目先找主题管理器、所有窗口创建/重载入口和动态生成的 DOM，复用已有机制。
+
+#### 可直接运行的单页示例
+
+保存为 `screens/theme-demo.html`，在支持页面脚本的客户端打开。先输入长名称，再换主题、点预览、关闭并重开弹窗。这个例子只负责当前文档，不默认写配置。无页面脚本时保留标记和内置切换器，由客户端 Java 绑定预览、关闭和主题变更监听。
+
+```html
+<!doctype html>
+<html>
+<head>
+  <meta name="aui-viewport" content="mode=browser">
+  <meta name="aui-mouse-events" content="intercept">
+  <link rel="stylesheet" data-theme-css href="/apricityui/theme/t17-compixel-dark/t17-compixel-dark.css">
+  <style>
+    body.demo-page { margin:0; height:100vh; overflow:auto; background-color:var(--canvas); color:var(--ink); }
+    .demo-main { max-width:560px; margin:0 auto; padding:64px var(--space-3); }
+    .demo-row { display:flex; align-items:center; gap:var(--space-2); }
+    .demo-name { flex:1 1 0; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .demo-row .badge { flex:0 0 auto; }
+    .demo-note { color:var(--ink-muted); font-size:var(--font-sm); }
+    .demo-result { word-break:break-all; }
+  </style>
+</head>
+<body class="demo-page t17-compixel-dark-theme">
+  <main class="demo-main">
+    <section class="card">
+      <div class="card-header">Profile</div>
+      <div class="card-body">
+        <div class="demo-row">
+          <span class="demo-name" id="theme-id">t17-compixel-dark</span>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="name">Name</label>
+          <input class="form-input" id="name" type="text" value="Player">
+        </div>
+        <p class="demo-note">Try another theme before previewing.</p>
+        <button class="button button-primary" type="button" id="preview">Preview</button>
+      </div>
+    </section>
+  </main>
+  <div class="modal-backdrop" id="dialog">
+    <div class="modal-dismiss" id="dismiss"></div>
+    <div class="modal" role="dialog" aria-labelledby="caption">
+      <div class="modal-header" id="caption">Preview</div>
+      <div class="modal-body demo-result" id="result"></div>
+      <div class="modal-footer"><button class="button" type="button" id="close">Close</button></div>
+    </div>
+  </div>
+  <theme-switcher></theme-switcher>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      function byId(id) { return document.getElementById(id); }
+      function closeDialog() {
+        byId("dialog").classList.remove("open");
+        byId("preview").focus();
+      }
+      byId("preview").addEventListener("click", function () {
+        byId("result").textContent = byId("name").value;
+        byId("dialog").classList.add("open");
+        byId("close").focus();
+      });
+      byId("dismiss").addEventListener("click", closeDialog);
+      byId("close").addEventListener("click", closeDialog);
+      document.addEventListener("aui-theme-change", function (event) {
+        byId("theme-id").textContent = event.detail;
+      });
+    });
+  </script>
+</body>
+</html>
+```
+
+#### 让同一份业务 CSS 在深浅主题下都成立
+
+- **画布由页面决定**。全屏用 `background-color:var(--canvas)`；需要太阳、网格、油画底纹时，在 `body` 上另加 `theme-canvas`，切换时保留。HUD、悬浮窗和以游戏世界为背景的容器不铺整页底、不加该类，只给窗口本体上色。局部装饰用主题自己的 `.vapor-canvas`、`.oil-canvas`、`.mecha-canvas`，不作为跨主题布局依赖。
+- **颜色成对选**。普通面用 `--surface` / `--surface-deep` 配 `--ink`、`--ink-muted`，边框用 `--edge`；表头、卡片标题和选中项可能换底色，内部自定义文字或链接优先 `color:inherit`。不要把 `#fff`、`--gold`、`--green` 当通用正文色。强调操作用 `.button.button-primary`，反馈用 `.badge.badge-warning` 等成套样式；不要猜填充色上的字一定是白或黑。`--primary`、`--ink-on-accent`、`--font-display` 并非每套都有；扩展 token 要有语义匹配的回退，例如 `var(--primary, var(--color-primary))`。图标、SVG、Canvas、Java/JS 生成的内联色也要检查，绘制缓存随主题变化更新。
+- **布局不依赖某套皮肤的尺寸**。字体和行高尽量继承；不要全局指定 Ore 字体、固定单行高度或把输入框上下 padding 压到裁字。长名称和短徽标用示例的弹性行，完整值应可在详情查看。说明文字允许换行；窄列把标签和值上下排。受限高度窗口用纵向 flex，头尾 `flex:0 0 auto`，中间 `flex:1 1 0; min-height:0; overflow:auto`，收缩链上各层都检查 `min-height` / `min-width`。长表保留 `.table-wrap` 横滚；不要为了某个英文表头全局禁止换行。
+- **用核心标记，不依赖扩展**。如 `.form-select` 而不是 `.form-select-2`；不要把 `.slot` 视觉格当真实 `<slot>`。业务类用项目名前缀，避免裸 `.button`、`.active`、`.modal` 全局覆写。动态换肤时新表可能排在业务 CSS 后，布局用 `.my-page .my-control` 等明确作用域，不靠加载顺序或大片 `!important`。切换器会清理 `body` 上其他 `-theme` 结尾的类，业务类不要用这个后缀。
+- **每个状态只有一个事实来源**。如弹窗由 `.modal-backdrop` 的 `.open` 控制，不要同时给 `.modal` 写 `display:none`、给背板写 `.open`。显式 `.hidden` / `[hidden]` 优先隐藏，显示前移除（`hidden="false"` 仍存在）。选中、展开、校验、禁用与实际可点击性一致；不要只加 `.disabled` 就当事件被拦截。保留键盘焦点环，关闭弹窗后还原焦点。
+
+#### 自定义切换、多文档和记忆
+
+**单页只用内置按钮时不需要自己写加载器。** `aui-theme-change` 是成功通知，不是发起切换的命令。Java 可用 `document.addEventListener("aui-theme-change", event -> { /* event.detail 为 ID */ });`。不要调用切换器内部方法。需要自定义选择、恢复或同步其他文档时，按以下流程实现：
+
+1. 把允许的 ID 映射到**有序**样式表和作用域。普通主题 `id` 对应 `/apricityui/theme/<id>/<id>.css` 与 `<id>-theme`。`t09-arwes-transparent` 是例外：先 `t08-arwes` 后 `t09-arwes-transparent`，两张表、两个类，保存和高亮的 ID 是 t09。切回普通主题要清掉两者。t17、t18 互相独立。不要把任意存储值直接拼成资源路径。
+2. 每个 Document 在 `head` 保留带 `data-theme-css` 的默认主题表，`body` 初始类与它匹配。**业务表不加该标记**。每次请求先使上一轮失效，即使用户切回当前主题。登记新 link 的 `load` / `error` 后再按顺序插入；旧表和旧类保持有效。等本轮全部成功才移除旧主题类、加入新类、摘旧主题表、更新选中状态。失败、超时或请求过期只撤自己的新表，不能删别人的表；不要用固定延时当作成功。
+3. 全局以一个控制器维护已确认的 ID。收到内置切换成功通知后只同步其他跟随窗口；自定义选择走相同的成功处理，不依赖内置事件自动触发。避免多个入口竞写和事件回环。遍历所有活跃实例，不只改同路径第一个；新开、重开、资源重载后重新获取文档、绑定监听并应用当前值。窗口销毁时取消待处理请求，不保留旧 Element。依赖尺寸的自绘内容等布局更新后再读，不调用底层强刷。
+4. 需要记忆才持久化。成功后用项目专属键（如 `my_mod.ui.theme.v1`）写 ID；初始化读取 `localStorage` 或宿主客户端配置，验证允许列表与依赖表，缺失、禁用、损坏或加载失败时保留默认皮肤。存储不可用仍能切换。不要每 tick 写入、借用预览台的 `t00-theme`、用固定窗口覆盖全局值或等待跨文档 `storage` 事件（AUI 不提供）。
+
+#### 验收与归因
+
+- **矩阵**：先用 t17/t18 验证深浅切换，再测 t01、t02 中文、t08→t09→普通主题、t10 粗边框、t12 字距、t13–t15 背景和 t16 强调色。声称支持全部时，按运行时实际清单逐一覆盖每个业务页面及动态弹窗，不把这份抽样名单当作全集。
+- **交互**：中英长文案、空/满列表、窄窗口、缩放；默认、悬停、按下、焦点、禁用、选中、展开、校验失败。输入中换肤，弹窗打开→关闭→重开，滚到底检查页脚与最后一行，快速 A→B→A、丢失样式表、资源重载；有同步/记忆还要测试多实例、新窗口、固定页和客户端重启。
+- **判定**：看实际前景和最终背景（含透明叠加），普通小字以 4.5:1 为目标，低于 3:1 必须排查。检查图标、勾、滑块、装饰、裁字和点击区域。用同一最小标记去掉业务 CSS 复测：仅业务页失败先查硬编码、尺寸与层叠；纯主题也失败再定位主题 CSS；跨主题均有绘制/命中异常时保留引擎复现，不用私有 API 绕过。
+- **交付**：记录 `主题 ID × 页面/状态 × 语言/视口 × 结果 × 截图`，区分浏览器检查和游戏内实测，列出未测项。只看默认页、预览台或构建成功不能证明多主题兼容。
 
 ## 第六步：容器页面（真实物品）
 
@@ -346,8 +458,8 @@ aiAutoScreenshot = true   # 每秒自动截图
 1. 三个 meta 配了？有交互的页面 `intercept` 了？WorldWindow 页面是 `mode=fixed`？
 2. 路径全是逻辑路径？texture 的 src 是 ResourceLocation？
 3. 初始化挂在 `DOMContentLoaded`？没写 `ctrlKey`？没给事件坐标乘缩放？
-4. 使用了 Ore 或 Compixel 而不是从零重画组件？link、作用域类、token 前缀和组件 DOM 是否属于同一套主题？
-5. Screen 铺了正确的画布 token？透明 Overlay 没被主题根背景遮住？Compixel 没有重新引入大字体？
-6. 换肤页面只依赖核心类/通用 token，`data-theme-css` 和 `aui-theme-change` 处理正确？Tab、Modal、Dropdown 等行为是否已由页面实现？
+4. 复用了主题组件？link、作用域类、token 和组件 DOM 是否匹配？Tab、Modal、Dropdown 的行为实现了吗？
+5. 全屏页面内容很短时画布仍覆盖视口（如 `body.demo-page { height:100vh; overflow:auto; }`）？透明 Overlay 没有铺底或误开 `theme-canvas`？
+6. 多主题页面只依赖核心类和通用 token？按约定范围逐主题确认过换肤保留输入、变体清理、重载，以及按需的多窗口同步和重启恢复？
 7. 容器页面：固定 id 和服务端绑定对得上？真实容器走服务端打开？
 8. 实际跑过、看过渲染结果了吗（autoReload + 自动截图，有 MCP 就做交互验证，别只交付代码）？

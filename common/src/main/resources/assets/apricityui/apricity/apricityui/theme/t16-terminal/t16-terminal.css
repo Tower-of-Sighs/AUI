@@ -185,7 +185,7 @@
 .t16-terminal-theme .text-common { color: var(--rarity-common); }
 .t16-terminal-theme .font-sm { font-size: var(--font-sm); }
 .t16-terminal-theme .font-lg { font-size: var(--font-lg); }
-.t16-terminal-theme .hidden { display: none; }
+.t16-terminal-theme .hidden, .t16-terminal-theme [hidden] { display: none !important; }
 .t16-terminal-theme .invisible { visibility: hidden; }
 .t16-terminal-theme .w-full { width: 100%; }
 .t16-terminal-theme .m-0 { margin: 0; }
@@ -354,6 +354,9 @@
 .t16-terminal-theme .table { width: 100%; border-spacing: 0; color: var(--ink); background: var(--canvas); font-size: var(--font-sm); }
 .t16-terminal-theme .table :is(th, td) { padding: 10px 14px; border: 0; border-bottom: 1px solid var(--edge); text-align: left; }
 .t16-terminal-theme .table th { color: var(--ink-on-accent); background: var(--info); font-weight: 700; text-transform: uppercase; }
+.t16-terminal-theme .table th :is(a, b, strong, h1, h2, h3, h4, h5, h6) { color: inherit; }
+.t16-terminal-theme .table th a { text-decoration: underline; }
+.t16-terminal-theme .table th a:hover { color: var(--info); }
 .t16-terminal-theme .table tbody tr:hover { background: var(--surface-hover); }
 .t16-terminal-theme .table tfoot td { color: var(--ink-muted); }
 .t16-terminal-theme .list-group { margin: 0; padding: 0; border: 1px solid var(--edge); list-style: none; }

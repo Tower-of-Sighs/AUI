@@ -284,7 +284,7 @@
 .t10-neobrutalist-theme .text-epic{color:var(--rarity-epic)}
 .t10-neobrutalist-theme .font-sm{font-size:var(--font-sm)}
 .t10-neobrutalist-theme .font-lg{font-size:var(--font-lg)}
-.t10-neobrutalist-theme .hidden{display:none}
+.t10-neobrutalist-theme .hidden,.t10-neobrutalist-theme [hidden]{display:none!important}
 .t10-neobrutalist-theme .invisible{visibility:hidden}
 .t10-neobrutalist-theme .w-full{width:100%}
 .t10-neobrutalist-theme .m-0{margin:0}

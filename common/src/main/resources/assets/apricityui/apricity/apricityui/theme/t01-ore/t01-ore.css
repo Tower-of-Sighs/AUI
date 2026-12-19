@@ -133,7 +133,7 @@
 .t01-ore-theme .tab{min-height:38px;padding:8px 14px;border:2px solid var(--edge);border-bottom:0;color:var(--ink-muted);background:#37383a;font:inherit;cursor:pointer}
 .t01-ore-theme .tab:hover,.t01-ore-theme .tab.active{color:#fff;background:var(--surface);box-shadow:inset 0 4px var(--purple)}
 .t01-ore-theme .modal-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:900;padding:24px;background:rgba(0, 0, 0, .68);display:none;align-items:center;justify-content:center}
-.t01-ore-theme .modal-backdrop.open{display:flex}
+.t01-ore-theme .modal-backdrop.open,.t01-ore-theme .modal-backdrop.show,.t01-ore-theme .modal-backdrop[data-state="open"],.t01-ore-theme .modal-backdrop[aria-expanded="true"]{display:flex}
 #t01-ore-modal-toggle:checked~#exampleModal{display:flex}
 .t01-ore-theme .modal-dismiss{position:absolute;inset:0;cursor:default}
 .t01-ore-theme .modal{position:relative;z-index:1;width:520px;max-width:100%;border:4px solid var(--edge);background:var(--surface);box-shadow:8px 8px rgba(0, 0, 0, .42), inset 2px 2px var(--edge-light)}
@@ -171,7 +171,7 @@
 .t01-ore-theme .text-info{color:#82c6ec}
 .t01-ore-theme .font-sm{font-size:var(--font-sm)}
 .t01-ore-theme .font-lg{font-size:var(--font-lg)}
-.t01-ore-theme .hidden{display:none}
+.t01-ore-theme .hidden,.t01-ore-theme [hidden]{display:none!important}
 .t01-ore-theme .invisible{visibility:hidden}
 .t01-ore-theme .w-full{width:100%}
 .t01-ore-theme .m-0{margin:0}

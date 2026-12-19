@@ -91,7 +91,7 @@
 .t05-curseforge-theme .tab{font:inherit;cursor:pointer}
 .t05-curseforge-theme .tab:hover,.t05-curseforge-theme .tab.active{color:var(--ink-on-dark);background:var(--surface);box-shadow:none}
 .t05-curseforge-theme .modal-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:900;display:none;align-items:center;justify-content:center}
-.t05-curseforge-theme .modal-backdrop.open{display:flex}
+.t05-curseforge-theme .modal-backdrop.open,.t05-curseforge-theme .modal-backdrop.show,.t05-curseforge-theme .modal-backdrop[data-state="open"],.t05-curseforge-theme .modal-backdrop[aria-expanded="true"]{display:flex}
 #t05-curseforge-modal-toggle:checked~#exampleModal{display:flex}
 .t05-curseforge-theme .modal-dismiss{position:absolute;inset:0;cursor:default}
 .t05-curseforge-theme .modal{position:relative;z-index:1;width:520px;max-width:100%}
@@ -119,7 +119,7 @@
 .t05-curseforge-theme .text-left{text-align:left}
 .t05-curseforge-theme .text-center{text-align:center}
 .t05-curseforge-theme .text-right{text-align:right}
-.t05-curseforge-theme .hidden{display:none}
+.t05-curseforge-theme .hidden,.t05-curseforge-theme [hidden]{display:none!important}
 .t05-curseforge-theme .invisible{visibility:hidden}
 .t05-curseforge-theme .w-full{width:100%}
 .t05-curseforge-theme .m-0{margin:0}

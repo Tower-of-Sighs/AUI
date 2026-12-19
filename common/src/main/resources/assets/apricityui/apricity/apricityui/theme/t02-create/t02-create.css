@@ -8,8 +8,7 @@
 
    图片材质只承担 CSS 难做的部分：斜角、铆钉、抖动着色、纸边、
    槽位内阴影。它们不是图案贴图，不改变组件的语义色。
-   字体刻意不设置 font-family：引擎在 font-family 为 unset 时使用
-   Minecraft 自带字体，这正是 Create 原文的字体。
+   小字号中日韩文本使用系统字体。仅需原版位图时，可在主题根上将 --font-body 设为 unset。
    ========================================================================== */
 
 .t02-create-theme {
@@ -122,6 +121,7 @@
   --paper-deep: #d7c5af;
   --paper-ink: #311a00;
   --paper-edge: #5b3d09;
+  --font-body: "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC", sans-serif;
   --font-mono: monospace;
   --tag-close: var(--ink);
 
@@ -137,6 +137,7 @@
   --button-ink: var(--ink);
   --button-spinner: var(--ink);
 
+  font-family: var(--font-body);
   font-size: var(--font-md);
   line-height: 1.5;
   selection-color: #3a4a76;
@@ -146,6 +147,10 @@
 
 .t02-create-theme * {
   box-sizing: border-box;
+}
+
+.t02-create-theme :is(button, input, select, textarea) {
+  font-family: var(--font-body);
 }
 
 /* ---- 兜底：滚动条 / 选区 / placeholder / contenteditable ---- */
@@ -1155,6 +1160,10 @@
   border-right: 0;
 }
 
+.t02-create-theme :is(.card-header, .modal-header, .drawer-header, .table th) :is(a, b, strong, h1, h2, h3, h4, h5, h6) {
+  color: inherit;
+}
+
 /* ---- 列表 / 键值 ---- */
 .t02-create-theme .list-group {
   margin: 0;
@@ -1926,7 +1935,10 @@
   padding: 16px;
   background-color: var(--overlay);
 }
-.t02-create-theme .modal-backdrop.open {
+.t02-create-theme .modal-backdrop.open,
+.t02-create-theme .modal-backdrop.show,
+.t02-create-theme .modal-backdrop[data-state="open"],
+.t02-create-theme .modal-backdrop[aria-expanded="true"] {
   display: flex;
 }
 .t02-create-theme .modal-dismiss {
@@ -1937,11 +1949,13 @@
   left: 0;
   cursor: pointer;
 }
+.t02-create-theme .modal-backdrop > .modal {
+  display: flex;
+  flex-direction: column;
+}
 .t02-create-theme .modal {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
   width: 520px;
   max-width: calc(100% - 16px);
   max-height: 100%;
@@ -2669,7 +2683,7 @@
 }
 
 /* 工具类必须最后生效：组件的 display / opacity 不能盖掉 .hidden / .invisible。 */
-.t02-create-theme .hidden { display: none; }
+.t02-create-theme .hidden, .t02-create-theme [hidden] { display: none !important; }
 .t02-create-theme .invisible {
   opacity: 0;
   pointer-events: none;

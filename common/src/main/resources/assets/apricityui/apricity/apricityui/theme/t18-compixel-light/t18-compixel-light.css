@@ -261,7 +261,7 @@
 .t18-compixel-light-theme .text-epic { color: var(--rarity-epic); }
 .t18-compixel-light-theme .font-sm { font-size: var(--font-sm); }
 .t18-compixel-light-theme .font-lg { font-size: var(--font-lg); }
-.t18-compixel-light-theme .hidden { display: none; }
+.t18-compixel-light-theme .hidden, .t18-compixel-light-theme [hidden] { display: none !important; }
 .t18-compixel-light-theme .invisible { visibility: hidden; }
 .t18-compixel-light-theme .w-full { width: 100%; }
 .t18-compixel-light-theme .m-0 { margin: 0; }

@@ -210,7 +210,7 @@
 .t06-modrinth-light-theme .text-common { color:var(--rarity-common); }
 .t06-modrinth-light-theme .font-sm { font-size:var(--font-sm); }
 .t06-modrinth-light-theme .font-lg { font-size:var(--font-lg); }
-.t06-modrinth-light-theme .hidden { display:none; }
+.t06-modrinth-light-theme .hidden, .t06-modrinth-light-theme [hidden] { display: none !important; }
 .t06-modrinth-light-theme .invisible { visibility:hidden; }
 .t06-modrinth-light-theme .w-full { width:100%; }
 .t06-modrinth-light-theme .m-0 { margin:0; }

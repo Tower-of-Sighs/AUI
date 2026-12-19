@@ -181,6 +181,10 @@ aiAutoScreenshot = true
 
 ## 9. Building UIs with AI + Ore Theme
 
+**Need multiple themes?** Classic `ore` below is a fixed skin. For runtime switching, use numbered themes such as `t01-ore`. Give the AI the [multi-theme workflow](ai-skill#multi-theme-ui-development) and `apricityui/theme/t00-example.html`. For example:
+
+> Build one settings page for all built-in numbered themes, starting with `t17-compixel-dark`. Keep unsaved edits when switching and restore the last theme on reopen. Follow the skill to check light and dark surfaces, narrow windows, long text and dialogs. List the themes actually tested.
+
 Two Ore theme files are especially important for AI. Give it these two and it can write correctly styled pages without you teaching it:
 
 - **`ore.css`**: the authoritative definition of all class names and `--ore-*` variables;

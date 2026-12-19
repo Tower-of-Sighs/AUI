@@ -107,7 +107,7 @@
 .t15-mecha-theme .tab{min-height:38px;padding:8px 14px;border:2px solid var(--edge);border-bottom:0;color:var(--ink-muted);background:var(--deep-dark);font:inherit;cursor:pointer}
 .t15-mecha-theme .tab:hover,.t15-mecha-theme .tab.active{color:var(--ink-on-dark);background:var(--surface);box-shadow:none}
 .t15-mecha-theme .modal-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:900;padding:24px;background:rgba(11, 18, 32, .68);display:none;align-items:center;justify-content:center}
-.t15-mecha-theme .modal-backdrop.open{display:flex}
+.t15-mecha-theme .modal-backdrop.open,.t15-mecha-theme .modal-backdrop.show,.t15-mecha-theme .modal-backdrop[data-state="open"],.t15-mecha-theme .modal-backdrop[aria-expanded="true"]{display:flex}
 #t15-mecha-modal-toggle:checked~#exampleModal{display:flex}
 .t15-mecha-theme .modal-dismiss{position:absolute;inset:0}
 .t15-mecha-theme .modal{position:relative;z-index:1;width:520px;max-width:100%;background:var(--surface)}
@@ -139,7 +139,7 @@
 .t15-mecha-theme .text-info{color:var(--info)}
 .t15-mecha-theme .font-sm{font-size:var(--font-sm)}
 .t15-mecha-theme .font-lg{font-size:var(--font-lg)}
-.t15-mecha-theme .hidden{display:none}
+.t15-mecha-theme .hidden,.t15-mecha-theme [hidden]{display:none!important}
 .t15-mecha-theme .invisible{visibility:hidden}
 .t15-mecha-theme .w-full{width:100%}
 .t15-mecha-theme .m-0{margin:0}
@@ -972,7 +972,7 @@
 .t15-mecha-theme .navbar{border-bottom:2px solid var(--edge);background-color:var(--surface-deep);background-image:var(--tech-grid);background-size:var(--grid-size)}
 .t15-mecha-theme .showcase-footer .page-button{min-width:40px;min-height:40px;padding:10px 10px;box-shadow:var(--shadow-hard-sm)}
 .t15-mecha-theme .banner{margin:12px 0;width:100%}
-html.t15-mecha-theme,body.t15-mecha-theme{background-color:var(--canvas);background-image:var(--canvas-art);background-size:var(--canvas-art-size);background-repeat:var(--canvas-art-repeat)}
+.t15-mecha-theme.theme-canvas{background-color:var(--canvas);background-image:var(--canvas-art);background-size:var(--canvas-art-size);background-repeat:var(--canvas-art-repeat)}
 .t15-mecha-theme .mecha-canvas{background-color:var(--canvas);background-image:var(--canvas-art);background-size:var(--canvas-art-size);background-repeat:var(--canvas-art-repeat)}
 .t15-mecha-theme{--canvas-art:linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);--canvas-art-size:40px 40px;--canvas-art-repeat:repeat;--canvas-art-position:0 0}
 .t15-mecha-theme .tooltip-content{min-width:200px;max-width:264px;overflow-wrap:normal;word-break:normal}

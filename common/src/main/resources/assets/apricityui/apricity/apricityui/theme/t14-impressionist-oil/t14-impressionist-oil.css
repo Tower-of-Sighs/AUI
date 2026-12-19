@@ -122,7 +122,7 @@
 .t14-impressionist-oil-theme .tab{font:inherit;cursor:pointer}
 .t14-impressionist-oil-theme .tab:hover,.t14-impressionist-oil-theme .tab.active{box-shadow:none}
 .t14-impressionist-oil-theme .modal-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:900;padding:24px;background:rgba(192, 57, 43, .68);display:none;align-items:center;justify-content:center}
-.t14-impressionist-oil-theme .modal-backdrop.open{display:flex}
+.t14-impressionist-oil-theme .modal-backdrop.open,.t14-impressionist-oil-theme .modal-backdrop.show,.t14-impressionist-oil-theme .modal-backdrop[data-state="open"],.t14-impressionist-oil-theme .modal-backdrop[aria-expanded="true"]{display:flex}
 #t14-impressionist-oil-modal-toggle:checked~#exampleModal{display:flex}
 .t14-impressionist-oil-theme .modal-dismiss{position:absolute;inset:0}
 .t14-impressionist-oil-theme .modal{position:relative;z-index:1;width:520px;max-width:100%;background:var(--surface)}
@@ -156,7 +156,7 @@
 .t14-impressionist-oil-theme .text-right{text-align:right}
 .t14-impressionist-oil-theme .font-sm{font-size:var(--font-sm)}
 .t14-impressionist-oil-theme .font-lg{font-size:var(--font-lg)}
-.t14-impressionist-oil-theme .hidden{display:none}
+.t14-impressionist-oil-theme .hidden,.t14-impressionist-oil-theme [hidden]{display:none!important}
 .t14-impressionist-oil-theme .invisible{visibility:hidden}
 .t14-impressionist-oil-theme .w-full{width:100%}
 .t14-impressionist-oil-theme .m-0{margin:0}
@@ -993,7 +993,7 @@
 .t14-impressionist-oil-theme .stepper-button[disabled],.t14-impressionist-oil-theme .stepper-button.disabled,.t14-impressionist-oil-theme .stepper-button[aria-disabled="true"],.t14-impressionist-oil-theme .stepper-button[disabled]:hover,.t14-impressionist-oil-theme .stepper-button.disabled:hover{color:var(--disabled-foreground);background-color:var(--disabled-background);background-image:none;border-color:var(--disabled-border);box-shadow:none;transform:none}
 .t14-impressionist-oil-theme .segmented-item.disabled,.t14-impressionist-oil-theme .segmented-item[aria-disabled="true"],.t14-impressionist-oil-theme .toggle-item.disabled,.t14-impressionist-oil-theme .toggle-item[aria-disabled="true"],.t14-impressionist-oil-theme .segmented-item.disabled:hover,.t14-impressionist-oil-theme .segmented-item[aria-disabled="true"]:hover,.t14-impressionist-oil-theme .toggle-item.disabled:hover,.t14-impressionist-oil-theme .toggle-item[aria-disabled="true"]:hover{color:var(--disabled-foreground);background-color:transparent;background-image:none;box-shadow:none;transform:none}
 .t14-impressionist-oil-theme{--canvas-art:repeating-linear-gradient(0deg, rgba(44, 62, 80, .030) 0, rgba(44, 62, 80, .030) 1px, transparent 1px, transparent 4px), repeating-linear-gradient(90deg, rgba(44, 62, 80, .022) 0, rgba(44, 62, 80, .022) 1px, transparent 1px, transparent 4px), repeating-linear-gradient(25deg, rgba(232, 168, 124, .045) 0, rgba(232, 168, 124, .045) 1px, transparent 1px, transparent 15px), repeating-linear-gradient(-14deg, rgba(192, 57, 43, .025) 0, rgba(192, 57, 43, .025) 1px, transparent 1px, transparent 23px), repeating-linear-gradient(45deg, rgba(232, 168, 124, .075) 0, rgba(232, 168, 124, .075) 1px, transparent 1px, transparent 12px), repeating-linear-gradient(-45deg, rgba(192, 57, 43, .055) 0, rgba(192, 57, 43, .055) 1px, transparent 1px, transparent 8px), linear-gradient(180deg, rgba(245, 216, 138, .16), rgba(245, 216, 138, 0) 62%);--canvas-art-size:auto, auto, auto, auto, 12px 12px, 8px 8px, 100% 620px;--canvas-art-repeat:repeat, repeat, repeat, repeat, repeat, repeat, no-repeat}
-html.t14-impressionist-oil-theme,body.t14-impressionist-oil-theme{background-color:var(--canvas);background-image:var(--canvas-art);background-size:var(--canvas-art-size);background-repeat:var(--canvas-art-repeat)}
+.t14-impressionist-oil-theme.theme-canvas{background-color:var(--canvas);background-image:var(--canvas-art);background-size:var(--canvas-art-size);background-repeat:var(--canvas-art-repeat)}
 .t14-impressionist-oil-theme .oil-canvas{position:relative;background-color:var(--canvas);background-image:var(--canvas-art);background-size:var(--canvas-art-size);background-repeat:var(--canvas-art-repeat)}
 @media (max-width: 560px){.t14-impressionist-oil-theme{--canvas-art-size:auto, auto, auto, auto, 9px 9px, 6px 6px, 100% 460px}}
 .t14-impressionist-oil-theme .navbar{min-height:0;padding:16px 24px;gap:20px;color:var(--ink);background-color:var(--canvas);background-image:var(--weave), var(--brush);border:1px solid var(--hairline);border-radius:var(--radius-md);box-shadow:0 3px 0 rgba(192, 57, 43, .08), 0 5px 18px rgba(232, 168, 124, .18)}

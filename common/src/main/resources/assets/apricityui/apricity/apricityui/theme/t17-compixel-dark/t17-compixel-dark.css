@@ -249,7 +249,7 @@
 .t17-compixel-dark-theme .text-epic { color: var(--rarity-epic); }
 .t17-compixel-dark-theme .font-sm { font-size: var(--font-sm); }
 .t17-compixel-dark-theme .font-lg { font-size: var(--font-lg); }
-.t17-compixel-dark-theme .hidden { display: none; }
+.t17-compixel-dark-theme .hidden, .t17-compixel-dark-theme [hidden] { display: none !important; }
 .t17-compixel-dark-theme .invisible { visibility: hidden; }
 .t17-compixel-dark-theme .w-full { width: 100%; }
 .t17-compixel-dark-theme .m-0 { margin: 0; }

@@ -10,6 +10,8 @@ You are writing pages for, or debugging running pages of, the Minecraft mod Apri
 
 Setting the tone first: AUI pages are plain HTML/CSS/JS. Most commonly used browser features work, so just write them the normal web way. Only two caveats: don't use overly obscure features, and don't make structure and styling excessively complex. What genuinely needs attention is the mod's own stuff — paths, page configuration, the four UI forms, containers, debugging — none of which comes from web experience. It's all below.
 
+**If the request mentions multiple themes, light/dark mode, live switching, a shared theme or support for all built-ins, read [Multi-theme UI development](#multi-theme-ui-development) in Step 5 first.** Decide which themes and windows participate and who owns changes before styling the first page. Do not build around one skin and then patch every other skin.
+
 ## What This Mod Is
 
 AUI lets you build Minecraft UIs with HTML/CSS/JS. It is not an embedded browser: HTML parsing, CSS layout, and rendering are a self-built engine. Targets that support page scripts use Rhino (`var` + plain `function` is the safest style). One HTML file is parsed into one Document, which is placed into one of four hosts for display.
@@ -86,7 +88,7 @@ To manage a specific instance precisely: keep the object returned by `createDocu
 
 Write it the normal web way, keeping in mind these mod-specific points:
 
-**No browser default styles**: an `h1` looks the same as a `div`, and a `button` has no button appearance. Either write all styles explicitly, or include the Ore theme (recommended, see below).
+**Do not depend on browser default styles.** Reuse AUI components. Use a numbered theme for switchable pages; reserve classic Ore for its own component and token system.
 
 **Hang initialization on DOMContentLoaded**: refresh rebuilds the page, and all old references go stale. Wrap initialization code in a function and attach it, so it re-runs on every rebuild:
 
@@ -110,11 +112,11 @@ document.addEventListener("DOMContentLoaded", init);
 | Localized text | `<translation>item.minecraft.diamond</translation>` | Follows the game language; no parameter interpolation |
 | Vector icons | `<svg viewBox="0 0 24 24"><path d="..." fill="currentColor"></path></svg>` | Supports basic shapes and path; no gradients/defs/transform |
 | Scripted drawing | `<canvas>` | 2D context, API close to the browser's |
-| Theme switching | `<theme-switcher></theme-switcher>` | Floating draggable button in the bottom-right corner; opens a picker listing the built-in themes (`/apricityui/theme/<name>/<name>.css`). Picking one reskins the page and dispatches a bubbling `aui-theme-change` (`detail` is the theme id). It carries its own styles and needs no CSS from the page. Write the paired tag — an HTML parser ignores the self-closing slash on custom tags and would swallow the rest of the page |
+| Theme switching | `<theme-switcher></theme-switcher>` | Floating draggable button in the bottom-right corner; opens a picker listing the built-in themes (`/apricityui/theme/<name>/<name>.css`). Picking one reskins the page and dispatches a bubbling `aui-theme-change` (`detail` is the theme id). The button and list reuse the active theme's `.icon-button` and `.menu` styles. Write the paired tag — an HTML parser ignores the self-closing slash on custom tags and would swallow the rest of the page |
 
 **Markdown**: to display Markdown in a page, render it with `ApricityUI.renderMarkdown(md)` and assign the HTML to `innerHTML` (on the Java side, `com.sighs.apricityui.util.Markdown.render`); don't wire up another parser. For untrusted content use `renderMarkdownSafe`, but it only escapes a few container tags and is not a sanitizer. AUI has no default heading/list styles, so add CSS for the result.
 
-**Ore theme**: a built-in MC-style CSS theme (pixel borders, dark surfaces, green/purple/gold accents). One include line gives you a full set of component styles — **don't write styles from scratch**:
+**Choose the theme system first.** For new game UIs use `t17-compixel-dark` or `t18-compixel-light` (system fonts, no Compixel.ttf). For switching, use the [multi-theme workflow](#multi-theme-ui-development). The classic `ore` example below is for maintaining fixed-skin pages only; it is not in the numbered picker:
 
 ```html
 <link rel="stylesheet" href="/apricityui/theme/ore/ore.css">
@@ -135,7 +137,117 @@ document.addEventListener("DOMContentLoaded", init);
 
 While reading, verify the `.ore-theme` root rules, `--ore-*` tokens, complete component DOM structures, state and variant classes, default dimensions and backgrounds, responsive rules, and browser-support limitations. Business CSS should use theme tokens and add only layout or domain-specific differences; do not redraw existing components such as `.card` and `.progress`. For overlays, specifically check whether the theme root paints a full-page background.
 
-Class-name quick reference: `.button button-primary/-secondary/-tertiary/-danger`, `.card` + `.card-header/-body/-footer`, `.form-group/.form-label/.form-input`, `.table` (fixed four columns — for a different column count override `grid-template-columns` on `tr`), `.badge`, `.alert`, `.progress` > `.progress-bar`, `.container`, `.stack`/`.cluster`, `.text-center/.text-muted`, `.mt-1..4`, etc. Ore is styles only, no behavior — write your own JS for tab switching, modal toggling, and the like. The runtime demo of every component is available by opening `apricityui/theme/ore/example.html` in the resource manager.
+Classic Ore uses `.ore-theme`, `--ore-*` and markup such as `.progress > .progress-bar`. Inspect `apricityui/theme/ore/example.html` before adapting an existing Ore page. Use real tables, not a four-column grid on `tr`. For switchable Ore styling start with `t01-ore`, not `ore`.
+
+### Multi-theme UI development
+
+Use **one business DOM, one layout stylesheet and one source of theme state**. Change stylesheets and scopes without rebuilding the page or losing inputs, focus, selection, scroll position or drafts.
+
+#### Decide what participates
+
+| Requirement | Approach | Avoid |
+| --- | --- | --- |
+| All built-ins on one page | Start with one numbered skin and `<theme-switcher></theme-switcher>` | Duplicating discovery or reloading the skin after the picker applies it |
+| Only light/dark, a curated list or a specific order | Provide your own picker for approved IDs, e.g. `t17-compixel-dark` and `t18-compixel-light` | Hiding rows or patching the built-in registry; it lists all discovered themes |
+| Several windows follow one preference | Let the host coordinate every participating Document | Assuming sheets, events or storage synchronize across documents |
+| Fixed skin or a window with special slot constraints | Explicitly choose fixed or following; a fixed page neither subscribes nor writes the global choice | Disabling a theme everywhere to work around a single layout |
+
+Check the **installed version** first. The source directory is `common/src/main/resources/assets/apricityui/apricity/apricityui/theme/`; JAR paths start at `assets/`. Read the core contract in [theme-spec.md](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/theme-spec.md), the markup and switching flow in [t00-example.html](https://raw.githubusercontent.com/Tower-of-Sighs/AUI/snow/common/src/main/resources/assets/apricityui/apricity/apricityui/theme/t00-example.html), then the target CSS and adjacent `SKILL.md` where present. The online `snow` branch may be newer than the dependency. In an existing project, locate its theme controller, window construction and reload paths, and generated markup before introducing new code.
+
+#### Runnable single-page example
+
+Save as `screens/theme-demo.html` on a client with page scripts. Type a long name, change themes, preview it, then close and reopen the dialog. This example owns only this document and does not save preferences. Without page scripts, keep the markup and native switcher and bind the preview, close and change listeners in client Java.
+
+```html
+<!doctype html>
+<html>
+<head>
+  <meta name="aui-viewport" content="mode=browser">
+  <meta name="aui-mouse-events" content="intercept">
+  <link rel="stylesheet" data-theme-css href="/apricityui/theme/t17-compixel-dark/t17-compixel-dark.css">
+  <style>
+    body.demo-page { margin:0; height:100vh; overflow:auto; background-color:var(--canvas); color:var(--ink); }
+    .demo-main { max-width:560px; margin:0 auto; padding:64px var(--space-3); }
+    .demo-row { display:flex; align-items:center; gap:var(--space-2); }
+    .demo-name { flex:1 1 0; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .demo-row .badge { flex:0 0 auto; }
+    .demo-note { color:var(--ink-muted); font-size:var(--font-sm); }
+    .demo-result { word-break:break-all; }
+  </style>
+</head>
+<body class="demo-page t17-compixel-dark-theme">
+  <main class="demo-main">
+    <section class="card">
+      <div class="card-header">Profile</div>
+      <div class="card-body">
+        <div class="demo-row">
+          <span class="demo-name" id="theme-id">t17-compixel-dark</span>
+          <span class="badge badge-success">Ready</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="name">Name</label>
+          <input class="form-input" id="name" type="text" value="Player">
+        </div>
+        <p class="demo-note">Try another theme before previewing.</p>
+        <button class="button button-primary" type="button" id="preview">Preview</button>
+      </div>
+    </section>
+  </main>
+  <div class="modal-backdrop" id="dialog">
+    <div class="modal-dismiss" id="dismiss"></div>
+    <div class="modal" role="dialog" aria-labelledby="caption">
+      <div class="modal-header" id="caption">Preview</div>
+      <div class="modal-body demo-result" id="result"></div>
+      <div class="modal-footer"><button class="button" type="button" id="close">Close</button></div>
+    </div>
+  </div>
+  <theme-switcher></theme-switcher>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      function byId(id) { return document.getElementById(id); }
+      function closeDialog() {
+        byId("dialog").classList.remove("open");
+        byId("preview").focus();
+      }
+      byId("preview").addEventListener("click", function () {
+        byId("result").textContent = byId("name").value;
+        byId("dialog").classList.add("open");
+        byId("close").focus();
+      });
+      byId("dismiss").addEventListener("click", closeDialog);
+      byId("close").addEventListener("click", closeDialog);
+      document.addEventListener("aui-theme-change", function (event) {
+        byId("theme-id").textContent = event.detail;
+      });
+    });
+  </script>
+</body>
+</html>
+```
+
+#### Write layout, not a second skin
+
+- **Canvas**: paint full pages with `background-color:var(--canvas)`. Opt into full-page artwork with `theme-canvas` on `body` and preserve it across switches. HUDs, floating windows and containers that show the game behind them should omit both and paint only their panels. `.vapor-canvas`, `.oil-canvas` and `.mecha-canvas` are local decorations, not layout dependencies.
+- **Color pairs**: pair `--surface` or `--surface-deep` with `--ink` and `--ink-muted`, borders with `--edge`. For custom text or links inside a contrasting header or selected row, prefer `color:inherit`. Do not use white, `--gold` or `--green` as generic text. Prefer `.button.button-primary` and `.badge.badge-warning` to guessing the foreground of an accent fill. `--primary`, `--ink-on-accent` and `--font-display` are optional; provide a compatible fallback such as `var(--primary, var(--color-primary))`. Audit icons, SVG, Canvas and generated inline styles too; refresh cached drawings after changes.
+- **Dimensions**: inherit fonts and line heights. Do not force Ore fonts or clip inputs with fixed heights and padding. Let long names shrink beside non-shrinking badges as above; offer the full value in details. Wrap help text, stack labels and values in narrow columns. In a height-constrained flex column give header and footer `flex:0 0 auto`, the middle `flex:1 1 0; min-height:0; overflow:auto`. Check `min-width` and `min-height` throughout the shrinking chain. Keep `.table-wrap` horizontally scrollable around real tables. Do not globally disable wrapping to fix one English header.
+- **Contract**: prefer `.form-select` over `.form-select-2`. Pass `--value:40%` to numbered `.progress` and `.slider`; `.slot` is decorative, not a real `<slot>`. Prefix app classes and scope layout overrides, e.g. `.my-page .my-control`. A dynamically loaded theme can follow app CSS. Don't rely on source order, global `.button`/`.active` rules or blanket `!important`. Reserve the `-theme` suffix on `body` for scopes; the switcher removes old ones.
+- **State**: let `.modal-backdrop.open` control dialog visibility, not an independent `display:none` on `.modal`. Remove `.hidden` or `[hidden]` before showing (`hidden="false"` still exists). Keep selected, expanded, invalid and disabled states consistent with actual behavior. A `.disabled` class alone does not stop events. Preserve focus outlines and restore focus on close.
+
+#### Custom selection, multiple documents and persistence
+
+**The native picker alone needs no extra loader.** `aui-theme-change` reports a successful switch, not a command to initiate one. In Java use `document.addEventListener("aui-theme-change", event -> { /* event.detail is the ID */ });`. Do not call picker internals. For custom selection, restore or synchronization:
+
+1. Map approved IDs to **ordered** sheets and scopes. The usual pair is `/apricityui/theme/<id>/<id>.css` and `<id>-theme`. For `t09-arwes-transparent`, apply `t08-arwes` then `t09-arwes-transparent`, both links and both classes. Save and highlight t09; remove both when leaving it for an unrelated theme. Compixel t17 and t18 are independent. Never build paths directly from unchecked stored values.
+2. In each document start with the matching body class and a `data-theme-css` link in `head`. Never mark app CSS. Invalidate previous requests even when selecting the current theme again. Attach `load`/`error` listeners before inserting new links in order. Keep the old theme until all new sheets succeed, then swap only theme classes, remove stale theme links and update selection. On error, timeout or supersession, remove only that request's new links. A fixed delay does not mean success.
+3. One controller owns the confirmed ID. On native success update other following windows only. Route custom success through the same handler; it won't emit a native event automatically. Prevent competing writers and feedback loops. Handle all live instances, newly opened pages and reloads, reacquiring documents and rebinding listeners. Cancel pending work on disposal. Read geometry after layout updates without forcing engine internals.
+4. If persistence is requested, store the successful ID under an app key like `my_mod.ui.theme.v1` in `localStorage` or client config. Check the allowlist and dependencies when restoring. Keep the default on missing, disabled, corrupt or unavailable themes. Storage failures must not block switching. Do not write every tick, share the demo's `t00-theme` key, let a fixed window overwrite the preference or wait for cross-document `storage` events (unsupported).
+
+#### Acceptance and diagnosis
+
+- Start with t17/t18, then t01, t02 CJK text, t08→t09→ordinary, t10 thick edges, t12 tracking, t13–t15 artwork and t16 accent colors. For all-theme claims enumerate actual runtime entries and check every business page and dynamic dialog, not just these samples.
+- Check 1440/390/320 widths or equivalent windows, zoom, long Chinese and English text, empty/full lists, hover, press, focus, disabled, selected, expanded and invalid states. Switch mid-edit; open, close and reopen dialogs. Scroll to the last item, try rapid A→B→A, missing sheets and reloads. For shared or persisted themes, include multiple instances, new and fixed windows and a client restart.
+- Compare text against the final composited background. Aim for 4.5:1 for small text; investigate anything below 3:1. Check icons, ticks, slider thumbs, clipping, decorations and hit targets. Reproduce without app CSS: app-only failures suggest layout, cascade or hardcoding; a failing minimal theme fixture points to the theme; cross-theme paint/input failures need an engine reproduction, not private APIs.
+- Record theme ID, page/state, language/viewport, outcome and screenshot. Distinguish browser checks, game checks and untested cases. A successful build, a demo or a default-theme screenshot is not all-theme verification.
 
 ## Step 6: Container Pages (Real Items)
 
@@ -223,6 +335,7 @@ Finer material (full mod API, CSS support checklist, extended-element attribute 
 1. Are the three metas configured? Does any interactive page have `intercept`? Do WorldWindow pages use `mode=fixed`?
 2. Are all paths logical paths? Are texture srcs ResourceLocations?
 3. Is initialization hung on `DOMContentLoaded`? Did you avoid writing `ctrlKey`? Did you avoid multiplying event coordinates by a scale?
-4. Is styling done with Ore rather than from scratch?
-5. Container pages: do the fixed ids match the server-side binds? Are real containers opened server-side?
-6. Has it actually been run and the rendered result inspected (autoReload + auto screenshots, plus interaction verification via MCP if available — don't just deliver code)?
+4. Do the theme links, scopes, tokens and markup match? Does a short full-screen page still cover the viewport (`body.demo-page { height:100vh; overflow:auto; }`)? Is artwork opt-in and the HUD transparent?
+5. For multi-theme pages, were state retention, variant cleanup, reloads and the full promised theme set checked? If required, do following windows and persisted preferences stay in sync?
+6. Container pages: do the fixed ids match the server-side binds? Are real containers opened server-side?
+7. Has it actually been run and the rendered result inspected (autoReload + auto screenshots, plus interaction verification via MCP if available — don't just deliver code)?

@@ -27,9 +27,9 @@
 **画布底色由页面铺，不由主题铺**。主题的作用域根块只设 `color` 等文字类属性，**不要写 `background`**——主题也可能用在 HUD / 悬浮层文档里，那些场景不该铺底。
 页面自己写 `background-color: var(--canvas)`（用 token，不要写死颜色），这样换主题时底色才会跟着换。预览台 `t00-example.html` 和 `t01-ore/example.html` 都是这么做的。
 
-**例外：整幅画布底纹，只允许落在文档根上**。有的风格（如 `t13-vaporwave` 的深紫渐变 + 网格地平线）本身就以"整页底纹"为识别特征，只给 `--canvas` 一个纯色不够用。这类主题可以铺底，但要同时满足四条，才不会伤到上面那条规则保护的对象：
+**整幅画布底纹必须由页面显式启用**。HUD 和悬浮窗也会把主题作用域挂在 `body` 上，不能据此判定页面需要背景。全屏页面可像 `t00-example.html` 一样写 `<body class="t13-vaporwave-theme theme-canvas">`，换肤时保留 `theme-canvas`。这类主题必须满足四条：
 
-1. 选择器**限定文档根**——`html.<name>-theme` / `body.<name>-theme`，不许写成裸的 `.<name>-theme`。作用域类挂在普通元素上时（HUD、浮层、预览盒）依旧透明无底；
+1. 选择器使用 `.<name>-theme.theme-canvas`，包括地平线、太阳等 `::before` / `::after` 装饰。只挂主题作用域时不铺底、不生成装饰；
 2. 底纹走 token（`--canvas-art` / `--canvas-art-size` / `--canvas-art-repeat`），组件与页面都不硬编码；
 3. 再提供一个**块级钩子**（如 `.vapor-canvas`），让任意一块单独拿到同一套底纹；
 4. 页面里那行 `background-color: var(--canvas)` 保留——它是兜底色，主题缺席时页面仍然成立。
@@ -175,7 +175,7 @@
 | 面包屑 | `.breadcrumb > 任意子元素` | 分隔符由 CSS 生成，不写进标记 |
 | 标签页 | `.tabs > .tab`（`.active`） | 切换逻辑自己写 |
 | 分页 | `.pagination > .page-button`（`.active`） | |
-| 模态 | `.modal-backdrop(.open) > .modal-dismiss` + `.modal > .modal-header/-body/-footer` | `.modal-dismiss` 是点击遮罩关闭的载体，必须是真元素 |
+| 模态 | `.modal-backdrop(.open) > .modal-dismiss` + `.modal > .modal-header/-body/-footer` | 显隐由背板控制，支持 `.open` / `.show` / `[data-state="open"]` / `[aria-expanded="true"]`。`.modal-dismiss` 必须是真元素，位于对话框下方；主题不要强制显示独立 `.modal` |
 | 抽屉 | `.drawer(.open)` + `-left/-right/-top/-bottom` > `.drawer-header`(> `.drawer-title` + `.drawer-close`)/`-body`/`-footer`，配 `.drawer-overlay` | 遮罩必须是独立元素：伪元素做不到（见 §7） |
 | 通知 | `.toast-area > .toast`（`.show`） | `.toast-success/-warning/-danger/-info/-vip/-debug` |
 | 加载 | `.loading-mask`（自带转圈，可空） | `.spinner` / `.spinner-text` / `.loading-error-text` 可选 |
@@ -267,6 +267,7 @@
 ## 5. 工具类与响应式
 
 工具类名固定：`.text-left/-center/-right`、`.text-success/-warning/-danger/-info`、`.font-sm/-lg/-display`、`.hidden`、`.invisible`、`.w-full`、`.m-0`、`.mt-1..4` / `.mb-1..4`（4/8/16/24px）、`.p-1..4`。
+`.hidden` 和 `[hidden]` 显式隐藏组件，优先于主题的布局和展开规则；显示前先移除隐藏标记。用 `[data-state="closed"]` 表达加载遮罩自身的收起状态。
 布局件固定：`.container`（居中限宽）/ `.container-fluid`、`.grid` 十二列 + `.col-1..12`、`.stack`（纵）、`.cluster`（横换行）、`.split`（两端对齐）。
 
 断点值不强制，但**主题必须在窄容器下可用**。惯用 `900px` 与 `560px`（`t01-ore`/`ore` 都用这对），沿用便于页面自己写断点覆写。注意 `@media` 只支持 `min/max-width|height`、`orientation` 和 `and`。
@@ -429,6 +430,9 @@
 
 | 场景 | 已出现的问题 | 验收要求 |
 | --- | --- | --- |
+| 透明文档与整页画布 | 装饰直接出现在 HUD 和悬浮窗口上 | 同一主题分别检查裸 `body` 作用域、`theme-canvas` 和局部画布；只有显式画布显示底纹 |
+| 弹窗与隐藏控件 | 换肤后隐藏按钮、未打开的弹窗出现 | 四种展开钩子都能居中打开背板，`.hidden` / `[hidden]` 能隐藏已展开的背板。独立弹窗的页面隐藏规则仍有效 |
+| 表头内链接和强调文字 | 链接色与表头底色相同 | 在 `th` 内放中英文链接、`strong`，检查普通、悬停时的文字对比度；长标题允许自然换行 |
 | 四方向 tooltip + 短按钮 | 气泡受按钮宽度限制；预览强制全展开，误把重叠当成需要拉开按钮 | 无展开属性时默认隐藏；真实悬浮只显示对应气泡，移开且失焦后隐藏；键盘聚焦可显示；上下居中、左右贴近触发器，文字保持可读宽度 |
 | 空 `.tree-toggle` / `.split-button-arrow` | 只有空方框或按钮，没有箭头 | 不增加字符或子元素就能看到箭头；树的展开状态同步转向；图标与文字对齐，禁用后仍可辨认 |
 | `.choice` 内原生 checkbox / radio | 缺少尺寸与 `accent-color`，退回默认蓝色 | 计算样式使用主题强调色；检查选中、未选中、键盘操作、单选互斥和禁用；不只检查外层 label |

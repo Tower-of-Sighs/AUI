@@ -121,7 +121,7 @@
 .t03-claude-square-theme .tabs{display:flex;flex-wrap:wrap}
 .t03-claude-square-theme .tab{color:var(--ink-muted);background:var(--surface-deep);font:inherit;cursor:pointer}
 .t03-claude-square-theme .modal-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:900;padding:24px;display:none;align-items:center;justify-content:center}
-.t03-claude-square-theme .modal-backdrop.open{display:flex}
+.t03-claude-square-theme .modal-backdrop.open,.t03-claude-square-theme .modal-backdrop.show,.t03-claude-square-theme .modal-backdrop[data-state="open"],.t03-claude-square-theme .modal-backdrop[aria-expanded="true"]{display:flex}
 #t03-claude-square-modal-toggle:checked~#exampleModal{display:flex}
 .t03-claude-square-theme .modal-dismiss{position:absolute;inset:0;cursor:default}
 .t03-claude-square-theme .modal{position:relative;z-index:1;width:520px;max-width:100%;border:1px solid var(--edge);background:var(--surface);box-shadow:none}
@@ -157,7 +157,7 @@
 .t03-claude-square-theme .text-danger{color:var(--danger)}
 .t03-claude-square-theme .text-info{color:var(--info)}
 .t03-claude-square-theme .font-sm{font-size:var(--font-sm)}
-.t03-claude-square-theme .hidden{display:none}
+.t03-claude-square-theme .hidden,.t03-claude-square-theme [hidden]{display:none!important}
 .t03-claude-square-theme .invisible{visibility:hidden}
 .t03-claude-square-theme .w-full{width:100%}
 .t03-claude-square-theme .m-0{margin:0}

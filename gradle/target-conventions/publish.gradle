@@ -37,11 +37,14 @@ tasks.named('jar', Jar) {
     from({ configurations.embeddedMarkdown.collect { zipTree(it) } }) {
         exclude 'META-INF/**'
     }
+    from('../../docs/en/ai-skill.md') {
+        rename { 'AGENTS.md' }
+    }
 }
 
 tasks.register('liteJar', Jar) {
     group = 'build'
-    description = 'Builds a lite mod jar without developer tools, resource-manager content, docs, tests, or bundled themes other than ore.'
+    description = 'Builds a lite mod jar retaining AGENTS.md but omitting developer tools, resource-manager content, docs/, tests, and themes other than ore.'
     archiveClassifier = 'lite'
 }
 def productionJarTask = tasks.findByName('remapJar') != null ?

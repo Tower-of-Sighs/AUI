@@ -325,7 +325,7 @@
 .t11-hand-drawn-doodle-theme .text-epic{color:var(--rarity-epic)}
 .t11-hand-drawn-doodle-theme .font-sm{font-size:var(--font-sm)}
 .t11-hand-drawn-doodle-theme .font-lg{font-size:var(--font-lg)}
-.t11-hand-drawn-doodle-theme .hidden{display:none}
+.t11-hand-drawn-doodle-theme .hidden,.t11-hand-drawn-doodle-theme [hidden]{display:none!important}
 .t11-hand-drawn-doodle-theme .invisible{visibility:hidden}
 .t11-hand-drawn-doodle-theme .w-full{width:100%}
 .t11-hand-drawn-doodle-theme .m-0{margin:0}
