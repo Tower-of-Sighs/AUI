@@ -288,6 +288,7 @@ public final class ScrollModel {
     }
 
     private double applyOverscroll(double value, double limit) {
+        if (limit <= 0) return 0;
         if (value < 0) return value * SCROLL_OVERSCROLL_DAMPING;
         if (value > limit) return (value - limit) * SCROLL_OVERSCROLL_DAMPING + limit;
         return value;
@@ -299,12 +300,17 @@ public final class ScrollModel {
         return value;
     }
 
+    public static double scrollLimit(Element element, boolean horizontal) {
+        Size port = ScrollLayout.metrics(element).port();
+        return Math.max(0, horizontal ? element.scrollWidth - port.width() : element.scrollHeight - port.height());
+    }
+
     private double getHorizontalScrollLimit() {
-        return Math.max(0, owner.scrollWidth - getScrollportWidth());
+        return scrollLimit(owner, true);
     }
 
     private double getVerticalScrollLimit() {
-        return Math.max(0, owner.scrollHeight - getScrollportHeight());
+        return scrollLimit(owner, false);
     }
 
     private double getScrollportWidth() { return ScrollLayout.metrics(owner).port().width(); }

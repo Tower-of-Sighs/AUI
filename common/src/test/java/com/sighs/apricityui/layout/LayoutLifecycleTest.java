@@ -48,6 +48,31 @@ class LayoutLifecycleTest {
     }
 
     @Test
+    @SuppressWarnings("deprecation")
+    void legacyElementMethodsKeepTheirSignaturesAndRefreshScrollMetrics() throws Exception {
+        var commit = Element.class.getMethod("commitScrollMetricsFromLayout");
+        var recompute = Element.class.getMethod("recomputeStyleSelf");
+        assertEquals(void.class, commit.getReturnType());
+        assertEquals(boolean.class, recompute.getReturnType());
+        assertTrue(commit.isAnnotationPresent(Deprecated.class));
+        assertTrue(recompute.isAnnotationPresent(Deprecated.class));
+
+        Document document = create("legacy-element");
+        Element scroller = document.getElementById("scroller");
+        Element content = document.getElementById("content");
+        scroller.commitScrollMetricsFromLayout();
+        assertEquals(200, scroller.scrollHeight, 0.001);
+        content.getStyle().setProperty("height", "310px");
+        scroller.commitScrollMetricsFromLayout();
+        assertEquals(310, scroller.scrollHeight, 0.001);
+        assertFalse(scroller.recomputeStyleSelf());
+
+        Element grid = document.getElementById("grid");
+        grid.commitScrollMetricsFromLayout();
+        assertEquals(120, grid.scrollWidth, 0.001);
+    }
+
+    @Test
     void mixedLayoutsRefreshQueriesAndCommittedGeometryAfterStyleAndTreeChanges() {
         Document document = create("mixed");
         document.commitRenderState();

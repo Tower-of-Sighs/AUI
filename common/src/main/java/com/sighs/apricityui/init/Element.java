@@ -753,6 +753,13 @@ public class Element extends Node {
     private Style lastInheritedStyle;
     private boolean styleCommitted;
 
+    /** @deprecated 修改类名或行内样式后由文档自动重算样式。 */
+    @Deprecated
+    @HideFromJS
+    public boolean recomputeStyleSelf() {
+        return recomputeStyleSelf(null);
+    }
+
     @HideFromJS
     public boolean recomputeStyleSelf(Style previousInlineStyle) {
         Style cachedStyle = renderElement.computedStyle.get();
@@ -1017,6 +1024,14 @@ public class Element extends Node {
     public boolean hasHorizontalScrollRange() {
         if (document != null && isConnected()) document.ensureGeometryForInput();
         return scroll.hasHorizontalScrollRange();
+    }
+
+    /** @deprecated 滚动指标随布局提交，判断滚动范围请用 {@link #hasVerticalScrollRange()} 或 {@link #hasHorizontalScrollRange()}。 */
+    @Deprecated
+    @HideFromJS
+    public void commitScrollMetricsFromLayout() {
+        if (document != null && isConnected()) document.ensureGeometryForInput();
+        ScrollLayout.commitLegacyMetrics(this);
     }
 
     public double getVerticalScrollbarGutter() {

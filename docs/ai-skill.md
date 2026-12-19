@@ -1,5 +1,11 @@
 # AUI 页面开发与调试（AI 专用）
 
+## 强制规则：禁止调用 AUI 底层方法
+
+**Java 模组、KubeJS 和页面脚本都必须遵守。只使用文档明确提供的对外 API。** 不要手动提交布局、重算样式、更新滚动指标或使渲染缓存失效，也不要通过反射绕过这条规则。
+
+**`public` 不代表稳定的对外 API。** 底层方法即使在补丁版本之间也可能大幅变动、改签名或被删除，导致已编译的模组在运行时抛出 `NoSuchMethodError`。如果对外 API 无法满足需求，说明缺少的能力，不要改用内部方法。
+
 你在为 Minecraft 模组 ApricityUI（AUI）写页面或调试运行中的页面。**本文件覆盖了写出可用页面所需的全部规则**，更细的内容在 GitHub 仓库（见第七步末尾），能获取就看，获取不到以本文件为准。
 
 先定个调：AUI 页面就是普通的 HTML/CSS/JS，浏览器常用的特性基本都能用，按正常的 web 方式写就行。只有两条：别用太冷门的特性，别把结构和样式写得过于复杂。真正要注意的是模组本身的东西——路径、页面配置、四种界面形态、容器、调试，这些和 web 经验无关，全在下面。
@@ -19,6 +25,7 @@ AUI 让你用 HTML/CSS/JS 写 Minecraft 界面。它不是内嵌浏览器：HTML
 特征：你在模组工程里（有 build.gradle、Java 源码），AUI 是依赖。
 
 - 统一入口 `com.sighs.apricityui.ApricityUI` 静态方法：`createDocument(path)`、`screen(path)`、`menu(player, path).bind(...)`、`createWorldWindow(path, pos, distance)`、`getDocument(path)`、`getDocumentByUUID(uuid)`；
+- **禁止调用 `commitScrollMetricsFromLayout()`、`recomputeStyleSelf()` 及其重载。** 两个无参方法仅为兼容旧模组保留。修改类名或行内样式后由框架自动更新，读取尺寸用 `getBoundingClientRect()`，滚动用 `scrollTo()` / `scrollBy()`；
 - **线程规则**：一切 DOM/宿主操作必须在客户端线程。异步回调（网络包、线程池）里先 `Minecraft.getInstance().execute(...)` 再碰页面，否则偶发崩溃；
 - **空值约定**：`createDocument` 资源缺失返回 null，要判空；
 - **刷新失效**：页面 refresh/重载会重建整个 DOM，旧 Element 引用、监听器全部失效，重新查询。

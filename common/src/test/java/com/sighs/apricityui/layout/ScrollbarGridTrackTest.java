@@ -99,6 +99,65 @@ class ScrollbarGridTrackTest {
     }
 
     @Test
+    void rewindThreeColumnSlotGridPublishesTheFullScrollRange() {
+        String path = "test://scrollbar-grid/rewind-three-column-slots";
+        HTML.putTemple(path, """
+                <html><head><style>
+                html,body{height:100%;margin:0}
+                body{display:flex;flex-direction:column;overflow:hidden}
+                .page-main{flex:1 1 auto}
+                .scroll-area{width:760px;height:480px;overflow-y:auto;padding-right:4px}
+                .slot-grid{display:grid;grid-template-columns:repeat(3,minmax(216px,1fr));gap:12px;height:700px}
+                .slot-card{height:244px}
+                .slot-card:nth-child(n+4){height:472px}
+                </style></head><body><main class="page-main"><div class="scroll-area" id="area">
+                <div class="slot-grid" id="grid">%s</div></div></main></body></html>
+                """.replace("%s", rewindSlots()));
+        Document document = new Document(path, false);
+        document.refresh();
+        try {
+            document.tickFrame();
+            Element area = document.getElementById("area");
+            Element grid = document.getElementById("grid");
+            assertEquals(8, document.querySelectorAll(".slot-card").size());
+            assertEquals(700, grid.getBoundingClientRect().height, EPSILON,
+                    "the grid's fixed box is shorter than its overflowed rows");
+            assertEquals(480, area.getBoundingClientRect().height, EPSILON);
+            assertTrue(area.getVerticalScrollbarGutter() > 0,
+                    "the overflowed rows must reserve a vertical scrollbar gutter");
+            assertEquals(1212, ScrollLayout.metrics(area).content().height(), EPSILON,
+                    "scroll content must include visible grid descendants beyond the grid box");
+            assertEquals(732, ScrollLayout.metrics(area).content().height()
+                    - ScrollLayout.metrics(area).port().height(), EPSILON,
+                    "scroll range must include the full final row");
+        } finally {
+            document.remove();
+        }
+    }
+
+    @Test
+    void zeroRangeScrollContainerCannotAcquireOverscrollFromWheelInput() {
+        String path = "test://scrollbar-grid/zero-range-wheel";
+        HTML.putTemple(path, """
+                <html><body><div id="area" style="width:100px;height:100px;overflow:auto">
+                <div style="height:40px"></div></div></body></html>
+                """);
+        Document document = new Document(path, false);
+        document.refresh();
+        try {
+            document.tickFrame();
+            Element area = document.getElementById("area");
+            assertEquals(0, Math.max(0, ScrollLayout.metrics(area).content().height()
+                    - ScrollLayout.metrics(area).port().height()), EPSILON);
+            area.setScrollTop(area.getTargetScrollTop() + 80);
+            assertEquals(0, area.getTargetScrollTop(), EPSILON,
+                    "a wheel event must not create a transient offset without scrollable content");
+        } finally {
+            document.remove();
+        }
+    }
+
+    @Test
     void verticalScrollbarCanTriggerHorizontalScrollbarInTheSameCommit() {
         String path = "test://scrollbar-grid/two-axes";
         HTML.putTemple(path, """
@@ -156,6 +215,12 @@ class ScrollbarGridTrackTest {
     private static String id(Element card) {
         String id = card.getAttribute("id");
         return id == null || id.isBlank() ? card.getAttribute("class") : id;
+    }
+
+    private static String rewindSlots() {
+        StringBuilder cards = new StringBuilder();
+        for (int i = 0; i < 8; i++) cards.append("<div class='slot-card'></div>");
+        return cards.toString();
     }
 
     private static String cards() {

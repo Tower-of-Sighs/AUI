@@ -1,5 +1,11 @@
 # AUI Page Development and Debugging (For AI)
 
+## Mandatory rule: do not call low-level AUI methods
+
+**This applies to Java mods, KubeJS, and page scripts. Use only documented public APIs.** Do not manually commit layouts, recalculate styles, update scroll metrics, or invalidate render caches. Do not use reflection to bypass this rule.
+
+**`public` does not mean stable API.** Internal methods can change substantially, change signatures, or disappear even between patch releases, causing compiled mods to throw `NoSuchMethodError` at runtime. If the documented API cannot meet a requirement, report the missing capability instead of using internal methods.
+
 You are writing pages for, or debugging running pages of, the Minecraft mod ApricityUI (AUI). **This file covers every rule needed to produce working pages.** Finer details live in the GitHub repository (see the end of Step 7) — read them if you can fetch them; if you can't, this file is authoritative.
 
 Setting the tone first: AUI pages are plain HTML/CSS/JS. Most commonly used browser features work, so just write them the normal web way. Only two caveats: don't use overly obscure features, and don't make structure and styling excessively complex. What genuinely needs attention is the mod's own stuff — paths, page configuration, the four UI forms, containers, debugging — none of which comes from web experience. It's all below.
@@ -19,6 +25,7 @@ The resource manager, DevTools, and resource reload each have an MC key action, 
 Signs: you're in a mod project (build.gradle, Java sources present), with AUI as a dependency.
 
 - Unified entry point: static methods of `com.sighs.apricityui.ApricityUI`: `createDocument(path)`, `screen(path)`, `menu(player, path).bind(...)`, `createWorldWindow(path, pos, distance)`, `getDocument(path)`, `getDocumentByUUID(uuid)`;
+- **Do not call `commitScrollMetricsFromLayout()`, `recomputeStyleSelf()`, or their overloads.** The two no-argument methods exist only for compatibility with older mods. Let the framework update styles after class or inline style changes. Read dimensions with `getBoundingClientRect()` and scroll with `scrollTo()` / `scrollBy()`;
 - **Thread rule**: all DOM/host operations must happen on the client thread. In async callbacks (network packets, thread pools), wrap with `Minecraft.getInstance().execute(...)` before touching a page, or you'll get sporadic crashes;
 - **Null convention**: `createDocument` returns null when the resource is missing — null-check it;
 - **Refresh invalidation**: page refresh/reload rebuilds the entire DOM; old Element references and listeners all go stale — re-query them.

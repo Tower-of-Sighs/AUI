@@ -39,6 +39,18 @@ public final class ScrollLayout {
 
     public static Metrics metrics(Element element) { return element.getLayout().scrollMetrics; }
 
+    /** @deprecated 仅供旧版 Element 入口补测未参与文档滚动布局的元素。 */
+    @Deprecated
+    public static void commitLegacyMetrics(Element owner) {
+        if (ACTIVE.get() != null) return;
+        if (owner.isConnected() && metrics(owner) != Metrics.EMPTY) return;
+        Pass pass = new Pass();
+        try (var ignored = pass.enter()) {
+            LayoutCommit.settleScrollbars(List.of(owner));
+            pass.publish();
+        }
+    }
+
     public static double gutter(Element element, boolean horizontalBar) {
         Metrics metrics = constraints(element);
         if (metrics != Metrics.EMPTY) {
@@ -125,21 +137,32 @@ public final class ScrollLayout {
 
     private static Size measureLayoutScrollArea(Element scrollport) {
         if (scrollport == null) return Size.ZERO;
+        Position origin = Position.of(scrollport);
         Box box = Box.of(scrollport);
-        double contentOriginX = box.offset("left");
-        double contentOriginY = box.offset("top");
-        double width = 0;
-        double height = 0;
-        for (Element child : scrollport.getRenderChildren()) {
+        double contentOriginX = origin.x + box.offset("left");
+        double contentOriginY = origin.y + box.offset("top");
+        double[] extent = {0, 0};
+        measureOverflowDescendants(scrollport, scrollport, contentOriginX, contentOriginY, extent);
+        return new Size(Math.max(0, extent[0]), Math.max(0, extent[1]));
+    }
+
+    private static void measureOverflowDescendants(Element scrollport, Element parent,
+                                                   double contentOriginX, double contentOriginY,
+                                                   double[] extent) {
+        for (Element child : parent.getRenderChildren()) {
             Style style = child.getComputedStyle();
             if ("none".equals(style.display) || "fixed".equals(style.position)) continue;
 
-            Position offset = Position.getOffset(child);
+            Position position = Position.forRender(child);
             Size outerSize = Box.of(child).size();
-            width = Math.max(width, offset.x - contentOriginX + outerSize.width());
-            height = Math.max(height, offset.y - contentOriginY + outerSize.height());
+            double x = position.x - contentOriginX + scrollport.getScrollLeft();
+            double y = position.y - contentOriginY + scrollport.getScrollTop();
+            extent[0] = Math.max(extent[0], x + outerSize.width());
+            extent[1] = Math.max(extent[1], y + outerSize.height());
+            if (!Interaction.clipsOverflow(style)) {
+                measureOverflowDescendants(scrollport, child, contentOriginX, contentOriginY, extent);
+            }
         }
-        return new Size(Math.max(0, width), Math.max(0, height));
     }
 
 }

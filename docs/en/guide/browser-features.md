@@ -85,7 +85,7 @@ The framework handles a batch of control default behaviors before scripts, consu
 
 For mouse/pointer event types and coordinate rules, see the [Web API docs](web-api#events). Only scrolling is covered here:
 
-- The wheel acts on the scrollable ancestor of the hit element by default;
+- Starting at the hit element, the wheel scrolls the nearest container that can move in the requested direction. Any distance left at its boundary passes to the next scrollable ancestor. Scrolling stops without bouncing when the entire chain reaches its limit;
 - Shift+wheel prefers horizontal scrolling, falling back to vertical if there is no horizontal range;
 - After a listener calls `preventDefault()`, the default scroll does not happen;
 - Elements without a scroll range are never force-moved.

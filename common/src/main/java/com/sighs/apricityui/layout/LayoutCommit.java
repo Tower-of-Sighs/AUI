@@ -361,7 +361,7 @@ public final class LayoutCommit {
         }
     }
 
-    private static boolean settleScrollbars(List<Element> scrollers) {
+    static boolean settleScrollbars(List<Element> scrollers) {
         boolean changed = false;
         for (Element scroller : scrollers) changed |= ScrollLayout.begin(scroller);
         boolean repeat;

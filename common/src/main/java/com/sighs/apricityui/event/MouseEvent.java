@@ -1,5 +1,6 @@
 package com.sighs.apricityui.event;
 
+import com.sighs.apricityui.behavior.ScrollModel;
 import com.sighs.apricityui.element.Select;
 import com.sighs.apricityui.init.*;
 import com.sighs.apricityui.layout.Position;
@@ -8,7 +9,6 @@ import com.sighs.apricityui.render.DocumentLayerOrder;
 import com.sighs.apricityui.render.GeometryQueryScope;
 import com.sighs.apricityui.style.*;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -234,65 +234,39 @@ public class MouseEvent extends Event implements Cloneable {
         document.setPreviousCursorElement(newTarget);
     }
 
-    // 触发滚动，印象中是有个单独事件的，但是目前也并在鼠标事件里，以后要单独做出来。
-    private static void scroll(MouseEvent event) {
-        Element target = resolveScrollTarget(event);
-        if (target == null) return;
-
-        if (event.shiftKey) {
-            if (target.canScrollHorizontally()) {
-                target.setScrollLeft(target.getTargetScrollLeft() + event.scrollDelta);
-            } else {
-                target.setScrollTop(target.getTargetScrollTop() + event.scrollDelta);
-            }
-        } else {
-            target.setScrollTop(target.getTargetScrollTop() + event.scrollDelta);
-        }
-        if (target.document != null) {
-            // 滚动不改变层叠/节点关系，仅触发重绘。
-            target.document.markDirty(target, Drawer.REPAINT);
-        }
-    }
-
-    private static Element resolveScrollTarget(MouseEvent event) {
-        if (event == null || !(event.target instanceof Element targetElement)) return null;
-        ArrayList<Element> route = targetElement.getRoute();
-        if (event.shiftKey) {
-            Element horizontalEligible = null;
-            Element verticalFallback = null;
-            for (Element element : route) {
-                if (element.hasHorizontalScrollRange()) return element;
-                if (horizontalEligible == null && element.canScrollHorizontally()) {
-                    horizontalEligible = element;
-                }
-                if (verticalFallback == null && element.hasVerticalScrollRange()) {
-                    verticalFallback = element;
-                }
-            }
-            if (horizontalEligible != null) return horizontalEligible;
-            return verticalFallback;
-        }
-
-        Element eligible = null;
-        for (Element element : route) {
-            if (element.hasVerticalScrollRange()) return element;
-            if (eligible == null && element.canScrollVertically()) {
-                eligible = element;
-            }
-        }
-        return eligible;
-    }
-
     private static boolean applyScrollDefault(MouseEvent event) {
-        Element target = resolveScrollTarget(event);
-        if (target == null) return false;
-        double beforeLeft = target.getTargetScrollLeft();
-        double beforeTop = target.getTargetScrollTop();
-        scroll(event);
-        boolean changed = Double.compare(beforeLeft, target.getTargetScrollLeft()) != 0
-                || Double.compare(beforeTop, target.getTargetScrollTop()) != 0;
-        target.dispatchScrollEventIfChanged(beforeLeft, beforeTop);
+        double remaining = event.scrollDelta;
+        if (!(event.target instanceof Element target) || !Double.isFinite(remaining) || remaining == 0) return false;
+        Element[] route = target.getRouteArray();
+        boolean horizontal = event.shiftKey && hasHorizontalRange(route);
+        boolean changed = false;
+        for (Element element : route) {
+            if (!(horizontal ? element.hasHorizontalScrollRange() : element.hasVerticalScrollRange())) continue;
+            double limit = ScrollModel.scrollLimit(element, horizontal);
+            double beforeLeft = element.getTargetScrollLeft();
+            double beforeTop = element.getTargetScrollTop();
+            // 连续滚轮事件可能早于下一帧，按尚未到达的目标位置分配剩余距离。
+            double start = Math.max(0, Math.min(limit, horizontal ? beforeLeft : beforeTop));
+            double requested = start + remaining;
+            double next = Math.max(0, Math.min(limit, requested));
+            if (next == start) continue;
+
+            if (horizontal) element.setScrollLeft(next);
+            else element.setScrollTop(next);
+            if (element.document != null) element.document.markDirty(element, Drawer.REPAINT);
+            element.dispatchScrollEventIfChanged(beforeLeft, beforeTop);
+            changed = true;
+            remaining = requested - next;
+            if (remaining == 0) break;
+        }
         return changed;
+    }
+
+    private static boolean hasHorizontalRange(Element[] route) {
+        for (Element element : route) {
+            if (element.hasHorizontalScrollRange()) return true;
+        }
+        return false;
     }
 
     private static boolean triggerResolvedEvent(MouseEvent event, Document document, Element target, Element activeElement, boolean resolveGeometry) {
