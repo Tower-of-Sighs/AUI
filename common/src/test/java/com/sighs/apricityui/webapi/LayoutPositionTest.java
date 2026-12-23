@@ -12,6 +12,7 @@ import com.sighs.apricityui.parser.Selector;
 import com.sighs.apricityui.viewport.ApricityViewport;
 import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.layout.Layout;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
@@ -26,7 +27,6 @@ import java.awt.geom.AffineTransform;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -1282,9 +1282,9 @@ class LayoutPositionTest {
         double expectedTextX = (contentWidth - lineWidth) / 2.0;
         double expectedTextY = (contentHeight - text.lineHeight) / 2.0;
 
-        Position flexTextOffset = readFlexTextOffset(button);
-        assertEquals(expectedTextX, flexTextOffset.x);
-        assertEquals(expectedTextY, flexTextOffset.y);
+        var flexTextOffset = TextFlowGeometry.of(button).lines().get(0);
+        assertEquals(expectedTextX, flexTextOffset.x());
+        assertEquals(expectedTextY, flexTextOffset.y());
     }
 
     @Test
@@ -1373,10 +1373,9 @@ class LayoutPositionTest {
         button.appendChild(new TextNode(document, "INSPECT"));
         document.body.appendChild(button);
 
-        Layout.DirectTextLayout textLayout = Layout.computeDirectTextLayouts(button).get(0);
-        Position paint = readFlexDirectTextPaintPosition(button, textLayout);
-        assertEquals(37, textLayout.position().x, 0.01);
-        assertEquals(Position.of(button).x + 37, paint.x, 0.01);
+        var fragment = TextFlowGeometry.of(button).lines().get(0).fragments().get(0);
+        assertEquals(22, fragment.x(), 0.01);
+        assertEquals(Position.of(button).x + 37, Rect.of(button).getContentPosition().x + fragment.x(), 0.01);
     }
 
     @Test
@@ -1408,9 +1407,9 @@ class LayoutPositionTest {
         double textWidth = Text.measureLine(Text.of(firstTab), "ATTRS");
         double expectedGroupLeft = (140 - 12 - 6 - textWidth) / 2.0;
         assertEquals(expectedGroupLeft, Position.getOffset(firstIcon).x, 0.01);
-        Layout.DirectTextLayout textLayout = Layout.computeDirectTextLayouts(firstTab).get(0);
-        assertEquals(expectedGroupLeft + 12 + 6, textLayout.position().x, 0.01);
-        assertTrue(textLayout.position().x + textWidth <= 140);
+        var textLayout = TextFlowGeometry.of(firstTab).lines().get(0);
+        assertEquals(expectedGroupLeft + 12 + 6, textLayout.x(), 0.01);
+        assertTrue(textLayout.x() + textWidth <= 140);
     }
 
     @Test
@@ -1959,27 +1958,6 @@ class LayoutPositionTest {
         parent.appendChild(absoluteChild);
 
         assertEquals(10, Layout.computeContentSize(parent).height());
-    }
-
-    private static Position readFlexTextOffset(Element element) {
-        try {
-            Method method = Element.class.getDeclaredMethod("getFlexTextOffset");
-            method.setAccessible(true);
-            return (Position) method.invoke(element);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
-    }
-
-    private static Position readFlexDirectTextPaintPosition(Element element, Layout.DirectTextLayout layout) {
-        try {
-            Method method = Element.class.getDeclaredMethod(
-                    "getDirectLayoutTextPaintPosition", Layout.DirectTextLayout.class);
-            method.setAccessible(true);
-            return (Position) method.invoke(element, layout);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
     }
 
     private static void setViewport(Document document, int width, int height) throws Exception {

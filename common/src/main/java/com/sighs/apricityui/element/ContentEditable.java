@@ -164,6 +164,6 @@ public class ContentEditable extends AbstractText {
 
         rectRenderer.drawBody(poseStack);
 
-        drawMultilineText(poseStack, rectRenderer, canEditText());
+        drawControlText(poseStack, rectRenderer, canEditText());
     }
 }

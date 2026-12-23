@@ -4,6 +4,7 @@ import com.sighs.apricitylayout.api.LayoutTree;
 import com.sighs.apricitylayout.api.NodeId;
 
 import com.sighs.apricitylayout.api.content.InlineContent;
+import com.sighs.apricitylayout.api.content.InlineLayoutResult;
 import com.sighs.apricitylayout.api.geometry.Borders;
 import com.sighs.apricitylayout.api.geometry.Edges;
 import com.sighs.apricitylayout.api.geometry.Insets;
@@ -50,6 +51,14 @@ public final class AuiLayoutBridge {
 
     public static LayoutTree<Element> tree(Element element) {
         return input(element).bridge.tree;
+    }
+
+    /** Query AL for a control's current display text without adding a DOM text node. */
+    public static InlineLayoutResult controlTextLayout(AbstractText element, Text text, Size size) {
+        Input input = input(element);
+        InlineContent content = glyphs(element, text);
+        return input.bridge.tree.getControlTextLayout(input.id, content,
+                new com.sighs.apricitylayout.api.geometry.Size(size.width(), size.height()));
     }
 
     static Input input(Element element) {
@@ -205,6 +214,14 @@ public final class AuiLayoutBridge {
         glyphs.overflowWrap = keyword(text.overflowWrap, InlineContent.OverflowWrap.NORMAL);
         glyphs.hyphenBreak = text.hyphenBreak;
         glyphs.textIndent = text.textIndent;
+        glyphs.textAlignment = keyword(text.textAlign, Alignment.START);
+        glyphs.textDirection = text.isRtl() ? Direction.RTL : Direction.LTR;
+        glyphs.verticalAlignment = switch (text.verticalAlign == null ? "" : text.verticalAlign) {
+            case "middle", "center" -> Alignment.CENTER;
+            case "bottom", "text-bottom" -> Alignment.BOTTOM;
+            default -> Alignment.TOP;
+        };
+        if (element instanceof AbstractText) glyphs.verticalAlignment = single ? Alignment.CENTER : Alignment.TOP;
         glyphs.lineClamp = Text.resolveLineClamp(element);
         glyphs.preserveTrailingLine = element instanceof AbstractText && !single;
         return glyphs;
@@ -226,7 +243,6 @@ public final class AuiLayoutBridge {
         @Override public double width(String line) { return Text.measureLine(current(), line); }
         @Override public double baseline() { return Text.baselineOffset(current()); }
         @Override public double renderedBaseline() { return Text.renderedBaselineOffset(current()); }
-        @Override public double alignedX(double space, double width) { return TextMetrics.computeAlignedX(current(), space, width, false); }
         @Override public InlineContent direct(String value) {
             Text run = Layout.directText(element, value);
             return run == null ? null : glyphs(element, run);

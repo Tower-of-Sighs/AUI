@@ -1,7 +1,5 @@
 package com.sighs.apricityui.init;
 
-import com.sighs.apricityui.layout.AuiLayoutBridge;
-import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.element.ContentEditable;
@@ -9,7 +7,6 @@ import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.element.Svg;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.layout.Box;
-import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.layout.NormalFlow;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.ScrollLayout;
@@ -101,9 +98,6 @@ public class Element extends Node {
     private Style inlineStyle;
     public String tagName;
     public String innerText = "";
-    // drawInnerText 每帧都会走这里；normalizeWhiteSpaceContent 里包含 replaceAll/regex，分配与 CPU 都很重。
-    // 同时，如果每帧都创建新字符串，会让 wrapCached 的 hash 计算成本上升。
-    // 因此按（innerText 引用 + white-space）缓存一次归一化结果。
     public HashMap<String, CSS.Declaration> cssCache = new HashMap<>();
     public Element parentElement = null;
     public ArrayList<Element> children = new ArrayList<>();
@@ -341,39 +335,14 @@ public class Element extends Node {
         entries.add(new FormDataEntry(name, control.getValue()));
     }
 
-    /**
-     * Per-run paint anchor decision for normal-flow text. Baseline anchoring is
-     * only needed when one painted line mixes the two font backends (MC default
-     * font vs rasterized custom font): same-backend runs already share the
-     * legacy anchor (custom fonts are ink-centered in the line box, MC glyphs
-     * paint from the line-box top), and baseline anchoring would trust font
-     * ascent metrics that substituted/fallback fonts routinely inflate, pushing
-     * single-font text off its visually centered position.
-     * Fragments are grouped by their painted baseline ({@code run.y + i*lineHeight
-     * + renderedBaselineOffset}), which the layout equalizes across each line.
-     */
-    public static boolean[] resolveRunBaselineAnchors(List<NormalFlow.TextRunLayout> runs) {
-        boolean[] flags = new boolean[runs.size()];
-        Map<Long, Integer> backendMasks = new HashMap<>();
-        Map<Long, List<Integer>> lineMembers = new HashMap<>();
-        for (int r = 0; r < runs.size(); r++) {
-            NormalFlow.TextRunLayout run = runs.get(r);
-            if (run == null || run.text() == null || run.lines() == null) continue;
-            int backend = usesDefaultFontBackend(run.text()) ? 1 : 2;
-            double baselineOffset = Text.renderedBaselineOffset(run.text());
-            for (int i = 0; i < run.lines().size(); i++) {
-                String line = run.lines().get(i);
-                if (line == null || line.isBlank()) continue;
-                long lineKey = Math.round((run.y() + i * run.text().lineHeight + baselineOffset) * 1000.0d);
-                backendMasks.merge(lineKey, backend, (a, b) -> a | b);
-                lineMembers.computeIfAbsent(lineKey, key -> new ArrayList<>()).add(r);
-            }
+    /** Mixed font backends share the baseline resolved for this visual line by AL. */
+    public static boolean requiresBaselineAnchor(TextFlowGeometry.Line line) {
+        int backends = 0;
+        for (var part : line.fragments()) {
+            if (part.atomic() || part.paintContent().isBlank()) continue;
+            backends |= usesDefaultFontBackend(part.text()) ? 1 : 2;
         }
-        for (Map.Entry<Long, List<Integer>> entry : lineMembers.entrySet()) {
-            if (backendMasks.get(entry.getKey()) != 3) continue;
-            for (int r : entry.getValue()) flags[r] = true;
-        }
-        return flags;
+        return backends == 3;
     }
 
     private static boolean usesDefaultFontBackend(Text text) {
@@ -1377,10 +1346,7 @@ public class Element extends Node {
             case SHADOW -> rectRenderer.drawShadow(poseStack);
             case BODY -> {
                 rectRenderer.drawBody(poseStack);
-                drawChildTextRuns(poseStack, rectRenderer);
-                // 富文本单元的选择高亮与选中文字由 drawChildTextRuns 分段绘制
-                textSelection.drawInnerTextSelection(poseStack, rectRenderer);
-                textSelection.drawInnerText(poseStack, rectRenderer);
+                drawTextLines(poseStack, rectRenderer);
             }
             case BORDER -> {
                 rectRenderer.drawBorder(poseStack);
@@ -1396,10 +1362,7 @@ public class Element extends Node {
     public void drawContentOnly(PoseStack poseStack) {
         if (NormalFlow.isInlineTextPaintedByAncestor(this)) return;
         Rect rectRenderer = Rect.of(this);
-        drawChildTextRuns(poseStack, rectRenderer);
-        // 富文本单元的选择高亮与选中文字由 drawChildTextRuns 分段绘制
-        textSelection.drawInnerTextSelection(poseStack, rectRenderer);
-        textSelection.drawInnerText(poseStack, rectRenderer);
+        drawTextLines(poseStack, rectRenderer);
     }
 
     /**
@@ -3048,79 +3011,39 @@ public class Element extends Node {
         }
     }
 
-    protected void drawStaticText(PoseStack poseStack, Rect rectRenderer, Text text) {
-        if (text == null || text.content == null || text.content.isEmpty()) return;
-
-        Position contentPos = rectRenderer.getContentPosition();
-        double contentWidth = Box.of(this).innerSize().width();
-        double contentHeight = Box.of(this).innerSize().height();
-        List<String> renderLines = resolveRenderedLines(text, contentWidth, contentHeight);
-        if (renderLines.isEmpty()) return;
-
-        double textHeight = Math.max(text.lineHeight, renderLines.size() * text.lineHeight);
-        double drawY = contentPos.y + TextMetrics.computeVerticalOffset(text, contentHeight, textHeight);
-        int currentColor = Text.getFontColor(this);
-
-        for (int i = 0; i < renderLines.size(); i++) {
-            String line = renderLines.get(i);
-            double lineTop = i * text.lineHeight;
-            if (lineTop - scrollTop >= contentHeight) break;
-            double lineWidth = Text.measureLine(text, line);
-            double drawX = contentPos.x + TextMetrics.computeAlignedX(text, contentWidth, lineWidth, i == 0);
-            Text lineText = cloneTextForCurrentColor(text, line, currentColor);
-            FontDrawer.drawFont(poseStack, lineText, new Position(drawX - scrollLeft, drawY + lineTop - scrollTop));
-        }
-    }
-
-    public Position getFlexTextOffset() {
-        Text text = Text.of(this);
-        String content = text == null ? "" : text.content;
-        if (content == null || content.isEmpty()) return Position.ZERO;
-        List<String> lines = Text.splitLines(content);
-        String firstLine = lines.isEmpty() ? "" : lines.get(0);
-        double contentWidth = Box.of(this).innerSize().width();
-        double contentHeight = Box.of(this).innerSize().height();
-        double lineWidth = Text.measureLine(text, firstLine);
-        double x = Layout.computeFlexTextAlignedX(this, text, contentWidth, lineWidth);
-        double y = Layout.computeFlexTextAlignedY(this, text, contentHeight);
-        return new Position(x, y);
-    }
-
-    private void drawChildTextRuns(PoseStack poseStack, Rect rectRenderer) {
+    protected void drawTextLines(PoseStack poseStack, Rect rectRenderer) {
         if (this instanceof AbstractText) return;
-        if (getComputedStyle().isFlexDisplay() || getComputedStyle().isGridDisplay()) {
-            drawDirectLayoutTextRuns(poseStack);
-            return;
-        }
-        var geometry = TextFlowGeometry.of(this);
-        if (geometry.lines().isEmpty()) return;
-        Position contentPos = rectRenderer.getContentPosition();
-        boolean[] baselineAnchors = resolveRunBaselineAnchors(geometry.runs());
-        int[] selection = document != null && document.hasAnyActiveSelection()
-                && SelectionUnits.isSelectionUnit(this) ? document.resolveUnitSelectionRange(this) : null;
-        Position drawPos = new Position(0, 0);
-        for (var row : geometry.lines()) {
-            var run = row.run();
-            drawPos.x = contentPos.x + row.x() - scrollLeft;
-            drawPos.y = contentPos.y + row.y() - scrollTop;
-            drawInlineFragmentBackground(poseStack, run.owner(), drawPos, row.width(), row.height());
-            if (selection != null) {
-                int start = SelectionUnits.baseOffsetOfDescendant(this, row.source()) + row.start();
-                int lo = Math.max(selection[0], start);
-                int hi = Math.min(selection[1], start + row.content().length());
-                if (lo < hi) {
-                    double x0 = drawPos.x + row.advances().xAt(lo - start);
-                    double x1 = drawPos.x + row.advances().xAt(hi - start);
-                    Graph.drawFillRect(PoseMatrices.of(poseStack), (float) x0, (float) drawPos.y,
-                            (float) x1, (float) (drawPos.y + row.height()), Text.getSelectionColor(this));
+        var lines = TextFlowGeometry.of(this).lines();
+        if (lines.isEmpty()) return;
+        Position origin = rectRenderer.getContentPosition();
+        var context = document != null && document.hasAnyActiveSelection()
+                ? SelectionUnits.resolveUnitContext(this) : null;
+        int[] selection = context == null ? null : document.resolveUnitSelectionRange(context.unit());
+        Position pos = new Position(0, 0);
+        for (var line : lines) {
+            boolean anchor = requiresBaselineAnchor(line);
+            for (var fragment : line.fragments()) {
+                if (fragment.atomic() || fragment.paintContent().isEmpty()) continue;
+                pos.x = origin.x + fragment.x() - scrollLeft;
+                pos.y = origin.y + fragment.y() - scrollTop;
+                drawInlineFragmentBackground(poseStack, fragment.owner(), pos, fragment.width(), fragment.height());
+                if (selection != null) {
+                    int[] range = SelectionUnits.fragmentRange(context.unit(), fragment, selection);
+                    if (range != null && range[0] < fragment.selectableLength()) {
+                        int end = Math.min(range[1], fragment.selectableLength());
+                        double x0 = pos.x + fragment.advances().xAt(range[0]);
+                        double x1 = pos.x + fragment.advances().xAt(end);
+                        Graph.drawFillRect(PoseMatrices.of(poseStack), (float) x0, (float) pos.y,
+                                (float) x1, (float) (pos.y + fragment.height()), Text.getSelectionColor(this));
+                    }
                 }
-            }
-            int color = Text.getFontColor(run.owner() == null ? this : run.owner());
-            Text lineText = cloneTextForCurrentColor(run.text(), row.content(), color);
-            if (baselineAnchors[row.runIndex()]) {
-                FontDrawer.drawFontOnBaseline(poseStack, lineText, drawPos, Text.renderedBaselineOffset(lineText));
-            } else {
-                FontDrawer.drawFont(poseStack, lineText, drawPos);
+                Text paint = cloneTextForCurrentColor(fragment.text(), fragment.paintContent(),
+                        Text.getFontColor(fragment.owner()));
+                if (anchor) {
+                    FontDrawer.drawFontOnBaseline(poseStack, paint, pos, fragment.baseline() - fragment.y());
+                } else {
+                    FontDrawer.drawFont(poseStack, paint, pos);
+                }
             }
         }
     }
@@ -3141,137 +3064,6 @@ public class Element extends Node {
                 (float) (drawPos.y + height),
                 color
         );
-    }
-
-    private void drawDirectLayoutTextRuns(PoseStack poseStack) {
-        int[] selectionRange = (document != null && document.getDocumentSelection().isActive()
-                && SelectionUnits.isSelectionUnit(this))
-                ? document.getDocumentSelection().localRangeForUnit(this)
-                : null;
-        List<String> fragments = selectionRange == null ? null : SelectionUnits.flexTextFragments(this);
-        int fragmentIndex = 0;
-        int accumulatedBase = 0;
-        var flow = TextFlowGeometry.of(this);
-        int directLineIndex = 0;
-        for (Layout.DirectTextLayout layout : flow.direct()) {
-            if (layout == null || layout.text() == null || layout.position() == null) continue;
-            Text text = layout.text();
-            int layoutLineBase = directLineIndex;
-            if (text.content != null) directLineIndex += layout.lines().size();
-            if (text.content == null || text.content.isEmpty()) continue;
-            int currentColor = Text.getFontColor(this);
-            Position paintPos = getDirectLayoutTextPaintPosition(layout);
-            List<String> lines = layout.lines();
-            int[] starts = layout.lineStarts();
-            if (selectionRange == null || fragments == null) {
-                // 匿名文本项可能已按容器宽度软换行：逐行绘制，行距 lineHeight。
-                for (int i = 0; i < lines.size(); i++) {
-                    FontDrawer.drawFont(
-                            poseStack,
-                            cloneTextForCurrentColor(text, lines.get(i), currentColor),
-                            new Position(paintPos.x, paintPos.y + i * text.lineHeight)
-                    );
-                }
-                continue;
-            }
-            int base = accumulatedBase;
-            if (fragmentIndex < fragments.size() && fragments.get(fragmentIndex).equals(text.content)) {
-                accumulatedBase += text.content.length();
-                fragmentIndex++;
-            } else {
-                // 片段对不上（order 参与方等特殊情况）：之后不再分段
-                fragmentIndex = fragments.size();
-            }
-            int segStart = Math.max(selectionRange[0], base);
-            int segEnd = Math.min(selectionRange[1], base + text.content.length());
-            // 选中文字保持原色；高亮背景按行拆分：行内子串量宽逻辑不变，
-            // y 按行推进，offset 用行起始索引平移。每行仍整行一次绘制，
-            // 避免分段光栅的 ink 锚定差异导致垂直错位。
-            for (int i = 0; i < lines.size(); i++) {
-                String line = lines.get(i);
-                var lineGeometry = flow.directLines().get(layoutLineBase + i);
-                int lineStart = base + starts[i];
-                int lineEnd = lineStart + line.length();
-                double lineY = paintPos.y + i * text.lineHeight;
-                int highlightStart = Math.max(segStart, lineStart);
-                int highlightEnd = Math.min(segEnd, lineEnd);
-                if (highlightStart < highlightEnd) {
-                    double x0 = paintPos.x + lineGeometry.advances().xAt(highlightStart - lineStart);
-                    double x1 = paintPos.x + lineGeometry.advances().xAt(highlightEnd - lineStart);
-                    Graph.drawFillRect(PoseMatrices.of(poseStack), (float) x0, (float) lineY,
-                            (float) x1, (float) (lineY + text.lineHeight), Text.getSelectionColor(this));
-                }
-                FontDrawer.drawFont(poseStack, cloneTextForCurrentColor(text, line, currentColor),
-                        new Position(paintPos.x, lineY));
-            }
-        }
-    }
-
-    Position getDirectLayoutTextPaintPosition(Layout.DirectTextLayout layout) {
-        // 与 Rect（背景/边框）保持一致：绘制坐标以 forRender（跨过祖先 margin）为基准，
-        // 否则 flex 直接文本会相对元素盒整体上移祖先 margin 之和。
-        Position origin = Position.forRender(this);
-        Box box = Box.of(this);
-        double originX = origin.x + box.getMarginLeft();
-        double originY = origin.y + box.getMarginTop();
-        if (layout == null || layout.position() == null) return new Position(originX, originY);
-        return new Position(
-                originX + layout.position().x - scrollLeft,
-                originY + layout.position().y - scrollTop
-        );
-    }
-
-    private boolean hasMixedDirectTextAndElementChildren() {
-        if (getRenderChildren().isEmpty() || getRenderChildNodes().isEmpty()) return false;
-        for (Node child : getRenderChildNodes()) {
-            if (child instanceof TextNode textNode && !textNode.getTextContent().isBlank()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public List<String> resolveRenderedLines(Text text, double contentWidth, double contentHeight) {
-        WrappedText wrapped = Text.wrap(this);
-        List<String> lines = new ArrayList<>(wrapped.lines());
-        if (lines.isEmpty()) return lines;
-
-        int heightLineCount = getComputedStyle().overflowY().layout.scrollable() ? lines.size()
-                : Math.max(1, (int) Math.floor(contentHeight / Math.max(1.0, text.lineHeight)));
-        int lineClamp = Text.resolveLineClamp(this);
-        int visibleLineCount = lineClamp > 0 ? Math.min(heightLineCount, lineClamp) : heightLineCount;
-        boolean truncated = visibleLineCount < lines.size();
-        if (visibleLineCount < lines.size()) {
-            lines = new ArrayList<>(lines.subList(0, visibleLineCount));
-        }
-
-        if (shouldApplyClampedEllipsis(contentWidth, lineClamp, truncated)) {
-            int last = lines.size() - 1;
-            lines.set(last, TextMetrics.ellipsize(text, lines.get(last), contentWidth, true));
-        } else if (shouldApplyEllipsis(text, contentWidth)) {
-            String line = lines.get(0);
-            lines.set(0, TextMetrics.ellipsize(text, line, Math.max(0, contentWidth - Math.abs(text.textIndent)), false));
-            if (lines.size() > 1) {
-                lines = new ArrayList<>(lines.subList(0, 1));
-            }
-        }
-        return lines;
-    }
-
-    private boolean shouldApplyEllipsis(Text text, double contentWidth) {
-        if (contentWidth <= 0) return false;
-        String textOverflow = getComputedStyle().textOverflow;
-        if (getComputedStyle().overflowX() == Interaction.Overflow.VISIBLE) return false;
-        if (!"ellipsis".equalsIgnoreCase(textOverflow)) return false;
-        if (AuiLayoutBridge.glyphs(this, text).whiteSpace.allowsSoftWrap()) return false;
-        return true;
-    }
-
-    private boolean shouldApplyClampedEllipsis(double contentWidth, int lineClamp, boolean truncated) {
-        if (contentWidth <= 0 || lineClamp <= 0 || !truncated) return false;
-        Style style = getComputedStyle();
-        return style.clipsOverflow()
-                && "ellipsis".equalsIgnoreCase(style.textOverflow);
     }
 
     @Override

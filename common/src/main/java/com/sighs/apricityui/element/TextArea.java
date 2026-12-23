@@ -10,7 +10,6 @@ import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.registry.annotation.ElementRegister;
 import com.sighs.apricityui.render.Base;
-import com.sighs.apricityui.render.FontDrawer;
 import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.render.Rect;
@@ -18,7 +17,6 @@ import com.sighs.apricityui.render.Rect;
 import java.util.Locale;
 
 import com.sighs.apricityui.parser.Color;
-import com.sighs.apricityui.style.Text;
 
 @ElementRegister(TextArea.TAG_NAME)
 public class TextArea extends AbstractText {
@@ -111,19 +109,7 @@ public class TextArea extends AbstractText {
 
         rectRenderer.drawBody(poseStack);
 
-        if (getRenderText().isEmpty() && !placeholder.isEmpty()) {
-            Text text = controlTextRun(Text.of(this), placeholder);
-            text.color = new Color("#888888");
-            Position origin = rectRenderer.getContentPosition();
-            float x = (float) (origin.x - scrollLeft + resolveTextAlignX(placeholder));
-            float y = (float) (origin.y - getScrollTop());
-            FontDrawer.drawFont(poseStack, text, new Position(x, y));
-            if (Element.isElementFocusing(this)) {
-                Graph.drawCursor(PoseMatrices.of(poseStack), x, y, (float) text.lineHeight, Text.getFontColor(this), lastBlinkTime);
-            }
-            return;
-        }
-        drawMultilineText(poseStack, rectRenderer, true);
+        drawControlText(poseStack, rectRenderer, true);
     }
 
     public boolean isResizeHandleAt(Position documentPosition) {

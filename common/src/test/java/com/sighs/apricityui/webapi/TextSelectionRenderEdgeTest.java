@@ -199,11 +199,12 @@ class TextSelectionRenderEdgeTest {
         Recording recording = installRecording();
         try {
             // 前置条件：文本确实被截断（渲染行少于底层换行行），且 line-clamp:2 起效。
-            Text text = Text.of(div);
             double contentWidth = Box.of(div).innerSize().width();
             double contentHeight = Box.of(div).innerSize().height();
             WrappedText wrapped = Text.wrap(div);
-            List<String> rendered = div.resolveRenderedLines(text, contentWidth, contentHeight);
+            var rendered = TextFlowGeometry.of(div).lines().stream()
+                    .flatMap(line -> line.fragments().stream()).map(TextFlowGeometry.Fragment::paintContent)
+                    .filter(content -> !content.isEmpty()).toList();
             assertTrue(wrapped.lines().size() > 2,
                     "precondition: text must wrap beyond 2 lines, got " + wrapped.lines().size());
             assertTrue(rendered.size() < wrapped.lines().size(),
@@ -247,11 +248,12 @@ class TextSelectionRenderEdgeTest {
         Recording recording = installRecording();
         try {
             // 前置条件：渲染行确实被省略号截短，且以合成的 "..." 结尾。
-            Text text = Text.of(div);
             double contentWidth = Box.of(div).innerSize().width();
             double contentHeight = Box.of(div).innerSize().height();
             WrappedText wrapped = Text.wrap(div);
-            List<String> rendered = div.resolveRenderedLines(text, contentWidth, contentHeight);
+            var rendered = TextFlowGeometry.of(div).lines().stream()
+                    .flatMap(line -> line.fragments().stream()).map(TextFlowGeometry.Fragment::paintContent)
+                    .filter(content -> !content.isEmpty()).toList();
             assertEquals(1, wrapped.lines().size(), "precondition: nowrap must keep a single wrapped line");
             assertEquals(1, rendered.size());
             assertNotEquals(wrapped.lines().get(0), rendered.get(0),
@@ -358,8 +360,10 @@ class TextSelectionRenderEdgeTest {
     }
 
     private static String leafPaintContent(Element element) {
-        return TextFlowGeometry.of(element).leaf().stream()
-                .map(TextFlowGeometry.LeafLine::content)
+        return TextFlowGeometry.of(element).lines().stream()
+                .flatMap(line -> line.fragments().stream())
+                .filter(fragment -> !fragment.atomic())
+                .map(TextFlowGeometry.Fragment::content)
                 .collect(Collectors.joining());
     }
 

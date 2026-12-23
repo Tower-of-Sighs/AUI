@@ -63,20 +63,13 @@ public final class LayoutState {
     private long textFlowTextDependency;
 
     TextFlowGeometry textFlow() {
-        // Standalone elements and explicit content drawing can precede the document's first commit.
-        return textFlow != null && getCommittedRectIfValid() != null ? textFlow : prepareTextFlow();
-    }
-
-    boolean hasTextFlow() {
-        return textFlow != null && textFlowLayoutDependency == layoutDependency()
-                && textFlowTextDependency == textDependency();
-    }
-
-    TextFlowGeometry prepareTextFlow() {
-        if (!hasTextFlow()) {
+        // Inherited paint styles can change while the committed rectangle remains valid.
+        long layout = layoutDependency();
+        long text = textDependency();
+        if (textFlow == null || textFlowLayoutDependency != layout || textFlowTextDependency != text) {
             textFlow = TextFlowGeometry.measure(element);
-            textFlowLayoutDependency = layoutDependency();
-            textFlowTextDependency = textDependency();
+            textFlowLayoutDependency = layout;
+            textFlowTextDependency = text;
         }
         return textFlow;
     }

@@ -1,6 +1,5 @@
 package com.sighs.apricityui.layout;
 
-import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.dom.TextTransform;
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.style.*;
@@ -25,30 +24,6 @@ public final class Layout {
                     return size() > SPLIT_CACHE_LIMIT;
                 }
             });
-
-    public static double computeFlexTextAlignedX(Element element, Text text, double contentWidth, double lineWidth) {
-        String align = text == null || text.textAlign == null ? "start" : TextMetrics.resolveLogicalTextAlign(text);
-        if (element == null) {
-            double space = contentWidth - lineWidth;
-            return "center".equals(align) ? space / 2 : "right".equals(align) ? space : 0;
-        }
-        var input = AuiLayoutBridge.input(element);
-        return input.bridge.tree.textOffset(input.id, true, contentWidth - lineWidth, AuiLayoutBridge.alignment(align));
-    }
-
-    public static double computeFlexTextAlignedY(Element element, Text text, double contentHeight) {
-        if (element == null || text == null) return 0;
-        var input = AuiLayoutBridge.input(element);
-        return input.bridge.tree.textOffset(input.id, false, contentHeight - text.lineHeight, null);
-    }
-
-    public static List<DirectTextLayout> computeDirectTextLayouts(Element element) {
-        var input = AuiLayoutBridge.input(element);
-        return input.bridge.tree.directTextLayouts(input.id).stream()
-                .map(run -> new DirectTextLayout(AuiLayoutBridge.text(run.text()), Position.view(run.position()),
-                        run.wrapped()))
-                .toList();
-    }
 
     static Text directText(Element parent, String content) {
         String normalized = Text.normalizeWhiteSpaceContent(content, Text.getWhiteSpace(parent));
@@ -142,17 +117,5 @@ public final class Layout {
     public static boolean isInFlow(Style style) {
         if (style == null) return false;
         return style.isInFlow();
-    }
-
-    public record DirectTextLayout(Text text, Position position, WrappedText wrapped) {
-        public List<String> lines() {
-            if (wrapped == null) return List.of(text.content);
-            int clamp = text.glyphs == null ? 0 : text.glyphs.lineClamp;
-            return clamp > 0 && clamp < wrapped.lines().size() ? wrapped.lines().subList(0, clamp) : wrapped.lines();
-        }
-
-        public int[] lineStarts() {
-            return wrapped == null ? new int[]{0} : wrapped.starts();
-        }
     }
 }

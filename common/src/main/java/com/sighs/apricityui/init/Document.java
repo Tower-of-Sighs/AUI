@@ -51,7 +51,6 @@ import com.sighs.apricityui.behavior.richtext.RichTextSelection;
 import com.sighs.apricityui.behavior.richtext.TreeWalkerBridge;
 import com.sighs.apricityui.behavior.MotionTrack;
 import com.sighs.apricityui.behavior.SelectionUnits;
-import com.sighs.apricityui.behavior.TextSelection;
 import com.sighs.apricityui.dom.CommentNode;
 import com.sighs.apricityui.dom.DocumentFragment;
 import com.sighs.apricityui.dom.DocumentRegistry;
@@ -103,12 +102,8 @@ public class Document {
     private final FocusRing focus = new FocusRing(this);
     private final DocumentSelection documentSelection = new DocumentSelection(this);
     private final RichTextSelection richTextSelection = new RichTextSelection(this);
-    /**
-     * 文档级文字选择单元的计算缓存：扁平文本/原始文本/run 绘制判定在 DOM 与样式不变时是稳定的，
-     * 按元素实例（IdentityHashMap）缓存；任何影响单元判定或文本内容的变更点都会调用
-     * {@link #bumpSelectionCache()} 整体失效。
-     */
-    private final IdentityHashMap<Element, SelectionCacheEntry> selectionCache = new IdentityHashMap<>();
+    // DOM、样式或文本变化时同时作废原文、归一化文本和源节点区间。
+    private final IdentityHashMap<Element, SelectionUnits.RawText> selectionCache = new IdentityHashMap<>();
     private final Set<Element> activeScrollElements = ConcurrentHashMap.newKeySet();
     private final Set<Element> mutableInlineStyleElements =
             Collections.newSetFromMap(new WeakHashMap<>());
@@ -1676,7 +1671,7 @@ public class Document {
     }
 
     /**
-     * 使选择单元缓存整体失效。任何可能改变单元判定、扁平文本或 run 绘制路径的变更
+     * 使选择单元缓存整体失效。任何可能改变单元判定、扁平文本或源节点区间的变更
      * （DOM 增删、文本内容、innerText、样式失效）后都必须调用。
      */
     public void bumpSelectionCache() {
@@ -1684,55 +1679,12 @@ public class Document {
         selectionUnitsCache = null;
     }
 
-    /**
-     * 单元扁平文本的缓存读取：miss 时经 {@link SelectionUnits#computeFlattenedSelectableText} 计算并缓存。
-     */
-    public String getCachedFlattened(Element element) {
-        if (element == null) return "";
-        SelectionCacheEntry entry = selectionCache.get(element);
-        if (entry != null && entry.flattened != null) return entry.flattened;
-        String value = SelectionUnits.computeFlattenedSelectableText(element);
-        if (entry == null) {
-            entry = new SelectionCacheEntry();
-            selectionCache.put(element, entry);
-        }
-        entry.flattened = value;
-        return value;
-    }
-
-    /**
-     * 单元原始文本视图的缓存读取：miss 时经 {@link SelectionUnits#computeRawTextOf} 计算并缓存（非单元为 null）。
-     */
     public SelectionUnits.RawText getCachedRaw(Element element) {
         if (element == null) return null;
-        SelectionCacheEntry entry = selectionCache.get(element);
-        if (entry != null && entry.raw != null) return entry.raw;
+        if (selectionCache.containsKey(element)) return selectionCache.get(element);
+        // 计算一个单元可能递归查询其他单元，不能在 computeIfAbsent 里改动同一个表。
         SelectionUnits.RawText value = SelectionUnits.computeRawTextOf(element);
-        if (entry == null) {
-            entry = new SelectionCacheEntry();
-            selectionCache.put(element, entry);
-        }
-        entry.raw = value;
-        return value;
-    }
-
-    // ------------------------------------------------------------------
-    // 选择单元缓存（SelectionUnits 的计算结果按元素实例缓存）
-    // ------------------------------------------------------------------
-
-    /**
-     * 文本是否由 run 绘制路径绘制的缓存读取：miss 时经 {@link SelectionUnits#computePaintsTextViaRuns} 计算并缓存。
-     */
-    public boolean getCachedPaintsRuns(Element element) {
-        if (element == null) return false;
-        SelectionCacheEntry entry = selectionCache.get(element);
-        if (entry != null && entry.paintsRuns != null) return entry.paintsRuns;
-        boolean value = SelectionUnits.computePaintsTextViaRuns(element);
-        if (entry == null) {
-            entry = new SelectionCacheEntry();
-            selectionCache.put(element, entry);
-        }
-        entry.paintsRuns = value;
+        selectionCache.put(element, value);
         return value;
     }
 
@@ -1880,17 +1832,6 @@ public class Document {
             startY = 0;
             dragged = false;
         }
-    }
-
-    /**
-     * 单个元素的选择单元计算结果。字段为 null 表示该值尚未计算：
-     * flattened/paintsRuns 计算后必非 null（空文本也是有效结果）；raw 对非单元为 null，
-     * 此时会重复计算（raw 只在命中单元时被查询，实际命中场景结果必非 null）。
-     */
-    private static final class SelectionCacheEntry {
-        String flattened = null;
-        SelectionUnits.RawText raw = null;
-        Boolean paintsRuns = null;
     }
 
     public static final class MutationObserver {

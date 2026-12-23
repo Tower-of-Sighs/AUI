@@ -402,7 +402,7 @@ public final class LayoutCommit {
         if (target instanceof AbstractText control) {
             control.measureControlScrollContent();
         } else if (target.getLayout().getCommittedRectIfValid() != null) {
-            target.getLayout().prepareTextFlow();
+            target.getLayout().textFlow();
         }
     }
 

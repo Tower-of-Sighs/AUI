@@ -1,6 +1,7 @@
 package com.sighs.apricityui.behavior;
 
 import com.sighs.apricityui.dom.TextNode;
+import com.sighs.apricityui.dom.TextTransform;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.init.Document;
@@ -13,6 +14,8 @@ import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.style.Text;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -25,14 +28,6 @@ import java.util.Set;
  * + 内联后代文本（按绘制顺序拼接）；flex/grid 容器只取直接文本（flex/grid 子项是独立单元）。
  */
 public final class SelectionUnits {
-    /**
-     * <br> 在扁平化文本中的占位符：普通流里被当作硬换行，归一化后再还原为 \n（避免被空白折叠吞掉）。
-     */
-    public static final char BR_SENTINEL = '\u0001';
-    /**
-     * 原子对象（img/hr）在扁平化文本中的占位符：占据一个原子单位，还原为 U+FFFC 对象替换符。
-     */
-    public static final char OBJECT_SENTINEL = '\u0002';
     /**
      * 行内文本标记标签：strong/em/u/s/b/i/span/a 等。它们不是独立选择单元，
      * 文本永远归最近的块单元。判定不依赖 computed style(布局未就绪时 display 判错,
@@ -100,81 +95,31 @@ public final class SelectionUnits {
             String text = flattenedSelectableText(unit);
             return text.isEmpty() ? null : new UnitContext(unit, 0, text);
         }
-        String own = Text.directNormalizedText(element);
-        if (own.isEmpty()) return null;
-        return new UnitContext(unit, baseOffsetOfDescendant(unit, element), own);
+        RawText raw = rawTextOf(unit);
+        Source source = raw == null ? null : raw.sources.get(element);
+        if (source == null) return null;
+        // 内联元素自己的选区不包含合并进相邻文本的边缘空白。
+        int start = raw.index(source.start);
+        int end = raw.index(source.end);
+        if (!preservesSpaces(Text.getWhiteSpace(element))) {
+            if (start < end && raw.normalized.charAt(start) == ' ') start++;
+            if (start < end && raw.normalized.charAt(end - 1) == ' ') end--;
+        }
+        if (start == end) return null;
+        return new UnitContext(unit, start, raw.normalized.substring(start, end));
     }
 
-    /**
-     * 单元自身绘制文本的扁平化字符串（按绘制顺序拼接后做 innerText 式空白归一化）。
-     * 递归停止于子单元：子单元的文本归子单元所有。
-     * <p>
-     * 结果按元素实例缓存在所属文档的 {@link Document#getCachedFlattened} 中，
-     * DOM/样式/文本内容变更时由文档统一失效。
-     */
+    /** 选区和编辑命令共用归一化的原文。大小写变换仅影响绘制和命中。 */
     public static String flattenedSelectableText(Element element) {
-        if (element == null || element instanceof AbstractText) return "";
-        Document document = element.document;
-        if (document == null) return computeFlattenedSelectableText(element);
-        return document.getCachedFlattened(element);
+        RawText raw = rawTextOf(element);
+        return raw == null ? "" : raw.normalized;
     }
 
-    /**
-     * 扁平化文本的实际计算（绕过文档缓存），供缓存 miss 时调用。
-     */
-    public static String computeFlattenedSelectableText(Element element) {
-        if (element == null || element instanceof AbstractText) return "";
-        if ("MODEL".equals(element.tagName)) return "";
-        String display = element.getComputedStyle().display;
-        if (Layout.isFlexDisplay(display) || Layout.isGridDisplay(display)) {
-            StringBuilder flexText = new StringBuilder();
-            for (String fragment : flexTextFragments(element)) {
-                flexText.append(fragment);
-            }
-            return flexText.toString();
-        }
-        StringBuilder raw = new StringBuilder();
-        flattenRaw(element, element, raw);
-        if (raw.length() == 0) return "";
-        String normalized = Text.normalizeWhiteSpaceContent(raw.toString(), Text.getWhiteSpace(element));
-        if (normalized == null || normalized.isEmpty()) return "";
-        if (normalized.indexOf(BR_SENTINEL) >= 0) {
-            normalized = normalized.replace(BR_SENTINEL, '\n');
-        }
-        if (normalized.indexOf(OBJECT_SENTINEL) >= 0) {
-            normalized = normalized.replace(OBJECT_SENTINEL, '\uFFFC');
-        }
-        return normalized;
-    }
-
-    /**
-     * 子节点（TextNode 或元素）在单元扁平文本中的起始偏移（DOM 序累计长度）。
-     * 无法归位（例如目标不在单元子树内）时返回 0。
-     */
     public static int baseOffsetOfDescendant(Element unit, Node descendant) {
-        if (unit == null || descendant == null) return 0;
-        if (descendant == unit) return 0;
-        String display = unit.getComputedStyle().display;
-        if (Layout.isFlexDisplay(display) || Layout.isGridDisplay(display)) {
-            return baseOffsetInFlexDirectText(unit, descendant);
-        }
-        StringBuilder raw = new StringBuilder();
-        if (findRawPrefix(unit, unit, descendant, raw)) {
-            return normalizedPrefixLength(raw.toString(), Text.getWhiteSpace(unit));
-        }
-        return 0;
-    }
-
-    /**
-     * 前缀的归一化长度：前缀在整串归一化中是“内部文本”，其后还有内容，因此前缀末尾
-     * 的空白不能像独立归一化那样被裁掉，应保留为一个空格。实现：末尾附加哨兵字符使
-     * 尾部空白变为内部空白参与折叠，再减去哨兵长度。
-     */
-    private static int normalizedPrefixLength(String raw, String whiteSpace) {
-        if (raw == null || raw.isEmpty()) return 0;
-        String normalized = Text.normalizeWhiteSpaceContent(raw + '\u0000', whiteSpace);
-        if (normalized == null) return 0;
-        return Math.max(0, normalized.length() - 1);
+        if (unit == null || descendant == null || descendant == unit) return 0;
+        RawText raw = rawTextOf(unit);
+        Source source = raw == null ? null : raw.sources.get(descendant);
+        return source == null ? 0 : raw.index(source.start);
     }
 
     /**
@@ -199,514 +144,297 @@ public final class SelectionUnits {
         return result;
     }
 
-    /**
-     * 单元的文本是否由 drawChildTextRuns 绘制（普通流 run 或 flex 直接文本布局），
-     * 而不是由 drawInnerText 绘制。决定选择高亮在哪条绘制路径里分段。
-     * <p>
-     * 与 Element.drawChildTextRuns 的提前返回条件保持一致：只有直接文本（无元素子节点）
-     * 时文本由 drawInnerText 绘制；grid 的直接文本当前不绘制，故不参与分段。
-     * 普通流以实际计算出的 run 是否为空为准（例如 innerText 回退 + 空内联子元素时
-     * 没有 run，文本仍由 drawInnerText 绘制）。
-     */
-    public static boolean paintsTextViaRuns(Element element) {
-        if (element == null || element instanceof AbstractText) return false;
-        Document document = element.document;
-        if (document == null) return computePaintsTextViaRuns(element);
-        return document.getCachedPaintsRuns(element);
-    }
-
-    /**
-     * run 绘制判定的实际计算（绕过文档缓存），供缓存 miss 时调用。
-     */
-    public static boolean computePaintsTextViaRuns(Element element) {
-        if (element == null || element instanceof AbstractText) return false;
-        if (element.getRenderChildNodes().isEmpty()) return false;
-        String display = element.getComputedStyle().display;
-        if (Layout.isFlexDisplay(display) || Layout.isGridDisplay(display)) {
-            return !TextFlowGeometry.of(element).direct().isEmpty();
-        }
-        if (element.getRenderChildren().isEmpty()) {
-            for (Node child : element.getRenderChildNodes()) {
-                if (child instanceof TextNode textNode && !textNode.getTextContent().isEmpty()) {
-                    return false;
-                }
-            }
-        }
-        return !TextFlowGeometry.of(element).lines().isEmpty();
-    }
-
-    /**
-     * flex/grid 容器的直接文本片段（与 Flex.buildParticipants 的归一化一致：
-     * 逐片段归一化、跳过空白片段；无文本节点时回退到 innerText）。片段顺序即 DOM 序。
-     */
-    public static List<String> flexTextFragments(Element element) {
-        List<String> fragments = new ArrayList<>();
-        if (element == null) return fragments;
-        for (Node child : element.getRenderChildNodes()) {
-            if (!(child instanceof TextNode textNode)) continue;
-            String normalized = Text.normalizeWhiteSpaceContent(textNode.getTextContent(), Text.getWhiteSpace(element));
-            if (normalized == null || normalized.isBlank()) continue;
-            fragments.add(normalized);
-        }
-        if (fragments.isEmpty()) {
-            // 回退收集整棵子树的文本。子树里带 user-select:none 时不能直接用 element.innerText：
-            // 它不看 user-select，会把 none 子树的文字一起带进来，flex 容器于是成了"包含不可选
-            // 文字"的单元（跨单元选择、Ctrl+A 都会把它算进去）。没有 none 子树时保持原来的
-            // innerText 回退，免得改动"哪些元素算单元"的既有划分。
-            if (hasUserSelectNoneDescendant(element)) {
-                StringBuilder raw = new StringBuilder();
-                flattenRaw(element, element, raw, false);
-                if (raw.length() > 0) {
-                    String normalized = Text.normalizeWhiteSpaceContent(raw.toString(), Text.getWhiteSpace(element));
-                    if (normalized != null && !normalized.isBlank()) {
-                        if (normalized.indexOf(BR_SENTINEL) >= 0) normalized = normalized.replace(BR_SENTINEL, '\n');
-                        if (normalized.indexOf(OBJECT_SENTINEL) >= 0)
-                            normalized = normalized.replace(OBJECT_SENTINEL, '\uFFFC');
-                        fragments.add(normalized);
-                    }
-                }
-                return fragments;
-            }
-            if (element.innerText != null && !element.innerText.isBlank()) {
-                String normalized = Text.normalizeWhiteSpaceContent(element.innerText, Text.getWhiteSpace(element));
-                if (normalized != null && !normalized.isBlank()) {
-                    fragments.add(normalized);
-                }
-            }
-        }
-        return fragments;
-    }
-
-    /**
-     * 单元的原始文本视图；非选择单元或无可选文本时返回 null。结果按元素缓存在文档中。
-     */
     public static RawText rawTextOf(Element unit) {
         if (unit == null || unit instanceof AbstractText) return null;
-        Document document = unit.document;
-        if (document == null) return computeRawTextOf(unit);
-        return document.getCachedRaw(unit);
+        return unit.document == null ? computeRawTextOf(unit) : unit.document.getCachedRaw(unit);
     }
 
-    /**
-     * 原始文本视图的实际计算（绕过文档缓存），供缓存 miss 时调用。
-     */
     public static RawText computeRawTextOf(Element unit) {
-        if (unit == null || unit instanceof AbstractText) return null;
+        if (unit == null || unit instanceof AbstractText || "MODEL".equals(unit.tagName)) return null;
+        TextBuilder builder = new TextBuilder();
         String display = unit.getComputedStyle().display;
         if (Layout.isFlexDisplay(display) || Layout.isGridDisplay(display)) {
-            return buildFlexRawText(unit);
+            builder.directText(unit);
+        } else {
+            builder.collect(unit, true);
         }
-        StringBuilder raw = new StringBuilder();
-        flattenRaw(unit, unit, raw);
-        if (raw.length() == 0) return null;
-        return normalizeWithSpans(unit, raw.toString());
+        return builder.build(unit);
     }
 
-    /**
-     * 归一化区间 [nStart, nEnd) 对应的单元原始文本子串；越界钳制，空选区返回空串。
-     */
     public static String rawRangeForNormalizedRange(Element unit, int nStart, int nEnd) {
-        RawText rawText = rawTextOf(unit);
-        if (rawText == null) return "";
-        return rawText.rawRangeForNormalizedRange(nStart, nEnd);
+        RawText text = rawTextOf(unit);
+        return text == null ? "" : text.rawRangeForNormalizedRange(nStart, nEnd);
     }
 
-    /**
-     * <br> 是否作为硬换行元素处理（普通流布局与选择文本扁平化共用同一判定）。
-     */
     public static boolean isLineBreak(Element element) {
         return element != null && "BR".equals(element.tagName);
     }
 
-    /**
-     * 子树里是否存在 user-select:none 的元素（只看后代，不含自身）。
-     */
-    private static boolean hasUserSelectNoneDescendant(Element element) {
-        for (Element child : element.getChildren()) {
-            if (Interaction.getUserSelect(child).equals("none")) return true;
-            if (hasUserSelectNoneDescendant(child)) return true;
-        }
-        return false;
+    private static boolean preservesSpaces(String whiteSpace) {
+        return "pre".equals(whiteSpace) || "pre-wrap".equals(whiteSpace) || "break-spaces".equals(whiteSpace);
     }
 
-    private static boolean collectsIntoAncestorText(Element childElement) {
-        return Interaction.isUserSelectable(childElement) && !isSelectionUnit(childElement);
-    }
+    /** 同时构造复制用的原文、编辑用的归一化文本和每个源节点的区间。 */
+    private static final class TextBuilder {
+        private final StringBuilder raw = new StringBuilder();
+        private final StringBuilder normalized = new StringBuilder();
+        private final IdentityHashMap<Node, Source> sources = new IdentityHashMap<>();
+        private int[] starts = new int[16];
+        private int[] ends = new int[16];
+        private int pendingSpace = -1;
+        private boolean lineStart = true;
 
-    private static void flattenRaw(Element unit, Element current, StringBuilder raw) {
-        flattenRaw(unit, current, raw, true);
-    }
-
-    /**
-     * 祖先单元的扁平文本要不要收这个子元素：子单元不收（它的文本归它自己），
-     * {@code user-select:none} 的子树也不收。
-     *
-     * <p>旧实现只跳过"是单元"的子元素，而 none 子树恰好**不是**单元（{@link #isSelectionUnit}
-     * 会拒），于是它的文字被一路走到 body 的祖先单元顺带收进扁平文本——浏览器里拖不动的区域，
-     * 这里能选中，选区的偏移也跟着错。</p>
-     */
-
-    /**
-     * @param skipSubUnits true = 子单元的文本不归祖先（普通流语义）；
-     *                     false = 连子单元的文本一起收（flex/grid 的 innerText 回退语义）
-     */
-    private static void flattenRaw(Element unit, Element current, StringBuilder raw, boolean skipSubUnits) {
-        if ("MODEL".equals(current.tagName)) return;
-        boolean contributed = false;
-        // 索引循环：选区文本扁平化逐帧递归走整棵子树，for-each 迭代器分配
-        // JFR 归因约 10MB。
-        List<Node> childNodes = current.getRenderChildNodes();
-        for (int i = 0; i < childNodes.size(); i++) {
-            Node child = childNodes.get(i);
-            if (child instanceof TextNode textNode) {
-                String content = textNode.getTextContent();
-                if (content != null && !content.isEmpty()) contributed = true;
-                raw.append(content);
-                continue;
-            }
-            if (!(child instanceof Element childElement)) continue;
-            if (childElement instanceof AbstractText) continue;
-            if (isLineBreak(childElement)) {
-                // <br> 作为硬换行：占位符不被空白折叠吞掉，归一化后还原为 \n
-                raw.append(BR_SENTINEL);
-                contributed = true;
-                continue;
-            }
-            if (isAtomicObject(childElement)) {
-                // img/hr 作为原子对象：占据一个原子单位（还原为 U+FFFC）
-                raw.append(OBJECT_SENTINEL);
-                contributed = true;
-                continue;
-            }
-            boolean collect = skipSubUnits
-                    ? collectsIntoAncestorText(childElement)
-                    : Interaction.isUserSelectable(childElement);
-            if (!collect) continue;
+        void collect(Element element, boolean skipUnits) {
+            if ("MODEL".equals(element.tagName)) return;
             int before = raw.length();
-            flattenRaw(unit, childElement, raw, skipSubUnits);
-            if (raw.length() != before) contributed = true;
+            String whiteSpace = Text.getWhiteSpace(element);
+            for (Node child : element.getRenderChildNodes()) {
+                int start = raw.length();
+                if (child instanceof TextNode node) {
+                    append(node.getTextContent(), whiteSpace);
+                } else if (child instanceof Element nested && !(nested instanceof AbstractText)
+                        && Interaction.isUserSelectable(nested)) {
+                    if (isLineBreak(nested)) appendBreak();
+                    else if (isAtomicObject(nested)) append("\uFFFC", "pre");
+                    else if (!skipUnits || !isSelectionUnit(nested)) collect(nested, skipUnits);
+                }
+                if (raw.length() > start) sources.put(child, new Source(start, raw.length()));
+            }
+            if (raw.length() == before && element.innerText != null) append(element.innerText, whiteSpace);
         }
-        // 子节点没有文本时回退到 innerText（与 Text.of 的解析一致）
-        if (!contributed && current.innerText != null && !current.innerText.isEmpty()) {
-            raw.append(current.innerText);
+
+        // Flex/Grid 的直接文本按单个项目折叠空白，邻接项目之间不合并。
+        void directText(Element unit) {
+            String whiteSpace = Text.getWhiteSpace(unit);
+            for (Node child : unit.getRenderChildNodes()) {
+                if (!(child instanceof TextNode node)) continue;
+                String value = node.getTextContent();
+                int start = raw.length();
+                if (value.isBlank()) {
+                    raw.append(value);
+                    continue;
+                }
+                pendingSpace = -1;
+                lineStart = true;
+                append(value, whiteSpace);
+                sources.put(node, new Source(start, raw.length()));
+            }
+            if (normalized.isEmpty() && unit.innerText != null && !unit.innerText.isBlank()) {
+                raw.setLength(0);
+                append(unit.innerText, whiteSpace);
+            } else if (normalized.isEmpty() && hasUserSelectNoneDescendant(unit)) {
+                raw.setLength(0);
+                collect(unit, false);
+            }
+        }
+
+        private boolean hasUserSelectNoneDescendant(Element element) {
+            for (Element child : element.getChildren()) {
+                if ("none".equals(Interaction.getUserSelect(child))) return true;
+                if (hasUserSelectNoneDescendant(child)) return true;
+            }
+            return false;
+        }
+
+        private void appendBreak() {
+            int offset = raw.length();
+            raw.append('\n');
+            if (pendingSpace >= 0) {
+                emit(' ', pendingSpace, offset);
+                pendingSpace = -1;
+            }
+            emit('\n', offset, offset + 1);
+            lineStart = false;
+        }
+
+        void append(String value, String whiteSpace) {
+            boolean preserveSpaces = preservesSpaces(whiteSpace);
+            boolean preserveBreaks = preserveSpaces || "pre-line".equals(whiteSpace);
+            int base = raw.length();
+            raw.append(value);
+            for (int i = 0; i < value.length(); i++) {
+                int start = base + i;
+                char c = value.charAt(i);
+                if (c == '\r') {
+                    if (i + 1 < value.length() && value.charAt(i + 1) == '\n') i++;
+                    c = '\n';
+                }
+                if (preserveBreaks && c == '\n') {
+                    pendingSpace = -1;
+                    emit('\n', start, base + i + 1);
+                    lineStart = true;
+                    continue;
+                }
+                if (!preserveSpaces && (c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f')) {
+                    if (!lineStart && pendingSpace < 0) pendingSpace = start;
+                    continue;
+                }
+                if (pendingSpace >= 0) emit(' ', pendingSpace, start);
+                pendingSpace = -1;
+                emit(c, start, base + i + 1);
+                lineStart = false;
+            }
+        }
+
+        private void emit(char c, int start, int end) {
+            int index = normalized.length();
+            if (index == starts.length) {
+                starts = Arrays.copyOf(starts, index * 2);
+                ends = Arrays.copyOf(ends, index * 2);
+            }
+            starts[index] = start;
+            ends[index] = end;
+            normalized.append(c);
+        }
+
+        RawText build(Element unit) {
+            if (raw.isEmpty()) return null;
+            sources.put(unit, new Source(0, raw.length()));
+            int length = normalized.length();
+            return new RawText(raw.toString(), normalized.toString(), Arrays.copyOf(starts, length),
+                    Arrays.copyOf(ends, length), sources);
         }
     }
 
-    private static boolean findRawPrefix(Element unit, Element current, Node target, StringBuilder raw) {
-        for (Node child : current.getRenderChildNodes()) {
-            if (child == target) return true;
-            if (child instanceof TextNode textNode) {
-                raw.append(textNode.getTextContent());
-                continue;
-            }
-            if (!(child instanceof Element childElement)) continue;
-            if (childElement instanceof AbstractText) continue;
-            if (isLineBreak(childElement)) {
-                if (child == target) return true;
-                raw.append(BR_SENTINEL);
-                continue;
-            }
-            if (isAtomicObject(childElement)) {
-                if (child == target) return true;
-                raw.append(OBJECT_SENTINEL);
-                continue;
-            }
-            if (!collectsIntoAncestorText(childElement)) continue;
-            if (findRawPrefix(unit, childElement, target, raw)) return true;
-        }
-        return false;
-    }
-
-    private static int baseOffsetInFlexDirectText(Element unit, Node target) {
-        int base = 0;
-        boolean anyNonBlankTextNode = false;
-        for (Node child : unit.getRenderChildNodes()) {
-            if (!(child instanceof TextNode textNode)) continue;
-            if (child == target) return base;
-            String normalized = Text.normalizeWhiteSpaceContent(textNode.getTextContent(), Text.getWhiteSpace(unit));
-            if (normalized == null || normalized.isBlank()) continue;
-            anyNonBlankTextNode = true;
-            base += normalized.length();
-        }
-        // 目标不是直接文本节点：innerText 回退片段位于全部文本节点之后
-        if (!anyNonBlankTextNode && unit.innerText != null && !unit.innerText.isBlank()) {
-            String normalized = Text.normalizeWhiteSpaceContent(unit.innerText, Text.getWhiteSpace(unit));
-            if (normalized != null && !normalized.isBlank()) {
-                base += normalized.length();
-            }
-        }
-        return base;
-    }
-
-    private static RawText normalizeWithSpans(Element unit, String raw) {
-        String whiteSpace = Text.getWhiteSpace(unit);
-        StringBuilder normalized = new StringBuilder(raw.length());
-        ArrayList<int[]> spans = new ArrayList<>();
-        ArrayList<int[]> skipped = new ArrayList<>();
-        String value = whiteSpace == null ? "normal" : whiteSpace;
-        switch (value) {
-            case "pre", "pre-wrap", "break-spaces" -> normalizePre(raw, normalized, spans);
-            case "pre-line" -> normalizePreLine(raw, normalized, spans, skipped);
-            default -> normalizeSingleLine(raw, normalized, spans, skipped);
-        }
-        return new RawText(raw, normalized.toString(), startsOf(spans), endsOf(spans), skipped.toArray(new int[0][]));
-    }
-
-    /**
-     * flex/grid：逐文本节点归一化（与 flexTextFragments 一致，空白节点被跳过），raw 仍保留全部逐字内容。
-     */
-    private static RawText buildFlexRawText(Element unit) {
-        String whiteSpace = Text.getWhiteSpace(unit);
-        StringBuilder raw = new StringBuilder();
-        StringBuilder normalized = new StringBuilder();
-        ArrayList<int[]> spans = new ArrayList<>();
-        ArrayList<int[]> skipped = new ArrayList<>();
-        boolean anyNonBlank = false;
-        for (Node child : unit.getRenderChildNodes()) {
-            if (!(child instanceof TextNode textNode)) continue;
-            String content = textNode.getTextContent();
-            if (content == null || content.isEmpty()) continue;
-            String fragment = Text.normalizeWhiteSpaceContent(content, whiteSpace);
-            if (fragment == null || fragment.isBlank()) {
-                int base = raw.length();
-                raw.append(content);
-                skipped.add(new int[]{base, base + content.length()});
-                continue;
-            }
-            anyNonBlank = true;
-            appendFragment(raw, normalized, spans, content, whiteSpace);
-        }
-        if (!anyNonBlank && unit.innerText != null && !unit.innerText.isBlank()) {
-            String content = unit.innerText;
-            String fragment = Text.normalizeWhiteSpaceContent(content, whiteSpace);
-            if (fragment != null && !fragment.isBlank()) {
-                appendFragment(raw, normalized, spans, content, whiteSpace);
-            }
-        }
-        if (normalized.length() == 0) return null;
-        return new RawText(raw.toString(), normalized.toString(), startsOf(spans), endsOf(spans), skipped.toArray(new int[0][]));
-    }
-
-    private static void appendFragment(StringBuilder raw, StringBuilder normalized, ArrayList<int[]> spans,
-                                       String content, String whiteSpace) {
-        int base = raw.length();
-        raw.append(content);
-        StringBuilder fragmentNormalized = new StringBuilder();
-        ArrayList<int[]> fragmentSpans = new ArrayList<>();
-        String value = whiteSpace == null ? "normal" : whiteSpace;
-        switch (value) {
-            case "pre", "pre-wrap", "break-spaces" -> normalizePre(content, fragmentNormalized, fragmentSpans);
-            case "pre-line" -> {
-                ArrayList<int[]> fragmentSkipped = new ArrayList<>();
-                normalizePreLine(content, fragmentNormalized, fragmentSpans, fragmentSkipped);
-            }
-            default -> {
-                ArrayList<int[]> fragmentSkipped = new ArrayList<>();
-                normalizeSingleLine(content, fragmentNormalized, fragmentSpans, fragmentSkipped);
-            }
-        }
-        for (int i = 0; i < fragmentSpans.size(); i++) {
-            int[] span = fragmentSpans.get(i);
-            normalized.append(fragmentNormalized.charAt(i));
-            spans.add(new int[]{base + span[0], base + span[1]});
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // 原始文本 ↔ 归一化文本的逐字符映射（与 Text.normalizeWhiteSpaceContent 语义一致）
-    // ------------------------------------------------------------------
-
-    private static void normalizePre(String raw, StringBuilder normalized, ArrayList<int[]> spans) {
-        for (int i = 0; i < raw.length(); i++) {
-            char c = raw.charAt(i);
-            if (c == '\r') {
-                int spanEnd = i + 1;
-                if (i + 1 < raw.length() && raw.charAt(i + 1) == '\n') spanEnd = i + 2;
-                emit(normalized, spans, '\n', i, spanEnd);
-                if (spanEnd == i + 2) i++;
-            } else {
-                emit(normalized, spans, c, i, i + 1);
-            }
-        }
-    }
-
-    private static void normalizeSingleLine(String raw, StringBuilder normalized, ArrayList<int[]> spans, ArrayList<int[]> skipped) {
-        boolean pendingSpace = false;
-        boolean emitted = false;
-        int pendingStart = -1;
-        for (int i = 0; i < raw.length(); i++) {
-            char c = raw.charAt(i);
-            if (c == '\r') {
-                if (!pendingSpace) pendingStart = i;
-                if (i + 1 < raw.length() && raw.charAt(i + 1) == '\n') i++;
-                pendingSpace = true;
-                continue;
-            }
-            if (c == '\n' || isCollapsibleSpace(c)) {
-                if (!pendingSpace) pendingStart = i;
-                pendingSpace = true;
-                continue;
-            }
-            if (pendingSpace && emitted) {
-                emit(normalized, spans, ' ', pendingStart, i);
-            } else if (pendingSpace) {
-                // 行首空白被折叠丢弃：记录区间供选区边界扩展
-                skipped.add(new int[]{pendingStart, i});
-            }
-            emit(normalized, spans, c, i, i + 1);
-            pendingSpace = false;
-            emitted = true;
-        }
-        if (pendingSpace) {
-            // 行尾空白被折叠丢弃
-            skipped.add(new int[]{pendingStart, raw.length()});
-        }
-    }
-
-    private static void normalizePreLine(String raw, StringBuilder normalized, ArrayList<int[]> spans, ArrayList<int[]> skipped) {
-        int lineStart = 0;
-        for (int i = 0; i <= raw.length(); i++) {
-            boolean end = i >= raw.length();
-            char c = end ? '\n' : raw.charAt(i);
-            if (c == '\r') {
-                int spanEnd = i + 1;
-                if (i + 1 < raw.length() && raw.charAt(i + 1) == '\n') spanEnd = i + 2;
-                appendCollapsedLine(raw, lineStart, i, normalized, spans, skipped);
-                if (!end) emit(normalized, spans, '\n', i, spanEnd);
-                lineStart = spanEnd;
-                i = spanEnd - 1;
-                continue;
-            }
-            if (c == '\n') {
-                appendCollapsedLine(raw, lineStart, i, normalized, spans, skipped);
-                if (!end) emit(normalized, spans, '\n', i, i + 1);
-                lineStart = i + 1;
-                continue;
-            }
-        }
-    }
-
-    private static void appendCollapsedLine(String raw, int lineStart, int lineEnd, StringBuilder normalized,
-                                            ArrayList<int[]> spans, ArrayList<int[]> skipped) {
-        boolean pendingSpace = false;
-        boolean emitted = false;
-        int pendingStart = -1;
-        for (int i = lineStart; i < lineEnd; i++) {
-            char c = raw.charAt(i);
-            if (isCollapsibleSpace(c)) {
-                if (!pendingSpace) pendingStart = i;
-                pendingSpace = true;
-                continue;
-            }
-            if (pendingSpace && emitted) {
-                emit(normalized, spans, ' ', pendingStart, i);
-            } else if (pendingSpace) {
-                skipped.add(new int[]{pendingStart, i});
-            }
-            emit(normalized, spans, c, i, i + 1);
-            pendingSpace = false;
-            emitted = true;
-        }
-        if (pendingSpace) {
-            skipped.add(new int[]{pendingStart, lineEnd});
-        }
-    }
-
-    private static void emit(StringBuilder normalized, ArrayList<int[]> spans, char c, int rawStart, int rawEnd) {
-        normalized.append(c);
-        spans.add(new int[]{rawStart, rawEnd});
-    }
-
-    private static int[] startsOf(ArrayList<int[]> spans) {
-        int[] result = new int[spans.size()];
-        for (int i = 0; i < spans.size(); i++) result[i] = spans.get(i)[0];
-        return result;
-    }
-
-    private static int[] endsOf(ArrayList<int[]> spans) {
-        int[] result = new int[spans.size()];
-        for (int i = 0; i < spans.size(); i++) result[i] = spans.get(i)[1];
-        return result;
-    }
-
-    private static boolean isCollapsibleSpace(char c) {
-        return c == ' ' || c == '\t' || c == '\u000B' || c == '\f';
-    }
-
-    /**
-     * 命中元素解析出的文档选择位置：单元 + 单元扁平文本内的偏移。
-     */
     public record UnitOffset(Element unit, int offset) {
     }
 
-    /**
-     * 元素视图上下文：所属单元、元素文本在单元扁平文本中的基偏移、元素自身的可选文本。
-     */
     public record UnitContext(Element unit, int baseOffset, String text) {
     }
 
-    /**
-     * 单元原始文本视图：raw 保留逐字内容，normalized 为扁平化归一化串；rawStart/rawEnd 给出每个归一化字符对应的原始区间。
-     */
-    public record RawText(String raw, String normalized, int[] rawStart, int[] rawEnd, int[][] skippedRuns) {
-        /**
-         * 归一化区间 [nStart, nEnd) 对应的原始子串；越界钳制，空区间返回空串，BR 占位符还原为 \n。
-         */
+    public record RawText(String raw, String normalized, int[] rawStart, int[] rawEnd,
+                          IdentityHashMap<Node, Source> sources) {
+        private int index(int rawOffset) {
+            int hit = Arrays.binarySearch(rawStart, rawOffset);
+            return hit >= 0 ? hit : -hit - 1;
+        }
+
         public String rawRangeForNormalizedRange(int nStart, int nEnd) {
-            if (raw == null || normalized == null || rawStart == null || rawEnd == null) return "";
-            if (normalized.isEmpty() || raw.isEmpty()) return "";
-            int length = normalized.length();
-            int start = Math.max(0, Math.min(nStart, length));
-            int end = Math.max(start, Math.min(nEnd, length));
+            int start = Math.max(0, nStart);
+            int end = Math.min(normalized.length(), nEnd);
             if (start >= end) return "";
-            int rawStartIndex = rawStart[start];
-            int rawEndIndex = rawEnd[end - 1];
-            if (start == 0) rawStartIndex = extendLeft(rawStartIndex);
-            if (end == length) rawEndIndex = extendRight(rawEndIndex);
-            String substring = raw.substring(rawStartIndex, rawEndIndex);
-            if (substring.indexOf(BR_SENTINEL) >= 0) {
-                substring = substring.replace(BR_SENTINEL, '\n');
-            }
-            if (substring.indexOf(OBJECT_SENTINEL) >= 0) {
-                substring = substring.replace(OBJECT_SENTINEL, '\uFFFC');
-            }
-            return substring;
+            // 整体复制时保留折叠掉的首尾空白。
+            return raw.substring(start == 0 ? 0 : rawStart[start],
+                    end == normalized.length() ? raw.length() : rawEnd[end - 1]);
+        }
+    }
+
+    private static final class Source {
+        final int start;
+        final int end;
+        String painted;
+        int base;
+        int length;
+        int[] stops;
+
+        Source(int start, int end) {
+            this.start = start;
+            this.end = end;
         }
 
-        /**
-         * 选区起点在归一化串首时，把被折叠丢弃的行首空白一并纳入（与浏览器复制行为一致）。
-         */
-        private int extendLeft(int index) {
-            if (skippedRuns == null) return index;
-            boolean changed;
-            do {
-                changed = false;
-                for (int[] run : skippedRuns) {
-                    if (run[1] == index && run[0] != run[1]) {
-                        index = run[0];
-                        changed = true;
-                    }
-                }
-            } while (changed);
-            return index;
+        // AL 给出的起止位置属于整个源节点变换后的文本，同节点的多行复用一份映射。
+        void bind(RawText raw, TextFlowGeometry.Fragment fragment) {
+            String display = fragment.text().content;
+            if (display == painted) return;
+            painted = display;
+            base = raw.index(start);
+            int limit = raw.index(end);
+            // 片段开头的空白可能与前一节点合并，或在行首被裁掉。
+            if (base > 0 && display.startsWith(" ") && raw.rawEnd[base - 1] > start) base--;
+            if (base < limit && raw.normalized.charAt(base) == ' ' && !display.startsWith(" ")) base++;
+            if (base < limit && raw.normalized.charAt(limit - 1) == ' ' && !display.endsWith(" ")) limit--;
+            length = limit - base;
+            stops = length == display.length() ? null
+                    : transformedStops(raw.normalized.substring(base, limit), display, fragment.owner());
+        }
+    }
+
+    /** 大小写变换改变长度时（例如 ß → SS），记录每个原文字符在显示文本中的边界。 */
+    private static int[] transformedStops(String source, String display, Element owner) {
+        int[] stops = new int[source.length() + 1];
+        int offset = 0;
+        boolean capitalize = "capitalize".equalsIgnoreCase(owner.getComputedStyle().textTransform);
+        boolean wordStart = true;
+        for (int i = 0; i < source.length();) {
+            int cp = source.codePointAt(i);
+            int next = i + Character.charCount(cp);
+            if (cp != ' ' && cp != '\t') {
+                while (offset < display.length() && display.charAt(offset) == ' ') offset++;
+            }
+            stops[i] = offset;
+            if (next == i + 2) stops[i + 1] = offset + 1;
+            int count = cp < 128 || capitalize && !wordStart ? next - i
+                    : TextTransform.apply(source.substring(i, next), owner).length();
+            offset = Math.min(display.length(), offset + count);
+            if (Character.isLetterOrDigit(cp)) wordStart = false;
+            else if (Character.isWhitespace(cp)) wordStart = true;
+            i = next;
+        }
+        stops[source.length()] = offset;
+        return stops;
+    }
+
+    public static FragmentOffsets fragmentOffsets(Element unit, TextFlowGeometry.Fragment fragment) {
+        RawText raw = rawTextOf(unit);
+        if (raw == null) return null;
+        Source source = raw.sources.get(fragment.source());
+        if (source == null) return null;
+        if (fragment.atomic()) {
+            if (!isAtomicObject(fragment.owner())) return null;
+            return new FragmentOffsets(fragment, raw.index(source.start), 1, null);
+        }
+        if (fragment.text() == null) return null;
+        source.bind(raw, fragment);
+        return new FragmentOffsets(fragment, source.base, source.length, source.stops);
+    }
+
+    public static int[] fragmentRange(Element unit, TextFlowGeometry.Fragment fragment, int[] selection) {
+        if (selection == null) return null;
+        FragmentOffsets offsets = fragmentOffsets(unit, fragment);
+        if (offsets == null) return null;
+        int lo = offsets.local(selection[0]);
+        int hi = offsets.local(selection[1]);
+        return lo < hi ? new int[]{lo, hi} : null;
+    }
+
+    /** 单个片段的局部位置和整个选择单元之间的双向映射，原子对象占一个位置。 */
+    public record FragmentOffsets(TextFlowGeometry.Fragment fragment, int base, int length, int[] stops) {
+        public int start() {
+            return fragment.atomic() ? base : normalized(fragment.start(), false);
         }
 
-        /**
-         * 选区终点在归一化串尾时，把被折叠丢弃的行尾空白一并纳入。
-         */
-        private int extendRight(int index) {
-            if (skippedRuns == null) return index;
-            boolean changed;
-            do {
-                changed = false;
-                for (int[] run : skippedRuns) {
-                    if (run[0] == index && run[0] != run[1]) {
-                        index = run[1];
-                        changed = true;
-                    }
-                }
-            } while (changed);
-            return index;
+        public int end() {
+            // 省略号和行数限制只裁剪高亮和鼠标命中，键盘仍可到达原行末尾。
+            return fragment.atomic() ? base + 1 : normalized(fragment.paintedEnd(), true);
+        }
+
+        private int normalized(int painted, boolean roundUp) {
+            if (stops == null) return base + Math.min(length, painted);
+            int index = Arrays.binarySearch(stops, painted);
+            if (index >= 0) return base + index;
+            int next = -index - 1;
+            return base + Math.max(0, Math.min(length, roundUp ? next : next - 1));
+        }
+
+        private int local(int offset) {
+            int index = Math.max(0, Math.min(length, offset - base));
+            if (fragment.atomic()) return index;
+            int painted = stops == null ? index : stops[index];
+            return Math.max(0, Math.min(fragment.paintedEnd(), painted) - fragment.start());
+        }
+
+        public double xAt(int offset) {
+            if (fragment.atomic()) return offset <= base ? 0 : fragment.width();
+            return fragment.advances().xAt(local(offset));
+        }
+
+        public int offsetAt(double x) {
+            if (fragment.atomic()) return x <= fragment.width() / 2 ? base : base + 1;
+            int painted = Math.min(fragment.paintedEnd(), fragment.start() + fragment.advances().offsetAt(x));
+            int left = normalized(painted, false);
+            if (stops == null) return left;
+            int right = normalized(painted, true);
+            return x - xAt(left) <= xAt(right) - x ? left : right;
         }
     }
 }

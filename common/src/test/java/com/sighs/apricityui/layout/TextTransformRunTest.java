@@ -23,9 +23,9 @@ class TextTransformRunTest {
     @Test
     void normalFlowTransformsRenderedRunsWithoutChangingDom() {
         Element element = element("text-transform:uppercase;", "Token .button");
-        var run = NormalFlow.computeTextRuns(element).get(0);
+        var run = TextFlowGeometry.of(element).lines().get(0).fragments().get(0);
         assertEquals("TOKEN .BUTTON", run.text().content);
-        assertEquals("TOKEN .BUTTON", String.join("", run.lines()));
+        assertEquals("TOKEN .BUTTON", run.content());
         assertEquals("Token .button", element.getTextContent());
     }
 
@@ -33,7 +33,7 @@ class TextTransformRunTest {
     void normalFlowPreservesShadowsOnNativeAndCustomFontRuns() {
         for (String fontStyle : new String[]{"", "font-family: sans-serif;"}) {
             Element element = element(fontStyle + "text-shadow:4px 2px 3px red, 8px 4px blue;", "Hello");
-            var run = NormalFlow.computeTextRuns(element).get(0);
+            var run = TextFlowGeometry.of(element).lines().get(0).fragments().get(0);
             assertEquals("Hello", run.text().content);
             assertEquals(2, run.text().shadows.size());
             assertEquals(3d, run.text().shadows.get(0).blurRadius());
@@ -45,9 +45,9 @@ class TextTransformRunTest {
     @Test
     void flexAnonymousItemTransformsBeforeMeasurement() {
         Element element = element("display:flex;text-transform:uppercase;", "button primary");
-        var run = Layout.computeDirectTextLayouts(element).get(0);
+        var run = TextFlowGeometry.of(element).lines().get(0).fragments().get(0);
         assertEquals("BUTTON PRIMARY", run.text().content);
-        assertEquals("BUTTON PRIMARY", String.join("", run.lines()));
+        assertEquals("BUTTON PRIMARY", run.content());
         assertEquals("button primary", element.getTextContent());
     }
 
@@ -58,7 +58,7 @@ class TextTransformRunTest {
         Element child = element.document.createElement("span");
         child.setTextContent("istanbul");
         element.appendChild(child);
-        var runs = NormalFlow.computeTextRuns(element);
+        var runs = TextFlowGeometry.of(element).lines().get(0).fragments();
         assertEquals("İSTANBUL", runs.get(0).text().content);
     }
 
@@ -66,7 +66,7 @@ class TextTransformRunTest {
     void selectableLeafPaintPreservesTransformOnCachedCopies() {
         Element element = element("text-transform:uppercase;", "Token");
         var layout = TextFlowGeometry.of(element);
-        assertEquals("TOKEN", layout.leaf().get(0).content());
+        assertEquals("TOKEN", layout.lines().get(0).fragments().get(0).content());
         Assertions.assertSame(layout, TextFlowGeometry.of(element));
         assertEquals("Token", element.getTextContent());
     }
@@ -79,14 +79,14 @@ class TextTransformRunTest {
         element.setAttribute("style", "width:500px;text-transform:uppercase;");
         element.document.commitRenderState();
         assertEquals("TOKEN", Text.of(element).content);
-        assertEquals("TOKEN", NormalFlow.computeTextRuns(element).get(0).text().content);
+        assertEquals("TOKEN", TextFlowGeometry.of(element).lines().get(0).fragments().get(0).text().content);
     }
 
     @Test
     void lowercaseAndCapitalizeApplyToAnonymousItems() {
         Element lower = element("display:flex;text-transform:lowercase;", "BUTTON");
-        assertEquals("button", Layout.computeDirectTextLayouts(lower).get(0).text().content);
+        assertEquals("button", TextFlowGeometry.of(lower).lines().get(0).fragments().get(0).text().content);
         Element capital = element("text-transform:capitalize;", "hello world");
-        assertEquals("Hello World", NormalFlow.computeTextRuns(capital).get(0).text().content);
+        assertEquals("Hello World", TextFlowGeometry.of(capital).lines().get(0).fragments().get(0).text().content);
     }
 }

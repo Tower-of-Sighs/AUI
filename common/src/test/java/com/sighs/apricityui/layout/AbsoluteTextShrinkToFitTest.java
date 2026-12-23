@@ -27,7 +27,7 @@ class AbsoluteTextShrinkToFitTest {
         double glyph = Text.measureLine(Text.of(tooltip), "默");
         assertEquals(glyph + 20, Size.of(tooltip).width(), 0.1);
         assertTrue(Size.of(tooltip).height() >= 140);
-        assertEquals(7, tooltip.resolveRenderedLines(Text.of(tooltip), glyph, 200).size());
+        assertEquals(7, TextFlowGeometry.of(tooltip).lines().size());
     }
 
     @Test
@@ -41,7 +41,7 @@ class AbsoluteTextShrinkToFitTest {
         Element tooltip = tooltip("默认朝上的气泡", "min-width:200px;");
         assertTrue(Size.of(tooltip).width() >= 200);
         assertEquals(36, Size.of(tooltip).height(), 0.1);
-        assertEquals(1, tooltip.resolveRenderedLines(Text.of(tooltip), 200, 200).size());
+        assertEquals(1, TextFlowGeometry.of(tooltip).lines().size());
     }
 
     @Test

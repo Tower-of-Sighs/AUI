@@ -95,7 +95,9 @@ class TableLayoutTest {
         var lines = Text.wrap(a);
         assertTrue(lines.lines().size() > 1);
         assertEquals(lines.height(20) + 10, Size.naturalAtContentWidth(a, Size.of(a).width() - 10).height(), .01);
-        assertEquals(0, NormalFlow.computeTextRuns(a).get(0).y(), .01);
+        var geometry = TextFlowGeometry.of(a).lines();
+        assertEquals(lines.lines().size(), geometry.size());
+        assertEquals(0, geometry.get(0).fragments().get(0).y(), .01);
     }
 
     @Test void inlineContentAndImagesParticipateInMeasurement() {

@@ -214,7 +214,7 @@ class LayoutLifecycleTest {
         document.hitTest(new Position(0, 0));
         assertTrue(frame(document), "initial text geometry");
         TextFlowGeometry flow = TextFlowGeometry.of(text);
-        var line = flow.leaf().get(0);
+        var line = flow.lines().get(0).fragments().get(0);
         Position origin = text.getLayout().getCommittedRectIfValid().getContentPosition();
         Position start = new Position(origin.x + line.x() + 0.1, origin.y + line.y() + 3);
         Position end = new Position(origin.x + line.x() + line.advances().xAt(7), start.y);

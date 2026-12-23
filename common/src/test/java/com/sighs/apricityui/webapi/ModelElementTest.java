@@ -32,7 +32,7 @@ class ModelElementTest {
         assertEquals(20, model.getModelSpec().yaw());
         assertTrue(Layout.isReplacedElement(model));
         assertTrue(model.getRenderChildNodes().isEmpty());
-        assertEquals("", SelectionUnits.computeFlattenedSelectableText(model));
+        assertEquals("", SelectionUnits.flattenedSelectableText(model));
         model.setInnerText("minecraft:creeper");
         assertEquals("minecraft:creeper", model.getInnerText());
         assertEquals("minecraft:creeper", model.getModelSpec().source());

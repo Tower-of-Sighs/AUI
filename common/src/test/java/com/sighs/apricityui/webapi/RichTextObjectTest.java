@@ -1,6 +1,7 @@
 package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.behavior.SelectionUnits;
+import com.sighs.apricityui.behavior.TextSelection;
 import com.sighs.apricityui.behavior.richtext.RichTextEditing;
 import com.sighs.apricityui.behavior.richtext.RichTextNavigation;
 import com.sighs.apricityui.behavior.richtext.RichTextRange;
@@ -251,6 +252,24 @@ class RichTextObjectTest {
     // ------------------------------------------------------------------
     // 光标几何
     // ------------------------------------------------------------------
+
+    @Test
+    void atomicFragmentHandlesClickAndSelectionAtTheSamePositionAsTheCaret() {
+        Document document = document();
+        RichText rich = parsed(document);
+        document.tickFrame();
+        var line = RichTextNavigation.linesOf(rich).get(0);
+        var segment = line.segments().stream().filter(item -> item.offsets().fragment().atomic())
+                .findFirst().orElseThrow();
+        var fragment = segment.offsets().fragment();
+        double centerX = segment.x0() + fragment.width() / 2;
+        double centerY = line.y0() + line.lineHeight() / 2;
+        assertEquals(image(rich), TextSelection.atomicObjectAt(rich, centerX, centerY));
+        assertEquals(image(rich), TextSelection.atomicObjectAt(image(rich), centerX, centerY));
+        assertNotNull(SelectionUnits.fragmentRange(rich, fragment, new int[]{1, 2}));
+        assertEquals(1, line.offsetForX(centerX - 1));
+        assertEquals(2, line.offsetForX(centerX + 1));
+    }
 
     @Test
     void caretPositionSpansObjectWidth() {

@@ -124,19 +124,19 @@ class LayoutHotspotOptimizationTest {
 
         MeasurementScope.begin();
         try {
-            cached = input.bridge.tree.textRuns(input.id);
-            assertSame(cached, input.bridge.tree.textRuns(input.id));
+            cached = input.bridge.tree.getInlineLayout(input.id);
+            assertSame(cached, input.bridge.tree.getInlineLayout(input.id));
         } finally {
             MeasurementScope.end();
         }
 
         MeasurementScope.begin();
         try {
-            assertSame(cached, input.bridge.tree.textRuns(input.id));
+            assertSame(cached, input.bridge.tree.getInlineLayout(input.id));
             textElement.setAttribute("style", "color: #ffffff;");
-            assertSame(cached, input.bridge.tree.textRuns(input.id), "a tint change does not change text geometry");
+            assertSame(cached, input.bridge.tree.getInlineLayout(input.id), "a tint change does not change text geometry");
             textElement.setAttribute("style", "color: #ffffff; font-size: 24px;");
-            assertNotSame(cached, input.bridge.tree.textRuns(input.id));
+            assertNotSame(cached, input.bridge.tree.getInlineLayout(input.id));
         } finally {
             MeasurementScope.end();
         }
@@ -158,7 +158,7 @@ class LayoutHotspotOptimizationTest {
             parent.getComputedStyle();
             child.getComputedStyle();
             var input = AuiLayoutBridge.input(parent);
-            var cached = input.bridge.tree.textRuns(input.id);
+            var cached = input.bridge.tree.getInlineLayout(input.id);
             long dependency = parent.getLayout().textDependency();
 
             Style animated = parent.getComputedStyle().clone();
@@ -168,7 +168,7 @@ class LayoutHotspotOptimizationTest {
 
             assertEquals(0xFFFFFFFF, Text.getFontColor(child));
             assertEquals(dependency, parent.getLayout().textDependency());
-            assertSame(cached, input.bridge.tree.textRuns(input.id));
+            assertSame(cached, input.bridge.tree.getInlineLayout(input.id));
         } finally {
             MeasurementScope.end();
             StyleFrameCache.end();

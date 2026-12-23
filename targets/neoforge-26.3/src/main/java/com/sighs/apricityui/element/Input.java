@@ -8,7 +8,6 @@ import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.registry.annotation.ElementRegister;
 import com.sighs.apricityui.render.Base;
-import com.sighs.apricityui.render.FontDrawer;
 import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.render.Rect;
@@ -433,26 +432,15 @@ public class Input extends AbstractText {
             drawColorInput(poseStack, rectRenderer);
             return;
         }
-        if (mode == Mode.BUTTON) {
-            drawButtonInput(poseStack, rectRenderer);
-            return;
-        }
-        if (mode == Mode.NUMBER) {
-            drawNumberInput(poseStack, rectRenderer);
-            return;
-        }
-        drawTextInput(poseStack, rectRenderer);
+        drawControlText(poseStack, rectRenderer, mode != Mode.BUTTON);
+        if (mode == Mode.NUMBER) drawNumberSpinner(poseStack, rectRenderer);
     }
 
-    private void drawButtonInput(PoseStack poseStack, Rect rectRenderer) {
+    @Override
+    protected String getRenderText() {
+        if (getMode() != Mode.BUTTON) return super.getRenderText();
         String label = value == null || value.isBlank() ? getAttribute("value") : value;
-        if (label == null || label.isBlank()) {
-            label = "button";
-        }
-        Text text = controlTextRun(Text.of(this), label);
-        text.color = new Color(Text.getFontColor(this));
-        Position contentPos = rectRenderer.getContentPosition();
-        FontDrawer.drawFont(poseStack, text, new Position(contentPos.x, singleLineDrawY(rectRenderer, text)));
+        return label == null || label.isBlank() ? "button" : label;
     }
 
     private void drawCheckableInput(PoseStack poseStack, Rect rectRenderer, Mode mode) {
@@ -545,60 +533,7 @@ public class Input extends AbstractText {
         return new float[]{radius, radius, radius, radius};
     }
 
-    private void drawTextInput(PoseStack poseStack, Rect rectRenderer) {
-        var layout = controlTextLayout();
-        String textToShow = layout.content();
-        boolean isPlaceholder = textToShow.isEmpty() && !placeholder.isEmpty();
-        String renderContent = isPlaceholder ? placeholder : textToShow;
-
-        if (renderContent.isEmpty() && !Element.isElementFocusing(this)) return;
-
-        Text text = controlTextRun(Text.of(this), renderContent);
-        text.color = isPlaceholder ? new Color("#888888") : new Color(Text.getFontColor(this));
-
-        Position contentPos = rectRenderer.getContentPosition();
-        float drawX = (float) (contentPos.x + (isPlaceholder ? resolveTextAlignX(renderContent) : layout.align(0)) - scrollLeft);
-        float drawY = (float) singleLineDrawY(rectRenderer, text);
-
-        if (!isPlaceholder) {
-            Base.offsetPaintDepth(poseStack, 0.04f);
-            drawSingleLineSelection(poseStack, rectRenderer, textToShow, drawY, text.lineHeight);
-            Base.offsetPaintDepth(poseStack, 0.10f);
-        }
-        if (!isPlaceholder && hasSelection() && canSelectText()) {
-            int min = Math.max(0, Math.min(selMin(), textToShow.length()));
-            int max = Math.max(0, Math.min(selMax(), textToShow.length()));
-            String before = textToShow.substring(0, min);
-            String selected = textToShow.substring(min, max);
-            String after = textToShow.substring(max);
-
-            float segmentX = drawX;
-            if (!before.isEmpty()) {
-                text.content = before;
-                text.color = new Color(Text.getFontColor(this));
-                FontDrawer.drawFont(poseStack, text, new Position(segmentX, drawY));
-                segmentX = drawX + (float) layout.xAt(0, min);
-            }
-            if (!selected.isEmpty()) {
-                text.content = selected;
-                text.color = new Color("#FFFFFF");
-                FontDrawer.drawFont(poseStack, text, new Position(segmentX, drawY));
-                segmentX = drawX + (float) layout.xAt(0, max);
-            }
-            if (!after.isEmpty()) {
-                text.content = after;
-                text.color = new Color(Text.getFontColor(this));
-                FontDrawer.drawFont(poseStack, text, new Position(segmentX, drawY));
-            }
-        } else {
-            FontDrawer.drawFont(poseStack, text, new Position(drawX, drawY));
-        }
-        Base.offsetPaintDepth(poseStack, DETAIL_DEPTH_OFFSET);
-        drawSingleLineCursor(poseStack, textToShow, drawX, drawY, (float) text.lineHeight);
-    }
-
-    private void drawNumberInput(PoseStack poseStack, Rect rectRenderer) {
-        drawTextInput(poseStack, rectRenderer);
+    private void drawNumberSpinner(PoseStack poseStack, Rect rectRenderer) {
         Base.offsetPaintDepth(poseStack, DETAIL_DEPTH_OFFSET);
 
         Box box = rectRenderer.box;
@@ -879,13 +814,6 @@ public class Input extends AbstractText {
             accent = "#8b5cf6"; // 默认紫（与 audio controls / 资源管理器同款）
         }
         return new Color(accent).getValue();
-    }
-
-    private double singleLineDrawY(Rect rectRenderer, Text text) {
-        if (rectRenderer == null || text == null) return 0.0d;
-        Position contentPos = rectRenderer.getContentPosition();
-        double contentHeight = Math.max(0.0d, rectRenderer.box.innerSize().height());
-        return contentPos.y + (contentHeight - text.lineHeight) / 2.0d;
     }
 
     private enum Mode {

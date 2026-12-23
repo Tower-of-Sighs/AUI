@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 文字选择扁平化（flattenedSelectableText / rawTextOf / paintsTextViaRuns / enumerateUnits）
+ * 文字选择扁平化（flattenedSelectableText / rawTextOf / enumerateUnits）
  * 改为按文档记忆化缓存后的新鲜度回归：缓存必须在任何选择状态变化、文本变更、
  * DOM 结构变化与逐元素样式失效时同步作废，公共行为必须与未缓存时完全一致。
  * <p>

@@ -1,7 +1,8 @@
 package com.sighs.apricityui.element;
 
 import com.sighs.apricityui.layout.AuiLayoutBridge;
-import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
+import com.sighs.apricitylayout.api.content.InlineLayoutResult;
+import com.sighs.apricitylayout.api.content.LineBox;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.ScrollLayout;
@@ -11,6 +12,7 @@ import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.parser.Color;
+import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.event.Event;
@@ -19,7 +21,6 @@ import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.PoseMatrices;
 import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.resource.Font;
-import com.sighs.apricityui.style.*;
 import com.sighs.apricityui.util.TextMetrics;
 
 import java.util.*;
@@ -491,27 +492,17 @@ public abstract class AbstractText extends Element {
         ensureValue();
 
         var layout = controlTextLayout();
-        WrappedText wrapped = layout.wrapped();
-        List<String> lines = wrapped.lines();
-        int[] starts = wrapped.starts();
-        if (lines.isEmpty()) return;
-
         int line = layout.lineAt(cursor, caretAtLineStart);
-        int targetLine = clamp(line + delta, 0, lines.size() - 1);
+        int targetLine = clamp(line + delta, 0, layout.lineCount() - 1);
         if (targetLine == line) return;
 
-        int columnStart = starts[line];
-        int column = clamp(cursor - columnStart, 0, lines.get(line).length());
-        double currentX = layout.align(line) + layout.xAt(line, column);
-
-        int best = layout.advances().get(targetLine).offsetAt(currentX - layout.align(targetLine));
-        applyNavigationMove(starts[targetLine] + best, keepSelection, best == 0);
+        double currentX = layout.caretX(line, cursor);
+        int offset = layout.offsetAt(targetLine, currentX);
+        applyNavigationMove(offset, keepSelection, offset == layout.fragment(targetLine).start());
     }
 
-    private String controlLayoutContent;
-    private long controlLayoutKey;
-    private double controlLayoutWidth;
     private ControlTextLayout controlTextLayout;
+    private ControlTextLayout placeholderLayout;
 
     /** Shared by control painting, caret navigation, hit testing and scroll extent measurement. */
     protected final ControlTextLayout controlTextLayout() {
@@ -519,30 +510,39 @@ public abstract class AbstractText extends Element {
         if ("password".equalsIgnoreCase(getAttribute("type")) && !supportsMultilineInput()) {
             content = "*".repeat(content.length());
         }
-        var layout = getLayout();
-        double width = Box.of(this).innerSize().width();
-        long key = layout.layoutDependency() * 31 + layout.textDependency();
-        key = key * 31 + Font.getMetricsRevision();
-        if (controlTextLayout != null && key == controlLayoutKey && width == controlLayoutWidth
-                && content.equals(controlLayoutContent)) {
-            return controlTextLayout;
+        return controlTextLayout = measureControlText(content, controlTextLayout);
+    }
+
+    /** Placeholder painting must not replace the editable value's layout. */
+    protected final ControlTextLayout placeholderLayout() {
+        return placeholderLayout = measureControlText(placeholder, placeholderLayout);
+    }
+
+    private long controlLayoutKey() {
+        var state = getLayout();
+        return (state.layoutDependency() * 31 + state.textDependency()) * 31 + Font.getMetricsRevision();
+    }
+
+    private ControlTextLayout measureControlText(String content, ControlTextLayout cached) {
+        Size size = Box.of(this).innerSize();
+        if (cached != null && cached.key() == controlLayoutKey() && cached.size().equals(size)
+                && content.equals(cached.content())) {
+            return cached;
         }
         Text text = Text.of(this);
         Text run = content.equals(text.content) ? text : controlTextRun(text, content);
-        WrappedText wrapped = AuiLayoutBridge.glyphs(this, run).wrapAtWidth(width);
-        var advances = new ArrayList<TextFlowGeometry.Advances>(wrapped.lines().size());
-        double[] alignment = new double[wrapped.lines().size()];
-        for (int i = 0; i < wrapped.lines().size(); i++) {
-            String line = wrapped.lines().get(i);
-            double lineWidth = Text.measureLine(text, line);
-            advances.add(TextFlowGeometry.Advances.measure(text, line, lineWidth));
-            alignment[i] = line.isEmpty() || lineWidth > width ? 0 : TextMetrics.computeAlignedX(text, width, lineWidth, i == 0);
+        InlineLayoutResult geometry = AuiLayoutBridge.controlTextLayout(this, run, size);
+        var advances = new ArrayList<TextFlowGeometry.Advances>(geometry.lines().size());
+        double width = 0;
+        for (LineBox line : geometry.lines()) {
+            var fragment = line.fragments().get(0);
+            advances.add(TextFlowGeometry.Advances.measure(run, fragment.content(), fragment.bounds().width()));
+            width = Math.max(width, fragment.bounds().width());
         }
-        controlLayoutContent = content;
-        controlLayoutWidth = width;
-        controlLayoutKey = layout.layoutDependency() * 31 + layout.textDependency();
-        controlLayoutKey = controlLayoutKey * 31 + Font.getMetricsRevision();
-        return controlTextLayout = new ControlTextLayout(content, wrapped, List.copyOf(advances), alignment);
+        var lines = geometry.lines();
+        double height = lines.get(lines.size() - 1).bounds().bottom() - lines.get(0).bounds().y();
+        return new ControlTextLayout(content, geometry, List.copyOf(advances), new Size(width, height),
+                size, controlLayoutKey());
     }
 
     /** A paint fragment or masked value must never replace the cached layout input. */
@@ -553,21 +553,31 @@ public abstract class AbstractText extends Element {
     }
 
     /** Selection, glyphs and caret use the same measured line origins and advances. */
-    protected final void drawMultilineText(PoseStack poseStack, Rect rect, boolean showCaret) {
-        var layout = controlTextLayout();
-        var wrapped = layout.wrapped();
+    protected final void drawControlText(PoseStack poseStack, Rect rect, boolean showCaret) {
+        var valueLayout = controlTextLayout();
+        boolean hint = valueLayout.content().isEmpty() && !placeholder.isEmpty();
+        var layout = hint ? placeholderLayout() : valueLayout;
+        boolean drawCaret = showCaret && Element.isElementFocusing(this);
+        if (!drawCaret && layout.content().isEmpty()) return;
+
         Text paint = controlTextRun(Text.of(this), layout.content());
         Position origin = rect.getContentPosition();
         double baseX = origin.x - scrollLeft;
         double baseY = origin.y - getScrollTop();
-        Color color = new Color(Text.getFontColor(this));
-        boolean selected = canSelectText() && hasSelection();
-        for (int line = 0; line < wrapped.lines().size(); line++) {
-            String content = wrapped.lines().get(line);
+        int fontColor = Text.getFontColor(this);
+        Color color = hint ? new Color("#888888") : new Color(fontColor);
+        boolean selected = !hint && hasSelection() && canSelectText();
+        // Single-line inputs paint the selection, text and caret at distinct world depths.
+        boolean singleLine = !supportsMultilineInput();
+        if (singleLine && !hint) Base.offsetPaintDepth(poseStack, selected ? 0.04f : 0.14f);
+        for (int line = 0; line < layout.lineCount(); line++) {
+            var fragment = layout.fragment(line);
+            String content = fragment.content();
             if (content.isEmpty()) continue;
-            double x = baseX + layout.align(line);
-            double y = baseY + line * paint.lineHeight;
-            int start = wrapped.starts()[line];
+            paint.lineHeight = fragment.bounds().height();
+            double x = baseX + fragment.bounds().x();
+            double y = baseY + fragment.bounds().y();
+            int start = fragment.start();
             int lo = Math.max(0, selMin() - start);
             int hi = Math.min(content.length(), selMax() - start);
             if (!selected || lo >= hi) {
@@ -581,7 +591,8 @@ public abstract class AbstractText extends Element {
             double left = x + layout.xAt(line, lo);
             double right = x + layout.xAt(line, hi);
             Graph.drawFillRect(PoseMatrices.of(poseStack), (float) left, (float) y,
-                    (float) right, (float) (y + paint.lineHeight), Text.getSelectionColor(this));
+                    (float) right, (float) (y + fragment.bounds().height()), Text.getSelectionColor(this));
+            if (singleLine) Base.offsetPaintDepth(poseStack, 0.10f);
             if (lo > 0) {
                 paint.content = content.substring(0, lo);
                 paint.color = color;
@@ -596,43 +607,62 @@ public abstract class AbstractText extends Element {
                 FontDrawer.drawFont(poseStack, paint, new Position(right, y));
             }
         }
-        if (!showCaret || !Element.isElementFocusing(this)) return;
-        int line = layout.lineAt(cursor, caretAtLineStart);
-        float x = (float) (baseX + layout.align(line) + layout.xAt(line, cursor - wrapped.starts()[line]));
-        float y = (float) (baseY + line * paint.lineHeight);
-        Graph.drawCursor(PoseMatrices.of(poseStack), x, y, (float) paint.lineHeight, color.getValue(), lastBlinkTime);
+        if (!drawCaret) return;
+        if (singleLine) Base.offsetPaintDepth(poseStack, 0.24f);
+        int line = valueLayout.lineAt(cursor, caretAtLineStart);
+        var bounds = valueLayout.fragment(line).bounds();
+        float x = (float) (baseX + valueLayout.caretX(line, cursor));
+        float y = (float) (baseY + bounds.y());
+        Graph.drawCursor(PoseMatrices.of(poseStack), x, y, (float) bounds.height(), fontColor, lastBlinkTime);
     }
 
-    protected record ControlTextLayout(String content, WrappedText wrapped,
-            List<TextFlowGeometry.Advances> advances, double[] alignment) {
+    /** Each AL control line contains one fragment, including an empty line after a final newline. */
+    protected record ControlTextLayout(String content, InlineLayoutResult geometry,
+            List<TextFlowGeometry.Advances> advances, Size extent, Size size, long key) {
+        public int lineCount() { return geometry.lines().size(); }
+        public LineBox.Fragment fragment(int line) { return geometry.lines().get(line).fragments().get(0); }
         public double xAt(int line, int offset) { return advances.get(line).xAt(offset); }
-        public double align(int line) { return alignment[line]; }
+
+        public double caretX(int line, int offset) {
+            var fragment = fragment(line);
+            return fragment.bounds().x() + xAt(line, offset - fragment.start());
+        }
+
+        public int offsetAt(int line, double x) {
+            var fragment = fragment(line);
+            return fragment.start() + advances.get(line).offsetAt(x - fragment.bounds().x());
+        }
+
+        public int lineAtY(double y) {
+            int line = 0;
+            while (line + 1 < lineCount() && y >= geometry.lines().get(line).bounds().bottom()) line++;
+            return line;
+        }
+
         public int lineAt(int offset, boolean atLineStart) {
             int line = 0;
-            while (line + 1 < wrapped.lines().size()
-                    && offset > wrapped.starts()[line] + wrapped.lines().get(line).length()) line++;
-            if (atLineStart && line + 1 < wrapped.lines().size() && offset == wrapped.starts()[line + 1]) line++;
+            while (line + 1 < lineCount() && offset > fragment(line).start() + fragment(line).content().length()) line++;
+            if (atLineStart && line + 1 < lineCount() && offset == fragment(line + 1).start()) line++;
             return line;
         }
     }
 
     @HideFromJS
     public Size measureControlScrollContent() {
-        var wrapped = controlTextLayout().wrapped();
-        return new Size(wrapped.width(), wrapped.height(Text.of(this).lineHeight));
+        return controlTextLayout().extent();
     }
 
     private int lineStartIndex() {
         if (!supportsMultilineInput()) return 0;
         var layout = controlTextLayout();
-        return layout.wrapped().starts()[layout.lineAt(cursor, caretAtLineStart)];
+        return layout.fragment(layout.lineAt(cursor, caretAtLineStart)).start();
     }
 
     private int lineEndIndex() {
         if (!supportsMultilineInput()) return value.length();
         var layout = controlTextLayout();
-        int line = layout.lineAt(cursor, caretAtLineStart);
-        return layout.wrapped().starts()[line] + layout.wrapped().lines().get(line).length();
+        var fragment = layout.fragment(layout.lineAt(cursor, caretAtLineStart));
+        return fragment.start() + fragment.content().length();
     }
 
     private void applyNavigationMove(int target, boolean keepSelection, boolean atLineStart) {
@@ -772,31 +802,11 @@ public abstract class AbstractText extends Element {
     protected void locateCursor(double mouseOffsetX, double mouseOffsetY) {
         Box box = Box.of(this);
         var layout = controlTextLayout();
-        int line = 0;
-        if (supportsMultilineInput()) {
-            double lineHeight = Text.of(this).lineHeight;
-            if (lineHeight <= 0) lineHeight = Size.DEFAULT_LINE_HEIGHT;
-            double y = mouseOffsetY - box.offset("top") + getScrollTop();
-            line = clamp((int) Math.floor(y / lineHeight), 0, layout.wrapped().lines().size() - 1);
-        }
-        double x = mouseOffsetX - box.offset("left") + scrollLeft - layout.align(line);
-        int offset = layout.wrapped().starts()[line] + layout.advances().get(line).offsetAt(x);
-        cursor = snapTextBoundary(value, offset, false);
-        caretAtLineStart = cursor == layout.wrapped().starts()[line];
+        int line = layout.lineAtY(mouseOffsetY - box.offset("top") + getScrollTop());
+        double x = mouseOffsetX - box.offset("left") + scrollLeft;
+        cursor = snapTextBoundary(value, layout.offsetAt(line, x), false);
+        caretAtLineStart = cursor == layout.fragment(line).start();
         clampScroll();
-    }
-
-    /**
-     * 单行输入文字的水平起点（相对内容区左缘）：整行放得下时应用 text-align/text-indent
-     * （RTL 由 computeAlignedX 的 start/end 映射处理），溢出时按浏览器左对齐可见区，
-     * 保证渲染（Input.drawTextInput）与光标映射（locateCursor）使用同一套偏移。
-     */
-    protected double resolveTextAlignX(String content) {
-        if (content == null || content.isEmpty()) return 0;
-        double lineWidth = Size.measureText(this, content);
-        double contentWidth = Math.max(0, Box.of(this).innerSize().width());
-        if (lineWidth > contentWidth) return 0;
-        return TextMetrics.computeAlignedX(Text.of(this), contentWidth, lineWidth, true);
     }
 
     private void updateSelectionDirection() {
@@ -814,10 +824,9 @@ public abstract class AbstractText extends Element {
     protected void clampScroll() {
         var metrics = ScrollLayout.resolve(this);
         var layout = controlTextLayout();
-        var wrapped = layout.wrapped();
         cursor = snapTextBoundary(value, clamp(cursor, 0, layout.content().length()), false);
         int line = layout.lineAt(cursor, caretAtLineStart);
-        double cursorX = layout.align(line) + layout.xAt(line, cursor - wrapped.starts()[line]);
+        double cursorX = layout.caretX(line, cursor);
         Size visibleSize = Box.of(this).innerSize();
         double visibleWidth = Math.max(0, visibleSize.width());
         double desiredScrollLeft = scrollLeft;
@@ -826,13 +835,12 @@ public abstract class AbstractText extends Element {
         scrollLeft = targetScrollLeft = Math.max(0, Math.min(metrics.maxScrollLeft(), desiredScrollLeft));
 
         if (supportsMultilineInput()) {
-            double lineHeight = Text.of(this).lineHeight;
-            double cursorY = line * lineHeight;
+            var bounds = layout.fragment(line).bounds();
             double visibleHeight = Math.max(0, visibleSize.height());
             double desiredScrollTop = scrollTop;
-            if (cursorY < desiredScrollTop) desiredScrollTop = cursorY;
-            else if (cursorY + lineHeight > desiredScrollTop + visibleHeight) {
-                desiredScrollTop = cursorY + lineHeight - visibleHeight + 2;
+            if (bounds.y() < desiredScrollTop) desiredScrollTop = bounds.y();
+            else if (bounds.bottom() > desiredScrollTop + visibleHeight) {
+                desiredScrollTop = bounds.bottom() - visibleHeight + 2;
             }
             scrollTop = targetScrollTop = Math.max(0, Math.min(metrics.maxScrollTop(), desiredScrollTop));
         }
@@ -842,33 +850,6 @@ public abstract class AbstractText extends Element {
     protected String getRenderText() {
         ensureValue();
         return value;
-    }
-
-    protected void drawSingleLineSelection(PoseStack poseStack, Rect rectRenderer, String renderText, float drawY, double lineHeight) {
-        if (!canSelectText()) return;
-        if (!hasSelection()) return;
-        int min = clamp(selMin(), 0, renderText.length());
-        int max = clamp(selMax(), 0, renderText.length());
-        if (min >= max) return;
-
-        Position contentPos = rectRenderer.getContentPosition();
-        var layout = controlTextLayout();
-        double alignX = layout.align(0);
-        double startX = alignX + layout.xAt(0, min) - scrollLeft;
-        double endX = alignX + layout.xAt(0, max) - scrollLeft;
-
-        float x0 = (float) (contentPos.x + startX);
-        float x1 = (float) (contentPos.x + endX);
-        float y0 = drawY;
-        float y1 = y0 + (float) lineHeight;
-        Graph.drawFillRect(PoseMatrices.of(poseStack), x0, y0, x1, y1, Text.getSelectionColor(this));
-    }
-
-    protected void drawSingleLineCursor(PoseStack poseStack, String renderText, float drawX, float drawY, float lineHeight) {
-        if (!Element.isElementFocusing(this)) return;
-        double cursorXOffset = controlTextLayout().xAt(0, Math.min(cursor, renderText.length()));
-        float renderX = (float) (drawX + cursorXOffset);
-        Graph.drawCursor(PoseMatrices.of(poseStack), renderX, drawY, lineHeight, Text.getFontColor(this), this.lastBlinkTime);
     }
 
     protected int clamp(int value, int min, int max) {

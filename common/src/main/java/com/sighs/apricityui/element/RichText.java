@@ -12,9 +12,10 @@ import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.layout.TextFlowGeometry;
+import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.render.Graph;
@@ -81,10 +82,10 @@ public class RichText extends Element {
             document.clearAllTextSelectionsExcept(this);
             RichTextSelection selection = document.getRichTextSelection();
             Element hit = event.target instanceof Element targetElement ? targetElement : this;
-            Element objectHit = hitAtomicObject(hit, mouse.clientX, mouse.clientY);
+            Element objectHit = TextSelection.atomicObjectAt(hit, mouse.clientX, mouse.clientY);
             if (objectHit != null) {
                 // 原子对象：单击选中（选区恰好覆盖对象）+ 进入拖拽态
-                Element objectBlock = blockOf(objectHit);
+                Element objectBlock = SelectionUnits.resolveUnit(objectHit.parentElement);
                 int objectStart = SelectionUnits.baseOffsetOfDescendant(objectBlock, objectHit);
                 selection.setRange(objectBlock, objectStart, objectBlock, objectStart + 1);
                 draggingObject = objectHit;
@@ -173,62 +174,6 @@ public class RichText extends Element {
         if (document == null) return;
         if (!REGISTERED_CONTENT_STYLE_DOCUMENTS.add(document.getUuid().toString())) return;
         document.registerUaStylesheet(CONTENT_CSS, "<richtext-content>");
-    }
-
-    /**
-     * 指针是否落在某个原子对象（img/hr）的盒子内；命中返回对象元素，否则 null。
-     */
-    private static Element hitAtomicObject(Element current, double x, double y) {
-        if (current == null) return null;
-        for (Node child : current.getRenderChildNodes()) {
-            if (!(child instanceof Element childElement)) continue;
-            if (SelectionUnits.isAtomicObject(childElement)) {
-                Element.DOMRect rect = childElement.getBoundingClientRect();
-                if (rect != null && rect.width > 0 && rect.height > 0
-                        && x >= rect.x && x <= rect.x + rect.width
-                        && y >= rect.y && y <= rect.y + rect.height) {
-                    return childElement;
-                }
-                continue;
-            }
-            if (childElement instanceof AbstractText) continue;
-            Element hit = hitAtomicObject(childElement, x, y);
-            if (hit != null) return hit;
-        }
-        return null;
-    }
-
-    /**
-     * 收集单元内的全部原子对象（DOM 序）。
-     */
-    private static List<Element> collectAtomicObjects(Element current) {
-        List<Element> objects = new ArrayList<>();
-        collectAtomicObjectsRecursive(current, objects);
-        return objects;
-    }
-
-    private static void collectAtomicObjectsRecursive(Element current, List<Element> out) {
-        for (Node child : current.getRenderChildNodes()) {
-            if (!(child instanceof Element childElement)) continue;
-            if (SelectionUnits.isAtomicObject(childElement)) {
-                out.add(childElement);
-                continue;
-            }
-            if (childElement instanceof AbstractText) continue;
-            collectAtomicObjectsRecursive(childElement, out);
-        }
-    }
-
-    /**
-     * 原子对象所在的块单元（对象父链中最近的块级元素；无块时为 [contenteditable] 自身）。
-     */
-    private static Element blockOf(Element object) {
-        Element root = rootOf(object);
-        for (Element e = object.parentElement; e != null; e = e.parentElement) {
-            if (e == root) break;
-            if (SelectionUnits.isSelectionUnit(e) && e != root) return e;
-        }
-        return root;
     }
 
     private static Element rootOf(Element element) {
@@ -385,34 +330,33 @@ public class RichText extends Element {
         if (unit == null || rootOf(unit) != this) return;
 
         RichTextNavigation.Caret caret = RichTextNavigation.caretPosition(unit, selection.getAnchorOffset());
-        Text text = Text.of(unit == this ? this : unit);
         Graph.drawCursor(PoseMatrices.of(poseStack), (float) caret.x(), (float) caret.y(),
                 (float) Math.max(caret.lineHeight(), Size.DEFAULT_LINE_HEIGHT),
                 Text.getFontColor(unit), lastBlinkTime);
     }
 
     private void drawObjectSelectionFrames(PoseStack poseStack, RichTextSelection selection) {
-        int[] range = selection.localRangeForUnit(this);
-        if (range == null) return;
-        for (Element object : collectAtomicObjects(this)) {
-            Element block = blockOf(object);
-            int objectStart = SelectionUnits.baseOffsetOfDescendant(block, object);
-            if (objectStart < range[0] || objectStart >= range[1]) continue;
-            Element.DOMRect rect = object.getBoundingClientRect();
-            if (rect == null || rect.width <= 0 || rect.height <= 0) continue;
-            drawSelectionFrame(poseStack, rect);
+        for (Element unit : selection.unitsInRoot()) {
+            int[] range = selection.localRangeForUnit(unit);
+            if (range == null) continue;
+            Position origin = Rect.of(unit).getContentPosition();
+            for (var line : TextFlowGeometry.of(unit).lines()) {
+                for (var fragment : line.fragments()) {
+                    if (!fragment.atomic() || fragment.width() <= 0 || fragment.height() <= 0) continue;
+                    if (SelectionUnits.fragmentRange(unit, fragment, range) == null) continue;
+                    drawSelectionFrame(poseStack, origin.x - unit.scrollLeft + fragment.x(),
+                            origin.y - unit.scrollTop + fragment.y(), fragment.width(), fragment.height());
+                }
+            }
         }
     }
 
-    /**
-     * 画对象选中框：蓝色细边框 + 四角手柄。
-     */
-    private void drawSelectionFrame(PoseStack poseStack, Element.DOMRect rect) {
+    private void drawSelectionFrame(PoseStack poseStack, double x, double y, double width, double height) {
         int color = 0xFF1E90FF;
-        float x0 = (float) rect.x - 1;
-        float y0 = (float) rect.y - 1;
-        float x1 = (float) (rect.x + rect.width) + 1;
-        float y1 = (float) (rect.y + rect.height) + 1;
+        float x0 = (float) x - 1;
+        float y0 = (float) y - 1;
+        float x1 = (float) (x + width) + 1;
+        float y1 = (float) (y + height) + 1;
         Graph.drawFillRect(PoseMatrices.of(poseStack), x0, y0, x1, y0 + 1, color);
         Graph.drawFillRect(PoseMatrices.of(poseStack), x0, y1 - 1, x1, y1, color);
         Graph.drawFillRect(PoseMatrices.of(poseStack), x0, y0, x0 + 1, y1, color);

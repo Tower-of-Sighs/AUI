@@ -172,10 +172,19 @@ class GridLayoutTest {
         Element g = grid("width:100px;grid-template-columns:50px 50px;font-size:12px;line-height:14px");
         g.appendChild(g.document.createTextNode("alpha beta gamma"));
         Element child = item(g, "height:10px");
-        List<Layout.DirectTextLayout> layouts = Layout.computeDirectTextLayouts(g);
-        assertEquals(1, layouts.size()); assertTrue(layouts.get(0).lines().size() > 1);
+        var lines = TextFlowGeometry.of(g).lines();
+        assertTrue(lines.size() > 1, lines::toString);
         assertEquals(50, Position.getOffset(child).x, 0.001);
-        assertTrue(SelectionUnits.paintsTextViaRuns(g));
+        for (var line : lines) {
+            var fragment = line.fragments().get(0);
+            assertEquals(g.childNodes.get(0), fragment.source());
+            assertEquals(line.x(), fragment.x());
+            assertEquals(line.y(), fragment.y());
+            assertEquals(Text.measureLine(Text.of(g), fragment.content()), fragment.width(), .001);
+            var offsets = SelectionUnits.fragmentOffsets(g, fragment);
+            assertNotNull(offsets);
+            assertEquals(fragment.content(), "alpha beta gamma".substring(offsets.start(), offsets.end()));
+        }
     }
     @Test void minContentRespectsUnbreakableWordsAndNoWrap() {
         Element g = grid("grid-template-columns:min-content max-content;font-size:12px;line-height:14px;justify-content:start");
