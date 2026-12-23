@@ -5,6 +5,8 @@ import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -124,23 +126,21 @@ class FlexMinMaxDistributionTest {
         assertEquals(100, Position.getOffset(b).y, 0.01);
     }
 
-    @Test
-    void borderBoxMaxWidthLeavesNoDoubleClampGap() {
+    @ParameterizedTest
+    @CsvSource({"border-box,120,180", "content-box,140,160"})
+    void maxWidthRedistributesAllSpaceWithoutAGap(String sizing, int first, int second) {
         Document document = TestDocumentFactory.createDocument();
         document.body.setAttribute("style", "width: 400px; height: 200px;");
 
         Element parent = flexRow(document, "width: 300px; height: 60px;");
-        Element a = new Element(document, "div");
-        a.setAttribute("style", "flex: 1; box-sizing: border-box; max-width: 120px; padding-left: 10px; padding-right: 10px; height: 40px;");
+        Element a = growItem(document, "box-sizing: " + sizing + "; max-width: 120px; padding: 0 10px;");
         Element b = growItem(document, null);
         parent.appendChild(a);
         parent.appendChild(b);
 
-        // max 按 border-box 总量解释（引擎既有口径）：A 的 border-box 宽 = 120，
-        // B = 180 且紧跟 A，不出现 padding 宽度的缝隙。
-        assertEquals(120, Box.of(a).size().width(), 0.01);
-        assertEquals(180, Box.of(b).size().width(), 0.01);
-        assertEquals(120, Position.getOffset(b).x, 0.01);
+        assertEquals(first, Box.of(a).size().width(), 0.01);
+        assertEquals(second, Box.of(b).size().width(), 0.01);
+        assertEquals(first, Position.getOffset(b).x, 0.01);
     }
 
     @Test

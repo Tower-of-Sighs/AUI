@@ -326,7 +326,7 @@ class LayoutPositionTest {
         footer.setAttribute("style", "display: flex; align-items: center; justify-content: space-between; "
                 + "width: 480px; padding: 12px 16px; border-top: 3px solid #000;");
         Element cancel = new Element(document, "button");
-        cancel.setAttribute("style", "min-height: 42px; padding: 7px 16px 13px; border: 3px solid #000; "
+        cancel.setAttribute("style", "box-sizing: border-box; min-height: 42px; padding: 7px 16px 13px; border: 3px solid #000; "
                 + "font-size: 16px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;");
         cancel.setTextContent("Cancel");
         Element apply = new Element(document, "button");
@@ -806,7 +806,8 @@ class LayoutPositionTest {
         document.body.setAttribute("style", "width: 400px; height: 300px;");
 
         Element menu = new Element(document, "div");
-        menu.setAttribute("style", "position: fixed; left: 20px; top: 20px; min-width: 200px; padding: 4px 0; border: 2px solid #000;");
+        menu.setAttribute("style", "position: fixed; left: 20px; top: 20px; box-sizing: border-box; "
+                + "min-width: 200px; padding: 4px 0; border: 2px solid #000;");
         document.body.appendChild(menu);
 
         Element header = new Element(document, "div");
@@ -1047,6 +1048,8 @@ class LayoutPositionTest {
         main.appendChild(content);
         parent.appendChild(main);
 
+        assertEquals(90, Math.round(Size.of(main).height()), "the automatic minimum protects the content");
+        main.setAttribute("style", "flex: 1 1 0%; min-height: 0;");
         assertEquals(60, Math.round(Size.of(main).height()));
         assertEquals(100, Math.round(Size.of(parent).height()));
     }
