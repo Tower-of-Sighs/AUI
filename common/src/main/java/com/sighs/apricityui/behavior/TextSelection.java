@@ -74,18 +74,18 @@ public final class TextSelection {
         if (hit == null) return null;
         Element unit = SelectionUnits.resolveUnit(hit);
         if (unit == null) return null;
-        Hit nearest = hitTest(unit, x, y, false);
+        Hit nearest = hitTest(unit, hit, x, y, false);
         return new SelectionUnits.UnitOffset(unit, nearest == null ? 0 : nearest.offset());
     }
 
     public static boolean isPositionOverSelectableText(Element unit, double x, double y) {
-        return unit != null && hitTest(unit, x, y, true) != null;
+        return unit != null && hitTest(unit, unit, x, y, true) != null;
     }
 
     public static Element atomicObjectAt(Element element, double x, double y) {
         Element unit = SelectionUnits.resolveUnit(element);
         if (unit == null) return null;
-        Hit hit = hitTest(unit, x, y, true);
+        Hit hit = hitTest(unit, element, x, y, true);
         return hit == null ? null : hit.object();
     }
 
@@ -93,25 +93,37 @@ public final class TextSelection {
     }
 
     /** 先找最近的视觉行，再找行内最近的可选片段。并排的 Flex/Grid 文本也按横向距离区分。 */
-    private static Hit hitTest(Element unit, double x, double y, boolean requireInside) {
-        double[] local = CommittedGeometry.toLocalPoint(unit, x, y);
+    private static Hit hitTest(Element unit, Element target, double x, double y, boolean requireInside) {
+        double[] unitPoint = CommittedGeometry.toLocalPoint(unit, x, y);
+        double[] local = unitPoint;
+        Element previousOwner = unit;
         Position origin = Rect.of(unit).getContentPosition();
-        double px = local[0] - origin.x + unit.scrollLeft;
-        double py = local[1] - origin.y + unit.scrollTop;
+        double left = origin.x - unit.scrollLeft;
+        double top = origin.y - unit.scrollTop;
         double bestY = Double.POSITIVE_INFINITY;
         double bestX = Double.POSITIVE_INFINITY;
         Hit hit = null;
         int emptyOffset = 0;
         String text = requireInside ? "" : SelectionUnits.flattenedSelectableText(unit);
         for (var line : TextFlowGeometry.of(unit).lines()) {
-            double dy = distance(py, line.y(), line.height());
-            if (line.fragments().isEmpty() && !requireInside && dy < bestY) {
+            double lineDistance = distance(unitPoint[1] - top, line.y(), line.height());
+            if (line.fragments().isEmpty() && !requireInside && lineDistance < bestY) {
                 hit = new Hit(emptyOffset, null);
-                bestY = dy;
+                bestY = lineDistance;
                 bestX = 0;
             }
             for (var fragment : line.fragments()) {
                 if (!fragment.atomic() && !fragment.content().isEmpty() && fragment.selectableLength() == 0) continue;
+                // 行位置属于排版单元，但嵌套的行内元素可以有自己的视觉变换。
+                // 同一元素跨行复用逆映射，普通片段共用单元的鼠标坐标。
+                if (fragment.owner() != previousOwner) {
+                    previousOwner = fragment.owner();
+                    var matrix = previousOwner == null ? null : previousOwner.getLayout().getCommittedWorldTransformIfValid();
+                    local = matrix == null || matrix.equals(unit.getLayout().getCommittedWorldTransform())
+                            ? unitPoint : CommittedGeometry.toLocalPoint(previousOwner, x, y);
+                }
+                double px = local[0] - left;
+                double py = local[1] - top;
                 if (requireInside && (py < fragment.y() || py >= fragment.y() + fragment.height())) continue;
                 double width = fragment.atomic() ? fragment.width() : fragment.advances().xAt(fragment.selectableLength());
                 double dx = distance(px, fragment.x(), width);
@@ -119,12 +131,15 @@ public final class TextSelection {
                 SelectionUnits.FragmentOffsets offsets = SelectionUnits.fragmentOffsets(unit, fragment);
                 if (offsets == null) continue;
                 emptyOffset = offsets.end();
-                if (dy > bestY || dy == bestY && dx >= bestX) continue;
+                double dy = local == unitPoint ? lineDistance : distance(py, line.y(), line.height());
+                // 变换可能让两个片段重叠，沿用鼠标事件实际命中的元素。
+                boolean onTarget = target != unit && fragment.owner() == target && dx == 0 && dy == 0;
+                if (!onTarget && (dy > bestY || dy == bestY && dx >= bestX)) continue;
                 bestY = dy;
                 bestX = dx;
                 int offset = offsets.offsetAt(Math.min(width, px - fragment.x()));
                 hit = new Hit(offset, fragment.atomic() ? fragment.owner() : null);
-                if (requireInside) return hit;
+                if (onTarget || requireInside && target == unit) return hit;
             }
             if (emptyOffset < text.length() && text.charAt(emptyOffset) == '\n') emptyOffset++;
         }

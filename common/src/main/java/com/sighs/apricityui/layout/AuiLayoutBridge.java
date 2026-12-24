@@ -128,6 +128,7 @@ public final class AuiLayoutBridge {
             for (Element child : children) ids.add(node(child));
             return ids;
         }
+        public boolean hasInlineChildren() { return !element.getRenderChildNodes().isEmpty(); }
         public List<Object> inlineChildren() {
             List<Node> nodes = element.getRenderChildNodes();
             if (nodes.isEmpty()) return List.of();
@@ -163,7 +164,6 @@ public final class AuiLayoutBridge {
         public boolean centerBaseline() { return "BUTTON".equalsIgnoreCase(element.tagName); }
         public boolean lineBreak() { return "BR".equals(element.tagName); }
         public boolean replaced() { return Layout.isReplacedElement(element); }
-        public boolean atomicInline() { return requiresIndependentInlinePaint(element); }
         public boolean scrollContainer() { return ScrollbarStyle.isLocalScrollContainer(element); }
         public boolean scrollViewport() { return ScrollbarStyle.isViewport(element); }
         public com.sighs.apricitylayout.api.geometry.Size controlContent() {
@@ -390,46 +390,6 @@ public final class AuiLayoutBridge {
             case "BUTTON", "INPUT", "SELECT", "TEXTAREA" -> true;
             default -> false;
         };
-    }
-
-    private static boolean requiresIndependentInlinePaint(Element element) {
-        if (element == null) return false;
-        Style style = element.getComputedStyle();
-        String position = style.position == null ? "static" : style.position.trim().toLowerCase();
-        String zIndex = style.zIndex == null ? "auto" : style.zIndex.trim().toLowerCase();
-        if (!"static".equals(position) || !"auto".equals(zIndex)) return true;
-
-        var box = Box.of(element).sides();
-        if (box.padding().horizontal() != 0 || box.padding().vertical() != 0
-                || box.border().horizontal() != 0 || box.border().vertical() != 0
-                || box.margin().horizontal() != 0 || box.margin().vertical() != 0
-                || box.isMarginAuto("left") || box.isMarginAuto("right")
-                || box.isMarginAuto("top") || box.isMarginAuto("bottom")) {
-            return true;
-        }
-
-        return hasPaintValue(style.backgroundColor, "transparent")
-                || hasPaintValue(style.backgroundImage, "none")
-                || hasPaintValue(style.boxShadow, "none")
-                || hasPaintValue(style.transform, "none")
-                || hasPaintValue(style.rotate, "none")
-                || hasPaintValue(style.filter, "none")
-                || hasPaintValue(style.clipPath, "none")
-                || !isDefaultOpacity(style.opacity);
-    }
-
-    private static boolean hasPaintValue(String raw, String emptyValue) {
-        if (raw == null || raw.isBlank()) return false;
-        String value = raw.trim().toLowerCase();
-        return !"unset".equals(value) && !"initial".equals(value) && !emptyValue.equals(value);
-    }
-
-    private static boolean isDefaultOpacity(String raw) {
-        if (raw == null || raw.isBlank() || "unset".equalsIgnoreCase(raw) || "initial".equalsIgnoreCase(raw)) {
-            return true;
-        }
-        Double opacity = Size.parseNumber(raw);
-        return opacity != null && Math.abs(opacity - 1.0d) < 0.0001d;
     }
 
 }

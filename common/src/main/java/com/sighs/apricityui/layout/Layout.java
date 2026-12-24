@@ -1,6 +1,7 @@
 package com.sighs.apricityui.layout;
 
 import com.sighs.apricityui.dom.TextTransform;
+import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.style.*;
 
@@ -102,10 +103,11 @@ public final class Layout {
      * width/height 被归零。</p>
      */
     public static boolean isReplacedElement(Element element) {
+        if (element instanceof AbstractText) return true;
         if (element == null || element.tagName == null) return false;
         String tag = element.tagName.trim().toUpperCase(Locale.ROOT);
         return switch (tag) {
-            case "IMG", "INPUT", "TEXTAREA", "SELECT", "CANVAS", "VIDEO", "AUDIO", "IFRAME", "BUTTON",
+            case "IMG", "INPUT", "TEXTAREA", "SELECT", "CANVAS", "SVG", "VIDEO", "AUDIO", "IFRAME", "BUTTON",
                  "TEXTURE", "SPRITE", "MODEL" -> true;
             default -> false;
         };

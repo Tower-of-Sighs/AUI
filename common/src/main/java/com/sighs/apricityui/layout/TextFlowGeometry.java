@@ -11,16 +11,20 @@ import com.sighs.apricityui.util.TextMetrics;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** AUI view of AL's local line and fragment geometry, with host font caret stops. */
 public final class TextFlowGeometry {
-    private static final TextFlowGeometry EMPTY = new TextFlowGeometry(List.of());
+    private static final TextFlowGeometry EMPTY = new TextFlowGeometry(List.of(), Map.of());
 
     private final List<Line> lines;
+    private final Map<Element, List<InlineSlice>> slices;
 
-    private TextFlowGeometry(List<Line> lines) {
-        this.lines = lines;
+    private TextFlowGeometry(List<Line> lines, Map<Element, List<InlineSlice>> slices) {
+        this.lines = List.copyOf(lines);
+        this.slices = slices;
     }
 
     public List<Line> lines() {
@@ -33,14 +37,44 @@ public final class TextFlowGeometry {
         return element.getLayout().textFlow();
     }
 
+    /** The same visual line may cover several ancestors. All slices use its content origin. */
+    public record InlineSlice(Line line, LineBox.InlineBox box, boolean visible) {}
+
+    public List<InlineSlice> slicesOf(Element inline) {
+        return slices.getOrDefault(inline, List.of());
+    }
+
+    /** Reuse the formatting context's breaks, baselines and caret stops in the inline's local coordinates. */
+    private TextFlowGeometry forInline(Element element) {
+        var covered = slicesOf(element);
+        if (covered.isEmpty()) return EMPTY;
+        double dx = -covered.get(0).box().ownerContentX();
+        double dy = -covered.get(0).box().ownerContentY();
+        List<Line> result = new ArrayList<>(covered.size());
+        for (var slice : covered) {
+            var line = slice.line();
+            var box = slice.box();
+            var parts = new ArrayList<Fragment>(box.endFragment() - box.startFragment());
+            for (int i = box.startFragment(); i < box.endFragment(); i++) {
+                parts.add(line.fragments().get(i).translated(dx, dy));
+            }
+            result.add(new Line(box.bounds().x() + dx, line.y() + dy, box.bounds().width(), line.height(),
+                    line.baseline() + dy, parts, line.baselineAnchor()));
+        }
+        return new TextFlowGeometry(result, Map.of());
+    }
+
     static TextFlowGeometry measure(Element element) {
         if (element == null || element instanceof AbstractText) return EMPTY;
+        Element root = NormalFlow.formattingContext(element);
+        if (root != element) return of(root).forInline(element);
 
         AuiLayoutBridge.Input input = AuiLayoutBridge.input(element);
         List<LineBox> sourceLines = input.bridge.tree.getInlineLayout(input.id).lines();
         if (sourceLines.isEmpty()) return EMPTY;
 
         List<Line> lines = new ArrayList<>(sourceLines.size());
+        Map<Element, List<InlineSlice>> slices = null;
         int clamp = Text.resolveLineClamp(element);
         var style = element.getComputedStyle();
         boolean ellipsis = "ellipsis".equalsIgnoreCase(style.textOverflow)
@@ -73,14 +107,32 @@ public final class TextFlowGeometry {
                         bounds.x(), bounds.y(), bounds.width(), bounds.height(), sourceFragment.baseline(),
                         sourceFragment.atomic(), advances));
             }
-            lines.add(new Line(lineBounds.x(), lineBounds.y(), lineBounds.width(), lineBounds.height(),
-                    sourceLine.baseline(), fragments));
+            Line line = new Line(lineBounds.x(), lineBounds.y(), lineBounds.width(), lineBounds.height(),
+                    sourceLine.baseline(), fragments, usesMixedFonts(fragments));
+            lines.add(line);
+            for (var box : sourceLine.inlineBoxes()) {
+                if (slices == null) slices = new IdentityHashMap<>();
+                var owner = input.bridge.tree.getOwner(box.owner());
+                slices.computeIfAbsent(owner, ignored -> new ArrayList<>())
+                        .add(new InlineSlice(line, box, clamp <= 0 || lines.size() <= clamp));
+            }
         }
-        return new TextFlowGeometry(List.copyOf(lines));
+        if (slices != null) slices.replaceAll((owner, list) -> List.copyOf(list));
+        return new TextFlowGeometry(lines, slices == null ? Map.of() : slices);
+    }
+
+    private static boolean usesMixedFonts(List<Fragment> fragments) {
+        int backends = 0;
+        for (var part : fragments) {
+            if (part.atomic() || part.paintContent().isBlank()) continue;
+            String family = part.text().fontFamily;
+            backends |= family == null || family.equals("unset") ? 1 : 2;
+        }
+        return backends == 3;
     }
 
     public record Line(double x, double y, double width, double height, double baseline,
-                       List<Fragment> fragments) {
+                       List<Fragment> fragments, boolean baselineAnchor) {
         public Line {
             fragments = List.copyOf(fragments);
         }
@@ -93,6 +145,12 @@ public final class TextFlowGeometry {
         public Fragment {
             content = content == null ? "" : content;
             advances = advances == null ? Advances.EMPTY : advances;
+        }
+
+        Fragment translated(double dx, double dy) {
+            if (dx == 0 && dy == 0) return this;
+            return new Fragment(source, owner, text, content, paintContent, start, end,
+                    x + dx, y + dy, width, height, baseline + dy, atomic, advances);
         }
 
         /** A synthetic ellipsis has no corresponding selection or caret stops. */

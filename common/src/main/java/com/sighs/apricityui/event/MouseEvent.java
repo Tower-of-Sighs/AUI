@@ -424,17 +424,21 @@ public class MouseEvent extends Event implements Cloneable {
         return singleTargetOnly ? Event.triggerSingle(pointerEvent) : Event.tiggerEvent(pointerEvent);
     }
 
-    // 肥简单的范围检查，看鼠标位置是否在某元素的范围内。
     public static boolean checkCursor(Element element, Position mousePos) {
         if (mousePos == null) return false;
-        var box = CommittedGeometry.hitBox(element);
-        if (box == null) return false;
+        var rects = CommittedGeometry.hitRects(element);
+        if (rects.isEmpty()) return false;
         double[] local = CommittedGeometry.toLocalPoint(element, mousePos.x, mousePos.y);
-        return box.contains(local[0], local[1]);
+        for (var rect : rects) {
+            var box = CommittedGeometry.hitBox(rect);
+            if (box != null && box.contains(local[0], local[1])) return true;
+        }
+        return false;
     }
 
     private static void setTargetOffset(MouseEvent event, Element element) {
-        var box = CommittedGeometry.hitBox(element);
+        // Relative coordinates keep one origin even when a drag crosses a line break.
+        var box = CommittedGeometry.hitBox(CommittedGeometry.committedRect(element));
         if (box == null) return;
         double[] local = CommittedGeometry.toLocalPoint(element, event.clientX, event.clientY);
         event.offsetX = local[0] - box.x();

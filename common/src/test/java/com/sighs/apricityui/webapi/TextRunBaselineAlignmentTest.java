@@ -3,6 +3,7 @@ package com.sighs.apricityui.webapi;
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
@@ -123,6 +124,9 @@ class TextRunBaselineAlignmentTest {
         assertAnchors(customLine, 2, false, "custom+custom line keeps legacy anchor");
         assertAnchors(mcLine, 2, false, "default+default line keeps legacy anchor");
         assertAnchors(mixedLine, 2, true, "mixed-backend line uses baseline anchor");
+        mixedCustom.getStyle().setProperty("background-color", "blue");
+        document.hitTest(Position.ZERO);
+        assertAnchors(mixedCustom, 1, true, "independent paint must retain the parent line's baseline anchor");
     }
 
     private static void assertAnchors(Element container, int count, boolean expected, String message) {
@@ -130,6 +134,6 @@ class TextRunBaselineAlignmentTest {
         assertEquals(1, lines.size());
         var line = lines.get(0);
         assertEquals(count, line.fragments().size(), message);
-        assertEquals(expected, Element.requiresBaselineAnchor(line), message);
+        assertEquals(expected, line.baselineAnchor(), message);
     }
 }

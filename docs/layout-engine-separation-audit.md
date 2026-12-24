@@ -1,15 +1,15 @@
 # AUI 到 AL 的布局引擎分离审计
 
-**已完成独立树与绑定树的尺寸规则统一。** 同一份样式现在按相同的盒模型和 Flex 规则计算。下一个待处理的问题是给行内文字加背景后，后面的文字会移动。
+**行内换行和独立绘制已分开。** 给普通行内文字切换背景、阴影或透明度时，后面的文字保持原位。Flex 参考页漏传对齐方式的问题也已修复，仓库原有的浏览器回放基准通过。下一项是核对滚动快速平移。
 
-2026-12-23 的调研最初对照了 AUI `77ac9fd2` 和 ApricityLayout（AL）`4e0aadc`。尺寸修改基于 AUI `9bcc89f7` 和 AL `4cb1f9c` 的本地工作树。默认的[依赖版本](../gradle.properties#L9)仍为 `0.5.0`，验证本文改动需通过[本地组合构建](../common/settings.gradle#L19)启用 `-PuseLocalApricityLayout=true`。
+2026-12-23 的调研最初对照了 AUI `77ac9fd2` 和 ApricityLayout（AL）`4e0aadc`。2026-12-24 的行内布局与回放修复基于 AUI `7cf4316a` 和 AL `904716c`。默认的[依赖版本](../gradle.properties#L9)仍为 `0.5.0`，验证本文改动需通过[本地组合构建](../common/settings.gradle#L19)启用 `-PuseLocalApricityLayout=true`。
 
 ## 建议实施顺序
 
 | 顺序 | 工作 | 依据与完成标准 |
 | --- | --- | --- |
 | 已完成 | 统一独立树与绑定树的尺寸规则 | 盒模型决定最小和最大尺寸的范围。两种接入方式共用 Flex 收缩算法，已有 17 项自动对照测试。 |
-| 2 | 分开行内换行和独立绘制 | 已复现背景色、透明度改变后续文字的位置。只改外观时保持断行和基线，并保留逐行背景与点击范围。 |
+| 已完成 | 分开行内换行和独立绘制 | AL 给出每行覆盖的范围。AUI 逐行绘制和命中，切换外观时断行、基线、后缀和选区保持稳定。 |
 | 3 | 核对滚动快速平移 | 代码里有两处祖先位移判断。先比较同一时刻的位置、盒区域与命中结果，确认差异再改。 |
 | 4 | 评估限行范围，复用已有盒区域 | 分清完整文本、限行和视口裁剪。调试器直接读取布局盒，避免反推尺寸。 |
 | 可选 | 抽取锚点浮层放置 | 多个控件确实能共享规则时再提取。修正提示框估宽可单独做。 |
@@ -34,7 +34,7 @@
 
 | 项目 | 重点接口 | 在本仓库的用法 |
 | --- | --- | --- |
-| [Parley](https://docs.rs/parley/0.14.0/parley/layout/enum.PositionedLayoutItem.html) | 排好位置的项目区分字形段和行内对象。 | AL 已能在同一行记录文字和图片。继续检查跨多行的外层 `span`，让有背景的文字也能与前后内容共享一行。 |
+| [Parley](https://docs.rs/parley/0.14.0/parley/layout/enum.PositionedLayoutItem.html) | 排好位置的项目区分字形段和行内对象。 | AL 同时记录文字、图片和外层 `span` 在每行占用的范围。有背景的文字也能与前后内容共享一行。 |
 | [Jetpack Compose](https://developer.android.com/reference/kotlin/androidx/compose/ui/text/TextLayoutResult) | `getLineEnd(lineIndex, visibleEnd)` 区分逻辑行尾和可见行尾，还能按偏移或纵坐标查行。 | 保留完整来源范围，单独表达显示终点。选区复制、键盘导航与鼠标点击可以采用不同的可见性规则。 |
 | [Flutter · SliverGeometry](https://api.flutter.dev/flutter/rendering/SliverGeometry-class.html) | 分开报告可滚动总长度、布局占位、当前绘制范围和可命中范围。 | 不用当前屏幕上看得到的矩形反推整个内容长度。AL 提供布局与滚动数据，AUI 对显示和命中应用裁剪。 |
 | [Floating UI](https://floating-ui.com/docs/computeposition) | 锚点放置可组合间距、换边、平移和可用尺寸计算，也能选取跨行锚点的某个矩形。 | 先测出浮层尺寸，统一坐标，再按控件偏好放置。焦点、开关、刷新时机仍由控件处理。 |
@@ -57,23 +57,26 @@
 - **子元素百分比**　[提前测量父级](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/Sizing.java#L795) 和最终布局按相同规则扣除内边距。父级内容高度限制为 20、上下内边距各 2 时，高度为 100% 的子元素也得到 20。由宽高比推导高度的情况同样有[回归测试](../targets/apricitylayout/src/test/java/com/sighs/apricitylayout/RetainedLayoutTest.java#L702)。
 - **接入注意事项**　需要限制外框的控件应明确传入 `border-box`，如[右键菜单](../common/src/main/java/com/sighs/apricityui/ui/ContextMenu.java#L29)。允许内容缩小的面板可明确设置最小高度，如[弹窗内容区](../common/src/main/java/com/sighs/apricityui/ui/DialogWindow.java#L107)。继续由 AUI 解析这些样式，AL 无需根据宿主类型猜测尺寸含义。
 
-**验证结果**　AL 的 260 项测试、AUI 公共模块的 1547 项测试和 NeoForge 1.21.1 的 1576 项测试全部通过。使用本地 AL 构建的 3 个 NeoForge、4 个 Forge 和 3 个 Fabric 目标均通过，每个目标都运行了 17 项尺寸对照测试。浏览器回放另有一处已有偏差，详见下文“浏览器回放基准”。
+**尺寸修改时的验证结果**　AL 的 260 项测试、AUI 公共模块的 1547 项测试和 NeoForge 1.21.1 的 1576 项测试全部通过。使用本地 AL 构建的 3 个 NeoForge、4 个 Forge 和 3 个 Fabric 目标均通过，每个目标都运行了 17 项尺寸对照测试。当时记录的 Flex 参考页偏差已在本轮修复。
 
-### 2. 给行内文字加背景会改变排版
+### 2. 已完成，分开行内换行和独立绘制
 
-**复现**　在宽 72、字号 12、行高 16 的块中放入 `aa <span>abc def ghi jkl</span><span>z</span>`，只改中间一段的外观。AUI 每次新建文档，浏览器每次重建这段内容。比较同一环境内后缀 `z` 的位置。
+**前后对照**　在宽 72、字号 12、行高 16 的块中放入 `aa <span>abc def ghi jkl</span><span>z</span>`，只改中间一段的外观。原先 AUI 会把带背景或透明度的文字当成整体对象放入父行，导致后缀 `z` 跑到下一行的行首。修复后三种样式的末行都是 `jklz`。
 
-| 中间文字的样式 | AUI 父行中的内容 | AUI 后缀位置（横，纵） | Chromium 后缀位置（横，纵） |
-| --- | --- | ---: | ---: |
-| 无额外装饰 | 字词分散在三行，最后一行是 `jklz` | (22.67, 32) | (12.67, 17) |
-| 红色背景 | 第二行是整体对象，第三行只有 `z` | **(0, 32)** | (12.67, 17) |
-| 透明度 0.6 | 同上 | **(0, 32)** | (12.67, 17) |
+| 中间文字的样式 | 修复前的 AUI | 修复后的 AUI | 调研时的 Chromium |
+| --- | ---: | ---: | ---: |
+| 无额外装饰 | (22.67, 32) | (22.67, 32) | (12.67, 17) |
+| 红色背景 | (0, 32) | **(22.67, 32)** | (12.67, 17) |
+| 透明度 0.6 | (0, 32) | **(22.67, 32)** | (12.67, 17) |
 
 两边的字体度量和位置查询方式不同，表里只比较同一列在切换样式前后的变化。AUI 读 `Position.getOffset`，Chromium 读后缀相对父框的 `getBoundingClientRect()`。浏览器里中间文字三次都占两个分行矩形。
 
-- **原因**　[AuiLayoutBridge.requiresIndependentInlinePaint](../common/src/main/java/com/sighs/apricityui/layout/AuiLayoutBridge.java#L395) 把背景、阴影、透明度等绘制条件合并进 `atomicInline()`。[NormalFlow](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/block/NormalFlow.java#L341) 据此决定让文字加入父行，或让整个元素作为一个对象参与父行。对象内部仍能换行，但前后的文字已不能和它共享这些行。
-- **建议**　先检查现有 [LineBox.Fragment](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/content/LineBox.java#L34) 能否还原每个外层行内元素在各行覆盖的区域。嵌套元素缺少范围时，再由 AL 补充所属节点和逐行矩形。AUI 按片段绘制背景、处理透明度与命中，图片、控件和 `inline-block` 保留整体占位。
-- **验收**　纯外观切换前后，断行、基线、后缀位置和选区应稳定。另测多层嵌套、带边框与内边距、跨行点击和拖选。保留 [NormalFlowInlineTest](../common/src/test/java/com/sighs/apricityui/webapi/NormalFlowInlineTest.java#L144) 的独立绘制检查，避免单删判断导致背景丢失、文字重绘或空白位置可点击。
+- **AL 计算每行范围**　[NormalFlow](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/block/NormalFlow.java#L195) 判断哪些普通行内元素共享祖先的水平排版。[InlineSpan](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/block/InlineSpan.java) 记录嵌套元素在每行的边框矩形、内容原点和片段索引，通过 [LineBox.inlineBoxes()](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/content/LineBox.java) 提供给宿主。首尾的水平边距、边框与内边距参与占宽，上下边框与内边距扩展绘制区域。图片、控件、`inline-block`、独立定位元素和直接 Flex/Grid 项保留各自的布局。
+- **AUI 决定谁画文字**　[LayoutSource](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/host/LayoutSource.java) 移除了 `atomicInline()`，绑定宿主用 `hasInlineChildren()` 判断有无子内容。[Drawer](../common/src/main/java/com/sighs/apricityui/render/Drawer.java) 根据当前外观选择绘制层。[TextFlowGeometry](../common/src/main/java/com/sighs/apricityui/layout/TextFlowGeometry.java) 复用父行基线、字符停靠点和限行结果。每个文字片段只画一次，富文本光标与对象选框画在子层之上。
+- **按实际行点击**　[Rect](../common/src/main/java/com/sighs/apricityui/render/Rect.java) 和 [HitTestCache](../common/src/main/java/com/sighs/apricityui/render/HitTestCache.java) 使用同一组逐行矩形。多行的外接框仍用于整体定位，短行末尾的空白不会命中该元素。滚动和视觉变换由 AUI 处理。
+- **回归测试**　[InlineLayoutTest](../targets/apricitylayout/src/test/java/com/sighs/apricitylayout/layout/inline/InlineLayoutTest.java) 覆盖浮动、嵌套、从右到左的首尾边缘及折叠空格。[NormalFlowInlineTest](../common/src/test/java/com/sighs/apricityui/webapi/NormalFlowInlineTest.java) 对照断行、基线和后缀。[绘制测试](../common/src/test/java/com/sighs/apricityui/webapi/TextSelectionRenderEdgeTest.java) 记录实际的文字调用与绘制顶点，[命中测试](../common/src/test/java/com/sighs/apricityui/event/InlineFragmentHitTest.java) 检查跨行拖选、变换及滚动后点击，[富文本测试](../common/src/test/java/com/sighs/apricityui/webapi/RichTextObjectTest.java) 检查图片占位、重叠点击与光标顺序。
+
+**本轮验证**　AL 的 272 项、AUI 公共模块的 1558 项和 NeoForge 1.21.1 的 1587 项测试全部通过。3 个 NeoForge、3 个 Fabric 和 4 个 Forge 目标均构建成功。每个目标都运行了同一组 120 项重点测试，普通版与精简版包内均包含本地 AL 新接口。绘制和鼠标操作通过自动化测试验证，未启动游戏实测。
 
 ## 仍需核对的边界
 
@@ -132,7 +135,15 @@
 
 1. **同一输入，两种接入**　[LayoutSizingParityTest](../common/src/test/java/com/sighs/apricityui/layout/LayoutSizingParityTest.java#L45) 对照外框、内容区、基线、文字行和滚动范围。后续新增尺寸规则时，给两种接入方式传入相同的结构化样式，同时用具体数值验证结果。
 2. **修改后再还原**　沿用 [AL 的浏览器几何回放方法](../targets/apricitylayout/wpt/README.md#L69)。每次调整和恢复宽度、文本或滚动后，拿已有树与重新建树的结果逐项比较。主动滚动和复杂混排仍有[覆盖缺口](../targets/apricitylayout/wpt/README.md#L54)，应补针对性样例。几何一致后再测 AUI 的点击、选区与绘制。
-3. **浏览器回放基准**　默认 `wptVerify` 仍未通过。对照仓库的历史基准，`css/css-flexbox/flexbox-justify-content-horiz-006-ref.xhtml` 中一个横坐标的误差从 60 变为 70。修改前的 AL `4cb1f9c` 也能复现这项偏差。用该版本单独生成临时基准再验证，783 个可比页面没有新增回归，增量布局和重新建树的结果全部一致。仓库内的历史基准未改动。
+3. **浏览器回放基准**　在 AL 目录执行 `./gradlew build wptVerify wptSelfTest --offline`。原始基准下 783 个可回放页面的增量布局和重新建树结果全部一致，777 页通过，0 页判定失败，6 页仍有转换或断言限制。保留[原有基准](../targets/apricitylayout/wpt/baseline.json)、样例和 0.25 像素容差。
+
+### Flex 参考页的横坐标偏差已修复
+
+`flexbox-justify-content-horiz-006-ref.xhtml` 用从右到左的行内块模拟 Flex 对齐。[回放程序](../targets/apricitylayout/wpt/java/com/sighs/apricitylayout/wpt/Replay.java) 原先仍定义旧的 `alignedX()`，新接口读不到它。现在按[采集时的约定](../targets/apricitylayout/wpt/tools/probe.js#L153)传入行首、居中或行尾对齐，并传入节点的排版方向。Flex 分配算法保持原样。
+
+宽 200 的容器里，两个行内块分别宽 10 和 50，居中后两侧各留 70。加上页面左边距 8，节点 34 的横坐标从 8 恢复为 **78**，与 Chromium 完全相同。[AUI 对照测试](../common/src/test/java/com/sighs/apricityui/webapi/NormalFlowInlineTest.java#L26) 验证了 Flex 与行内块两种排法。在两种排法中，第一个元素相对容器的横坐标均为 120，第二个均为 70。
+
+两张 Flex 参考页与一张书写方向参考页此前超出容差的 22 个坐标均已精确匹配。额外用零容差检查时，其他分数宽度和位置仍有最多约 0.016 像素的取整差异。
 
 ## 参考代码与测试
 

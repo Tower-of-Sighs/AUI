@@ -13,7 +13,7 @@ import org.joml.Matrix4f;
  */
 public final class CommittedGeometry {
     public static Window.IntersectionRect borderBox(Element element) {
-        Bounds bounds = box(element, false);
+        Bounds bounds = box(committedRect(element), false);
         if (bounds == null) return null;
         AABB visual = transformedBounds(element, bounds.x(), bounds.y(), bounds.width(), bounds.height());
         return visual == null
@@ -21,12 +21,19 @@ public final class CommittedGeometry {
                 : new Window.IntersectionRect(visual.x(), visual.y(), visual.width(), visual.height());
     }
 
-    public static Bounds hitBox(Element element) {
-        return box(element, element != null && "IMG".equals(element.tagName));
+    /** A wrapped inline only covers its individual lines, including their padding and borders. */
+    public static List<Rect> hitRects(Element element) {
+        Rect rect = committedRect(element);
+        if (rect == null || !rect.isDisplayed()) return List.of();
+        List<Rect> fragments = rect.inlineFragments();
+        return fragments == null ? List.of(rect) : fragments;
     }
 
-    private static Bounds box(Element element, boolean body) {
-        Rect rect = committedRect(element);
+    public static Bounds hitBox(Rect rect) {
+        return box(rect, rect != null && "IMG".equals(rect.element.tagName));
+    }
+
+    private static Bounds box(Rect rect, boolean body) {
         if (rect == null || !rect.isDisplayed()) return null;
         var bounds = body ? rect.layout().paddingBox() : rect.layout().borderBox();
         return new Bounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());

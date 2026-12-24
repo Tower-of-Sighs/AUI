@@ -23,9 +23,8 @@ import java.util.Set;
 /**
  * 文档级文字选择的“单元”模型。
  * <p>
- * 单元（unit）是自行绘制可选文本的元素：不是输入控件（AbstractText）、不是由祖先
- * 内联绘制、自身含有可选文本且 user-select 允许。普通流块单元的扁平文本 = 直接文本
- * + 内联后代文本（按绘制顺序拼接）；flex/grid 容器只取直接文本（flex/grid 子项是独立单元）。
+ * 单元（unit）按文字排版范围划分。行内后代与父行共享选区，即使它有自己的绘制层。
+ * 输入控件单独管理选区，flex/grid 容器只取直接文本。
  */
 public final class SelectionUnits {
     /**
@@ -62,7 +61,7 @@ public final class SelectionUnits {
     public static boolean isSelectionUnit(Element element) {
         if (element == null || element instanceof AbstractText) return false;
         if (INLINE_MARKUP_TAGS.contains(element.tagName.toUpperCase(Locale.ROOT))) return false;
-        if (NormalFlow.isInlineTextPaintedByAncestor(element)) return false;
+        if (NormalFlow.isFragmentedInline(element)) return false;
         if (!Interaction.isUserSelectable(element)) return false;
         return !flattenedSelectableText(element).isEmpty();
     }

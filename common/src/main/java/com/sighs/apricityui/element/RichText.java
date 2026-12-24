@@ -16,7 +16,8 @@ import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.render.Rect;
-import com.sighs.apricityui.render.Base;
+import com.sighs.apricityui.render.ForegroundRenderNodeProvider;
+import com.sighs.apricityui.render.RenderNode;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.Operation;
@@ -43,7 +44,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 光标修复 → input 事件），撤销/重做为操作日志（{@link RichTextOperation}，
  * 正/逆操作重放 + 连续输入合并）。
  */
-public class RichText extends Element {
+public class RichText extends Element implements ForegroundRenderNodeProvider {
     private static final int MAX_UNDO_STACK = 128;
     private static final Set<String> REGISTERED_CONTENT_STYLE_DOCUMENTS = ConcurrentHashMap.newKeySet();
 
@@ -312,9 +313,13 @@ public class RichText extends Element {
     }
 
     @Override
-    public void drawPhase(PoseStack poseStack, Base.RenderPhase phase) {
-        super.drawPhase(poseStack, phase);
-        if (phase != Base.RenderPhase.BODY || document == null) return;
+    public List<RenderNode> createForegroundRenderNodes() {
+        return List.of(new RenderNode.ElementForegroundNode(this, this::drawSelection));
+    }
+
+    /** Inline backgrounds and embedded objects must stay behind the caret and selection handles. */
+    private void drawSelection(PoseStack poseStack) {
+        if (document == null) return;
         RichTextSelection selection = document.getRichTextSelection();
         if (selection == null) return;
 

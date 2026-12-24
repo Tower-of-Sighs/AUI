@@ -69,7 +69,6 @@ import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.util.TextMetrics;
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.style.Animation;
-import com.sighs.apricityui.style.Background;
 import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.style.Transition;
@@ -333,20 +332,6 @@ public class Element extends Node {
             if (control != submitter) return;
         }
         entries.add(new FormDataEntry(name, control.getValue()));
-    }
-
-    /** Mixed font backends share the baseline resolved for this visual line by AL. */
-    public static boolean requiresBaselineAnchor(TextFlowGeometry.Line line) {
-        int backends = 0;
-        for (var part : line.fragments()) {
-            if (part.atomic() || part.paintContent().isBlank()) continue;
-            backends |= usesDefaultFontBackend(part.text()) ? 1 : 2;
-        }
-        return backends == 3;
-    }
-
-    private static boolean usesDefaultFontBackend(Text text) {
-        return text.fontFamily == null || text.fontFamily.equals("unset");
     }
 
     private static Text cloneTextForCurrentColor(Text base, String content, int currentColor) {
@@ -1370,8 +1355,7 @@ public class Element extends Node {
      * <p>
      * 不走 {@link #drawPhase}：outline 与元素自身画什么无关，而 {@code Input}/{@code Select} 这类
      * 重写过 drawPhase 的元素对未知阶段一律提前 return，走 drawPhase 会让它们的 outline 丢掉。
-     * 也不像 {@link #drawBackgroundOnly} 那样为行内文本让路——被祖先代画的是背景，outline 没有
-     * 代画者，让路就等于整个元素没有焦点框。
+     * 行内文字即使交给祖先绘制，焦点框仍按当前元素的分行范围绘制。
      */
     @HideFromJS
     public void drawOutlineOnly(PoseStack poseStack) {
@@ -3017,16 +3001,22 @@ public class Element extends Node {
         if (lines.isEmpty()) return;
         Position origin = rectRenderer.getContentPosition();
         var context = document != null && document.hasAnyActiveSelection()
-                ? SelectionUnits.resolveUnitContext(this) : null;
+                ? SelectionUnits.resolveUnitContext(NormalFlow.formattingContext(this)) : null;
         int[] selection = context == null ? null : document.resolveUnitSelectionRange(context.unit());
         Position pos = new Position(0, 0);
+        Element previousOwner = this;
+        boolean paintsOwner = true;
         for (var line : lines) {
-            boolean anchor = requiresBaselineAnchor(line);
+            boolean anchor = line.baselineAnchor();
             for (var fragment : line.fragments()) {
                 if (fragment.atomic() || fragment.paintContent().isEmpty()) continue;
+                if (fragment.owner() != previousOwner) {
+                    previousOwner = fragment.owner();
+                    paintsOwner = NormalFlow.paintsFragment(this, previousOwner);
+                }
+                if (!paintsOwner) continue;
                 pos.x = origin.x + fragment.x() - scrollLeft;
                 pos.y = origin.y + fragment.y() - scrollTop;
-                drawInlineFragmentBackground(poseStack, fragment.owner(), pos, fragment.width(), fragment.height());
                 if (selection != null) {
                     int[] range = SelectionUnits.fragmentRange(context.unit(), fragment, selection);
                     if (range != null && range[0] < fragment.selectableLength()) {
@@ -3034,7 +3024,7 @@ public class Element extends Node {
                         double x0 = pos.x + fragment.advances().xAt(range[0]);
                         double x1 = pos.x + fragment.advances().xAt(end);
                         Graph.drawFillRect(PoseMatrices.of(poseStack), (float) x0, (float) pos.y,
-                                (float) x1, (float) (pos.y + fragment.height()), Text.getSelectionColor(this));
+                                (float) x1, (float) (pos.y + fragment.height()), Text.getSelectionColor(fragment.owner()));
                     }
                 }
                 Text paint = cloneTextForCurrentColor(fragment.text(), fragment.paintContent(),
@@ -3046,24 +3036,6 @@ public class Element extends Node {
                 }
             }
         }
-    }
-
-    private void drawInlineFragmentBackground(PoseStack poseStack, Element owner, Position drawPos, double width, double height) {
-        if (owner == null || owner == this || width <= 0 || height <= 0) return;
-        Style style = owner.getComputedStyle();
-        if (!"inline".equalsIgnoreCase(style.display)) return;
-        Background background = Background.of(owner);
-        if (background == null || background.color == null || "unset".equals(background.color)) return;
-        int color = new Color(background.color).getValue();
-        if ((color >>> 24) == 0) return;
-        Graph.drawFillRect(
-                PoseMatrices.of(poseStack),
-                (float) drawPos.x,
-                (float) drawPos.y,
-                (float) (drawPos.x + width),
-                (float) (drawPos.y + height),
-                color
-        );
     }
 
     @Override
