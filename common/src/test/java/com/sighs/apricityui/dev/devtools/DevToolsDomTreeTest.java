@@ -1,6 +1,5 @@
 package com.sighs.apricityui.dev.devtools;
 
-import com.sighs.apricityui.layout.LayoutCommit;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricitylayout.api.measure.MeasurementScope;
@@ -186,10 +185,7 @@ class DevToolsDomTreeTest {
         try {
             tool.commitStyleRecalc();
             tool.commitRenderState();
-            if (tool.stepScrollRender()) {
-                LayoutCommit.commitScrollTranslation(tool, tool.getScrollShifts());
-                tool.discardScrollShifts();
-            }
+            tool.prepareRender();
             if (controller.prepareRender(tool)) {
                 tool.commitPendingStyleRecalcForRender();
                 tool.commitRenderState();

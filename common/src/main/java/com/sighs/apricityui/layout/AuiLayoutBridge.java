@@ -75,16 +75,13 @@ public final class AuiLayoutBridge {
         return input.bridge.tree.resolve(input.id);
     }
 
-    static boolean hasStickyAncestorOrSelf(Element element) {
-        var input = input(element);
-        return input.bridge.tree.hasStickyAncestorOrSelf(input.id);
-    }
-
     static LayoutEnvironment<?> environment() {
         double font = Size.getRootFontSize();
         return new LayoutEnvironment<>(Size.getWindowWidth(), Size.getWindowHeight(), font, font, 0);
     }
     static final class Input implements LayoutSource {
+        private static final ScrollInfo NO_SCROLL = new ScrollInfo(0, 0, 0, 0, 0, 0);
+        private ScrollInfo scroll = NO_SCROLL;
         final Element element;
         final AuiLayoutBridge bridge;
         final NodeId id;
@@ -106,7 +103,14 @@ public final class AuiLayoutBridge {
                             : e instanceof EmbeddedFrame frame ? frame.getIntrinsicSize() : ((Select) e).getIntrinsicSize();
                     return MeasureResult.of(size.width(), size.height());
                 });
-            tree.setScrollProvider(id, e -> new ScrollInfo(e.getScrollLeft(), e.getScrollTop(), 0, 0, 0, 0));
+            // Every descendant reads its ancestors' offsets. Share the snapshot until an axis moves.
+            tree.setScrollProvider(id, e -> {
+                double x = e.getScrollLeft(), y = e.getScrollTop();
+                if (scroll.scrollLeft() != x || scroll.scrollTop() != y) {
+                    scroll = x == 0 && y == 0 ? NO_SCROLL : new ScrollInfo(x, y, 0, 0, 0, 0);
+                }
+                return scroll;
+            });
         }
         public NodeId parent() { return node(element.parentElement); }
         public Object routeIdentity() { return element.getRouteArray(); }

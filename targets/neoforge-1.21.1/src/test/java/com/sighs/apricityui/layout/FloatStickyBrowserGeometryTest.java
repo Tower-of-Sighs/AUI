@@ -280,11 +280,9 @@ class FloatStickyBrowserGeometryTest {
     }
 
     private static void scroll(Element port, double x, double y) {
-        double dx = x - port.scrollLeft;
-        double dy = y - port.scrollTop;
         port.scrollLeft = port.targetScrollLeft = x;
         port.scrollTop = port.targetScrollTop = y;
-        port.document.commitImmediateScroll(port, dx, dy);
+        port.document.commitImmediateScroll(port);
     }
 
     private static Element get(Document doc, String id) {

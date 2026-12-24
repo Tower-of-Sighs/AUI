@@ -111,7 +111,7 @@ public class Document {
      * 文本拖拽（从选区内部按下后拖动）的文档级状态。
      */
     private final TextDragState textDrag = new TextDragState();
-    private final ArrayList<ScrollShift> scrollShifts = new ArrayList<>();
+    private final Set<Element> scrolledElements = Collections.newSetFromMap(new IdentityHashMap<>());
     public Html documentElement;
     public Head head;
     public Body body;
@@ -987,8 +987,8 @@ public class Document {
         boolean styleChanged = commitPendingStyleRecalcForRender();
         boolean queuedGeometry = (styleChanged || render.hasPendingWork()) && commitRenderStateForMotion();
         boolean motionGeometry = sampleMotion();
-        boolean scrollChanged = stepScrollRender();
-        return layout.commitFrame(queuedGeometry, motionGeometry, scrollChanged);
+        stepScrollRender();
+        return layout.commitFrame(queuedGeometry, motionGeometry, scrolledElements);
     }
 
     public void commitMotionHitTest() {
@@ -1012,10 +1012,9 @@ public class Document {
      * Advances smooth scrolling once per paint frame and reports whether a visible offset changed.
      */
     public boolean stepScrollRender() {
-        scrollShifts.clear();
+        scrolledElements.clear();
         if (!isActive()) return false;
         if (activeScrollElements.isEmpty()) return false;
-        boolean changed = false;
         for (Element element : new ArrayList<>(activeScrollElements)) {
             if (element == null || !element.isConnected()) {
                 activeScrollElements.remove(element);
@@ -1025,33 +1024,14 @@ public class Document {
             if (elementChanged) {
                 element.getLayout().invalidateScrollVersion();
                 render.markHitTestDirty(element);
-                scrollShifts.add(new ScrollShift(
-                        element,
-                        element.getScrollRenderStepDeltaLeft(),
-                        element.getScrollRenderStepDeltaTop()
-                ));
-                changed = true;
+                scrolledElements.add(element);
             }
             if (!element.needsScrollRenderStep()) {
                 activeScrollElements.remove(element);
             }
         }
-        if (changed) render.markVisualDirty();
-        return changed;
-    }
-
-    /**
-     * 本帧 stepScrollRender 产生的滚动位移；仅当 stepScrollRender 返回 true 时非空。
-     */
-    public List<ScrollShift> getScrollShifts() {
-        return scrollShifts;
-    }
-
-    /**
-     * 滚动帧改走全量 LayoutCommit 时调用，丢弃未被平移快速路径消费的位移记录。
-     */
-    public void discardScrollShifts() {
-        scrollShifts.clear();
+        if (!scrolledElements.isEmpty()) render.markVisualDirty();
+        return !scrolledElements.isEmpty();
     }
 
     void registerActiveScroll(Element element) {
@@ -1067,13 +1047,13 @@ public class Document {
 
     /** Thumb dragging publishes the new offset before scroll listeners run. */
     @HideFromJS
-    public void commitImmediateScroll(Element element, double dx, double dy) {
-        if (dx == 0 && dy == 0) return;
+    public void commitImmediateScroll(Element element) {
         element.getLayout().invalidateScrollVersion();
         if (!isActive() || !element.isConnected()) return;
         try (ContextScope ignored = withContext(this)) {
-            LayoutCommit.commitScrollTranslation(this, List.of(new ScrollShift(element, dx, dy)));
-            render.updateHitTestSubtrees(Set.of(element));
+            Set<Element> roots = Set.of(element);
+            LayoutCommit.commitScrollTranslation(this, roots);
+            render.updateHitTestSubtrees(roots);
             render.markVisualDirty();
         }
     }
@@ -1792,13 +1772,6 @@ public class Document {
         LifecycleState(String readyStateValue) {
             this.readyStateValue = readyStateValue;
         }
-    }
-
-    /**
-     * 一次渲染帧内滚动容器的位移记录。滚动只让后代整体平移，
-     * {@code LayoutCommit.commitScrollTranslation} 借此避免全量几何重建。
-     */
-    public record ScrollShift(Element element, double dx, double dy) {
     }
 
     public static final class ContextScope implements AutoCloseable {

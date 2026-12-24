@@ -251,17 +251,19 @@ public class Rect {
         return displayed;
     }
 
-    /**
-     * 滚动平移快速路径：滚动只让子树的绘制位置整体偏移，盒模型、尺寸、圆角、
-     * 背景都不变。平移 position 并丢弃派生位置缓存（尺寸类缓存与位置无关，保留）。
-     * 不就地修改 position 字段——它可能引用共享的 {@link Position#ZERO}。
-     */
-    public void translate(double dx, double dy) {
+    /** Move the committed box to AL's current origin and keep its measured inline slices. */
+    public void moveTo(com.sighs.apricitylayout.api.geometry.Position origin) {
+        LayoutResult moved = layout.withRenderOrigin(origin);
+        if (moved == layout) return;
         if (inlineFragments != null) {
-            for (Rect fragment : inlineFragments) fragment.translate(dx, dy);
+            double dx = origin.x - position.x, dy = origin.y - position.y;
+            for (Rect fragment : inlineFragments) {
+                fragment.moveTo(new com.sighs.apricitylayout.api.geometry.Position(
+                        fragment.position.x + dx, fragment.position.y + dy));
+            }
         }
-        layout = layout.withPosition(layout.borderBox().x() + dx, layout.borderBox().y() + dy);
-        position = new Position(layout.renderOrigin().x, layout.renderOrigin().y);
+        layout = moved;
+        position = new Position(origin.x, origin.y);
         visualBounds = null;
         transformedBounds = null;
         transformedBoundsComputed = false;

@@ -1,8 +1,12 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.geometry.LayoutResult;
+import com.sighs.apricitylayout.api.geometry.Rect;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.parser.HTML;
+import com.sighs.apricityui.render.RenderBatchStats;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -119,12 +123,152 @@ class ScrollCommitTest {
         Element inner = document.getElementById("inner");
         double y = marker.getLayout().getCommittedRectIfValid().position.y;
         inner.scrollTop = 12;
-        document.commitImmediateScroll(inner, 0, 12);
+        document.commitImmediateScroll(inner);
         assertEquals(y, marker.getLayout().getCommittedRectIfValid().position.y, .001);
         assertEquals(y, Position.forRender(marker).y, .001);
         outer.scrollTop = 7;
-        document.commitImmediateScroll(outer, 0, 7);
+        document.commitImmediateScroll(outer);
         assertEquals(y - 7, marker.getLayout().getCommittedRectIfValid().position.y, .001);
         assertEquals(y - 7, Position.forRender(marker).y, .001);
+    }
+
+    @Test
+    void simultaneousScrollDoesNotTranslateAnAncestorTwiceWhenResolvingTransforms() {
+        open("nested", """
+                <div id="outer" style="position:relative;overflow:hidden;width:150px;height:100px">
+                  <div id="wrapper" style="margin-left:-3px;margin-top:-2px;width:300px;height:220px">
+                    <div id="inner" style="overflow:hidden;width:180px;height:120px;transform:scale(1.25)">
+                      <div id="content" style="width:380px;height:280px;padding:4px;border:2px solid">text</div>
+                      <div id="absolute" style="position:absolute;left:70px;top:50px;width:20px;height:20px"></div>
+                      <div id="fixed" style="position:fixed;left:90px;top:60px;width:30px;height:30px">
+                        <div id="child" style="height:10px"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                """);
+        document.tickFrame();
+        Element outer = document.getElementById("outer");
+        Element inner = document.getElementById("inner");
+        Element content = document.getElementById("content");
+        var initial = content.getLayout().getCommittedRectIfValid();
+        var start = initial.position;
+        outer.scrollTo(33.25, 24.5);
+        inner.scrollTo(12.75, 15.5);
+        try (var probe = MeasurementScope.probeMeasurements()) {
+            assertTrue(document.prepareRender());
+            assertEquals(0, probe.count());
+        }
+        assertTrue(outer.scrollLeft > 0 && outer.scrollTop > 0 && inner.scrollLeft > 0 && inner.scrollTop > 0);
+        assertSame(initial, content.getLayout().getCommittedRectIfValid());
+        assertEquals(start.x - outer.scrollLeft - inner.scrollLeft, initial.position.x, .001);
+        assertEquals(start.y - outer.scrollTop - inner.scrollTop, initial.position.y, .001);
+        assertParity("wrapper", "inner", "content", "absolute", "fixed", "child");
+    }
+
+    @Test
+    void inverseScalesStopCancellingWhenTheirOriginsMoveApart() {
+        open("inverse", """
+                <div id="outer" style="overflow:hidden;width:100px;height:60px;transform:scale(2);transform-origin:0 0">
+                  <div id="inner" style="width:200px;height:180px;transform:scale(0.5);transform-origin:0 0"></div>
+                </div>
+                """);
+        document.tickFrame();
+        Element outer = document.getElementById("outer");
+        var state = document.getElementById("inner").getLayout();
+        assertEquals(0, state.getCommittedWorldTransformIfValid().m31(), .001);
+        outer.scrollTop = 10;
+        document.commitImmediateScroll(outer);
+        double fast = state.getCommittedWorldTransformIfValid().m31();
+        assertParity("inner");
+        assertEquals(-10, state.getCommittedWorldTransformIfValid().m31(), .001);
+        assertEquals(-10, fast, .001);
+    }
+
+    @Test
+    void viewportScrollDoesNotChangeTheStaticAnchorOfFixedContentOnRelayout() {
+        open("viewport", """
+                <div style="height:20px"></div>
+                <div style="width:900px;height:800px;margin-left:8px">
+                  <div id="fixed" style="position:fixed;width:30px;height:10px"></div>
+                  <div id="absolute" style="position:absolute;left:28px;top:30px;width:30px;height:10px"></div>
+                </div>
+                """);
+        document.tickFrame();
+        Element viewport = document.documentElement;
+        viewport.scrollLeft = 4.5;
+        viewport.scrollTop = 10.25;
+        document.commitImmediateScroll(viewport);
+        var fixed = document.getElementById("fixed").getLayout().getCommittedRectIfValid().position;
+        var absolute = document.getElementById("absolute").getLayout().getCommittedRectIfValid().position;
+        assertEquals(8, fixed.x, .001);
+        assertEquals(20, fixed.y, .001);
+        assertEquals(23.5, absolute.x, .001);
+        assertEquals(19.75, absolute.y, .001);
+        assertParity("fixed", "absolute");
+    }
+
+    @Test
+    void stickyAndItsTextFollowTheHeaderThroughPinReleaseAndReturn() {
+        open("sticky", """
+                <div id="port" style="overflow:hidden;width:100px;height:80px">
+                  <div style="width:220px;height:160px">
+                    <div style="height:25px"></div>
+                    <div id="header" style="position:sticky;top:10px;left:10%;width:30px;height:20px;margin-left:20px">
+                      <div id="label" style="font-size:10px;line-height:12px">abc</div>
+                    </div>
+                  </div>
+                  <div style="height:180px"></div>
+                </div>
+                """);
+        document.tickFrame();
+        Element port = document.getElementById("port");
+        Element label = document.getElementById("label");
+        // Same sticky thresholds as FloatStickyBrowserGeometryTest, with a text descendant.
+        for (int[] frame : new int[][]{{60, 60, 10, 10}, {120, 155, 10, -15}, {0, 0, 20, 25}}) {
+            var rect = label.getLayout().getCommittedRectIfValid();
+            var flow = TextFlowGeometry.of(label);
+            port.scrollLeft = port.targetScrollLeft = frame[0];
+            port.scrollTop = port.targetScrollTop = frame[1];
+            try (var probe = MeasurementScope.probeMeasurements()) {
+                document.commitImmediateScroll(port);
+                assertSame(rect, label.getLayout().getCommittedRectIfValid());
+                assertSame(flow, TextFlowGeometry.of(label));
+                assertEquals(0, probe.count());
+            }
+            assertEquals(frame[2], rect.position.x, .001);
+            assertEquals(frame[3], rect.position.y, .001);
+            assertParity("header", "label");
+        }
+    }
+
+    private void assertParity(String... ids) {
+        LayoutResult[] fast = new LayoutResult[ids.length];
+        for (int i = 0; i < ids.length; i++) {
+            Element element = document.getElementById(ids[i]);
+            var rect = element.getLayout().getCommittedRectIfValid();
+            assertNotNull(rect, ids[i]);
+            fast[i] = rect.layout();
+            Position origin = Position.forRender(element);
+            assertEquals(origin.x, rect.position.x, .001, ids[i] + " x");
+            assertEquals(origin.y, rect.position.y, .001, ids[i] + " y");
+            assertBox(ids[i], AuiLayoutBridge.resolve(element).borderBox(), fast[i].borderBox());
+        }
+        // Drop local offsets too. A full commit alone can reuse the fast path's valid geometry.
+        document.documentElement.getLayout().invalidateLayoutSubtree();
+        LayoutCommit.commitNow(document, RenderBatchStats.FullCommitReason.EXPLICIT);
+        for (int i = 0; i < ids.length; i++) {
+            var full = document.getElementById(ids[i]).getLayout().getCommittedRectIfValid().layout();
+            assertBox(ids[i], full.borderBox(), fast[i].borderBox());
+            assertBox(ids[i], full.paddingBox(), fast[i].paddingBox());
+            assertBox(ids[i], full.clientBox(), fast[i].clientBox());
+            assertBox(ids[i], full.contentBox(), fast[i].contentBox());
+            assertEquals(full.baseline(), fast[i].baseline(), .001, ids[i]);
+        }
+    }
+
+    private static void assertBox(String id, Rect expected, Rect actual) {
+        assertArrayEquals(new double[]{expected.x(), expected.y(), expected.width(), expected.height()},
+                new double[]{actual.x(), actual.y(), actual.width(), actual.height()}, .001, id);
     }
 }

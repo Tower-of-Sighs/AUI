@@ -37,8 +37,6 @@ public final class ScrollModel {
     private DragAxis dragAxis = DragAxis.NONE;
     private double dragPointerOffset;
     private boolean scrollbarPointerActive;
-    private double lastRenderStepDeltaLeft;
-    private double lastRenderStepDeltaTop;
     /**
      * 上一帧指针是否停在滑块上，用于驱动 ::-webkit-scrollbar-thumb:hover 重绘。
      */
@@ -110,8 +108,6 @@ public final class ScrollModel {
     public boolean stepRender() {
         if (!needsRenderStep()) {
             lastRenderStepNs = 0L;
-            lastRenderStepDeltaLeft = 0;
-            lastRenderStepDeltaTop = 0;
             return false;
         }
 
@@ -120,24 +116,8 @@ public final class ScrollModel {
         double frameScale = consumeFrameScale();
         stepHorizontalScroll(frameScale);
         stepVerticalScroll(frameScale);
-        lastRenderStepDeltaLeft = owner.scrollLeft - previousLeft;
-        lastRenderStepDeltaTop = owner.scrollTop - previousTop;
         return Double.compare(previousLeft, owner.scrollLeft) != 0
                 || Double.compare(previousTop, owner.scrollTop) != 0;
-    }
-
-    /**
-     * 最近一次 {@link #stepRender()} 产生的 scrollLeft 位移；供滚动平移快速路径使用。
-     */
-    public double getLastRenderStepDeltaLeft() {
-        return lastRenderStepDeltaLeft;
-    }
-
-    /**
-     * 最近一次 {@link #stepRender()} 产生的 scrollTop 位移；供滚动平移快速路径使用。
-     */
-    public double getLastRenderStepDeltaTop() {
-        return lastRenderStepDeltaTop;
     }
 
     public boolean needsRenderStep() {
@@ -386,10 +366,9 @@ public final class ScrollModel {
             owner.targetScrollLeft = clamped;
         }
         lastRenderStepNs = 0L;
-        if (owner.document != null) {
-            owner.document.commitImmediateScroll(owner, owner.scrollLeft - previousLeft, owner.scrollTop - previousTop);
-        } else if (owner.scrollLeft != previousLeft || owner.scrollTop != previousTop) {
-            owner.getLayout().invalidateScrollVersion();
+        if (owner.scrollLeft != previousLeft || owner.scrollTop != previousTop) {
+            if (owner.document != null) owner.document.commitImmediateScroll(owner);
+            else owner.getLayout().invalidateScrollVersion();
         }
         owner.dispatchScrollEventIfChanged(beforeLeft, beforeTop);
     }

@@ -153,7 +153,7 @@ class InlineFragmentHitTest {
         var visible = new Position(lastPoint.x, lastPoint.y - 20);
         try (var probe = MeasurementScope.probeMeasurements()) {
             paragraph.scrollTop = 20;
-            document.commitImmediateScroll(paragraph, 0, 20);
+            document.commitImmediateScroll(paragraph);
             assertSame(inner, document.hitTest(visible));
             assertTrue(MouseEvent.checkCursor(inner, visible));
             assertSame(paragraph, document.hitTest(firstPoint));

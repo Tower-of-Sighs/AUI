@@ -187,7 +187,7 @@ public final class LayoutLifecycle {
         return true;
     }
 
-    public boolean commitFrame(boolean styleNeedsGeometryCommit, boolean motionNeedsGeometryCommit, boolean scrollChanged) {
+    public boolean commitFrame(boolean styleNeedsGeometryCommit, boolean motionNeedsGeometryCommit, Set<Element> scrolled) {
         Document document = owner;
         if (needsInitialFullCommit() && LayoutCommit.isInitialCommitSlicingEnabled()) {
             boolean incomplete = LayoutCommit.advanceInitialCommitForRender(document);
@@ -196,7 +196,6 @@ public final class LayoutLifecycle {
             document.drainMotionLayoutRoots();
             document.drainMotionSubtreeLayoutRoots();
             document.drainMotionGeometryRoots();
-            document.discardScrollShifts();
             return !incomplete;
         }
         if (styleNeedsGeometryCommit) {
@@ -220,18 +219,13 @@ public final class LayoutLifecycle {
                 // transform is computed from the element's own route, so committing
                 // the affected subtrees is enough. Transform does not affect layout.
                 if (!motionGeometryRoots.isEmpty()) transformRoots.addAll(motionGeometryRoots);
-                if (scrollChanged) {
-                    // Same split as the scroll branch below: the scroll shifts only
-                    // translate the affected subtrees.
-                    LayoutCommit.commitScrollTranslation(document, document.getScrollShifts());
-                }
+                if (!scrolled.isEmpty()) LayoutCommit.commitScrollTranslation(document, scrolled);
                 // 子树重建使用当前滚动位置，排在平移之后覆盖重叠部分，避免被平移两次。
                 if (!motionSubtreeRoots.isEmpty()) LayoutCommit.commitSubtrees(document, motionSubtreeRoots);
                 LayoutCommit.commitTransforms(document, transformRoots);
             }
-            document.discardScrollShifts();
             document.commitMotionHitTest();
-        } else if (scrollChanged) {
+        } else if (!scrolled.isEmpty()) {
             // 滚动只平移子树几何：走 commitScrollTranslation 快速路径，
             // 避免每帧全量 Rect 重建（JFR 里滚动帧的主要分配/耗时来源）。
             Set<Element> layoutRoots = document.drainMotionLayoutRoots();
@@ -239,9 +233,8 @@ public final class LayoutLifecycle {
             Set<Element> geometryRoots = document.drainMotionGeometryRoots();
             if (!layoutRoots.isEmpty() || (motionNeedsGeometryCommit && geometryRoots.isEmpty() && subtreeRoots.isEmpty())) {
                 LayoutCommit.commit(document, !layoutRoots.isEmpty() ? FullCommitReason.MOTION_LAYOUT : FullCommitReason.MOTION_FALLBACK);
-                document.discardScrollShifts();
             } else {
-                LayoutCommit.commitScrollTranslation(document, document.getScrollShifts());
+                LayoutCommit.commitScrollTranslation(document, scrolled);
                 if (!subtreeRoots.isEmpty()) LayoutCommit.commitSubtrees(document, subtreeRoots);
                 if (!geometryRoots.isEmpty()) LayoutCommit.commitTransforms(document, geometryRoots);
             }
