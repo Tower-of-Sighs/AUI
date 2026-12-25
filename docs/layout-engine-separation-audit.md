@@ -1,8 +1,8 @@
 # AUI 到 AL 的布局引擎分离审计
 
-**滚动快速平移已核对。** 修复了嵌套滚动时重复移动、父子缩放抵消后沿用旧变换，以及固定元素在重排时跳动的问题。AL 统一计算滚动后的位置，AUI 负责更新绘制和点击区域。下一项是评估文字限行范围和复用布局盒。
+**已核对限行范围并复用布局盒。** AL 保留所有文字行，标出每个文字项能显示到哪一行。AUI 依据标记绘制、处理省略号和鼠标点击，键盘选择与复制仍能访问全文。调试器、画布和内嵌网页直接读取 AL 给出的盒区域。四项主要工作已完成，锚点浮层放置保留为可选扩展。
 
-2026-12-23 的调研最初对照了 AUI `77ac9fd2` 和 ApricityLayout（AL）`4e0aadc`。2026-12-24 的行内布局与回放修复基于 AUI `7cf4316a` 和 AL `904716c`，滚动核对基于 AUI `a67f6a34` 和 AL `5f43e6b`。默认的[依赖版本](../gradle.properties#L9)仍为 `0.5.0`，验证本文改动需通过[本地组合构建](../common/settings.gradle#L19)启用 `-PuseLocalApricityLayout=true`。
+2026-12-23 的调研最初对照了 AUI `77ac9fd2` 和 ApricityLayout（AL）`4e0aadc`。2026-12-24 的行内布局与回放修复基于 AUI `7cf4316a` 和 AL `904716c`，滚动核对基于 AUI `a67f6a34` 和 AL `5f43e6b`。本次限行与盒区域核对基于 AUI `f652a694` 和 AL `dbd2380`。默认的[依赖版本](../gradle.properties#L9)仍为 `0.5.0`，验证本文改动需通过[本地组合构建](../common/settings.gradle#L19)启用 `-PuseLocalApricityLayout=true`。
 
 ## 建议实施顺序
 
@@ -11,7 +11,7 @@
 | 已完成 | 统一独立树与绑定树的尺寸规则 | 盒模型决定最小和最大尺寸的范围。两种接入方式共用 Flex 收缩算法，已有 17 项自动对照测试。 |
 | 已完成 | 分开行内换行和独立绘制 | AL 给出每行覆盖的范围。AUI 逐行绘制和命中，切换外观时断行、基线、后缀和选区保持稳定。 |
 | 已完成 | 核对滚动快速平移 | 两种接入方式都使用 AL 原点。新增样例中，滚动后的位置、盒区域、基线和命中与完整计算一致，纯滚动没有新增测量。 |
-| 4 | 评估限行范围，复用已有盒区域 | 分清完整文本、限行和视口裁剪。调试器直接读取布局盒，避免反推尺寸。 |
+| 已完成 | 评估限行范围，复用已有盒区域 | 混合行高和并排文字项按实际排版限行，视口裁剪单独处理。调试器与纹理绘制复用 AL 盒，滚动条空槽与相邻像素边界已验证。 |
 | 可选 | 抽取锚点浮层放置 | 多个控件确实能共享规则时再提取。修正提示框估宽可单独做。 |
 
 **分工原则**　AUI 负责把 CSS、DOM、翻译和控件状态转换为布局输入，并提供字体和资源度量。AL 根据这些输入计算盒子、行、片段、基线、位置和滚动范围。绘制、屏幕投影、输入事件和缓存提交留在 AUI。AL 的 Java 8 公共接口应能在没有 Minecraft、DOM 和渲染器的程序里使用。
@@ -52,8 +52,8 @@
 | 纵向 Flex，起始高度 120，收缩后的高度 | 120 | **80** | 80 |
 | 纵向 Flex，起始高度 60，布局后的高度 | 60 | 60 | 60 |
 
-- **最小和最大尺寸**　宽 50、最大宽 15、左右内边距各 2、无边框时，`content-box` 允许外框宽到 19，`border-box` 则把外框限制到 15。[Sizing](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/Sizing.java#L415)、[浮动避让](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/block/NormalFlow.java#L778)、[表格行高](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/table/TableLayout.java#L228) 和 [Flex 分配](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/flex/FlexLayout.java#L1003) 统一按盒模型处理边框与内边距。滚动条预留空间在算可用内容尺寸时另扣一次。
-- **纵向 Flex**　一个可收缩的块项目含 10 × 10 的子块，`flex-basis` 为 120 时可以缩进高度为 80 的容器。[自动最小尺寸](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/flex/FlexLayout.java#L1026) 由内容及样式决定。若子块高 100，自动下限会保护内容，明确指定 `min-height: 0` 可让项目缩到 80。多余空间如何分给相邻项目见 [FlexMinMaxDistributionTest](../common/src/test/java/com/sighs/apricityui/webapi/FlexMinMaxDistributionTest.java)。
+- **最小和最大尺寸**　宽 50、最大宽 15、左右内边距各 2、无边框时，`content-box` 允许外框宽到 19，`border-box` 则把外框限制到 15。[Sizing](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/Sizing.java#L415)、[浮动避让](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/block/NormalFlow.java#L814)、[表格行高](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/table/TableLayout.java#L228) 和 [Flex 分配](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/flex/FlexLayout.java#L1010) 统一按盒模型处理边框与内边距。滚动条预留空间在算可用内容尺寸时另扣一次。
+- **纵向 Flex**　一个可收缩的块项目含 10 × 10 的子块，`flex-basis` 为 120 时可以缩进高度为 80 的容器。[自动最小尺寸](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/flex/FlexLayout.java#L1033) 由内容及样式决定。若子块高 100，自动下限会保护内容，明确指定 `min-height: 0` 可让项目缩到 80。多余空间如何分给相邻项目见 [FlexMinMaxDistributionTest](../common/src/test/java/com/sighs/apricityui/webapi/FlexMinMaxDistributionTest.java)。
 - **子元素百分比**　[提前测量父级](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/Sizing.java#L795) 和最终布局按相同规则扣除内边距。父级内容高度限制为 20、上下内边距各 2 时，高度为 100% 的子元素也得到 20。由宽高比推导高度的情况同样有[回归测试](../targets/apricitylayout/src/test/java/com/sighs/apricitylayout/RetainedLayoutTest.java#L702)。
 - **接入注意事项**　需要限制外框的控件应明确传入 `border-box`，如[右键菜单](../common/src/main/java/com/sighs/apricityui/ui/ContextMenu.java#L29)。允许内容缩小的面板可明确设置最小高度，如[弹窗内容区](../common/src/main/java/com/sighs/apricityui/ui/DialogWindow.java#L107)。继续由 AUI 解析这些样式，AL 无需根据宿主类型猜测尺寸含义。
 
@@ -91,7 +91,7 @@
 **浏览器复核**　使用本机 Edge 155.0.4283.62，设备像素比为 4，直接载入下方 `ScrollCommitTest` 中的页面。视口滚动后，固定元素在重新布局前后均为 (8, 20)，绝对定位元素从 (28, 30) 移到 (23.5, 19.75)。父子缩放样例中，子元素的布局位置上移 10，变换再向上移动 10，浏览器测得的屏幕纵坐标为 −20。嵌套滚动按浏览器实际滚动量核对，外层横向滚动 6.75 后，中间父框左边缘从 −3 移到 −9.75。
 
 - **AL 计算位置**　独立树的 [updateOrigins](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/tree/TreeState.java#L312) 和绑定树的 [renderOrigin](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/LayoutTree.java#L202) 使用同一个 [Positioning.forRender](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/positioned/Positioning.java#L78)。[withRenderOrigin](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/geometry/LayoutResult.java#L49) 从外边距前的原点更新各层盒与基线，复用尺寸。固定元素在某一轴两端都为 `auto` 时，[静态位置](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/positioned/AbsoluteLayout.java#L106) 使用父级未滚动、未吸附时的位置，保留布局偏移和外边距。
-- **AUI 更新画面和点击区域**　[Document](../common/src/main/java/com/sighs/apricityui/init/Document.java#L1014) 记录本帧滚动的容器。[LayoutCommit](../common/src/main/java/com/sighs/apricityui/layout/LayoutCommit.java#L433) 先更新受影响的全部矩形，再计算依赖祖先位置的变换。这样计算内层缩放时就不会提前重建父框并再次平移它。两次缩放可能只在某一帧互相抵消，因此复用变换前还要确认整条祖先路径都没有变换。[Rect.moveTo](../common/src/main/java/com/sighs/apricityui/render/Rect.java#L255) 同步移动行内片段。尺寸等其他布局输入变化时仍重新构建矩形。
+- **AUI 更新画面和点击区域**　[Document](../common/src/main/java/com/sighs/apricityui/init/Document.java#L1014) 记录本帧滚动的容器。[LayoutCommit](../common/src/main/java/com/sighs/apricityui/layout/LayoutCommit.java#L433) 先更新受影响的全部矩形，再计算依赖祖先位置的变换。这样计算内层缩放时就不会提前重建父框并再次平移它。两次缩放可能只在某一帧互相抵消，因此复用变换前还要确认整条祖先路径都没有变换。[Rect.moveTo](../common/src/main/java/com/sighs/apricityui/render/Rect.java#L279) 同步移动行内片段。尺寸等其他布局输入变化时仍重新构建矩形。
 - **接口调整**　移除了 AUI 的 `ScrollShift`、`accumulateShift` 和 AL 的 `LayoutTree.hasStickyAncestorOrSelf`。普通元素、粘性元素及其后代都按 AL 当前原点更新。拖动滚动条时 AUI 在派发事件前调用 `commitImmediateScroll(element)`。
 
 **如何复核**
@@ -106,15 +106,47 @@
 
 使用本地 AL 的 3 个 NeoForge、3 个 Fabric 和 4 个 Forge 目标均构建成功，无失败或跳过的测试。逐个检查了普通版和精简版共 20 个包，每个包内的 171 个 AL 类都与本地构建一致。未启动 Minecraft 实测，也未测量游戏帧率。
 
-## 仍需核对的边界
+### 4. 已完成，评估限行范围，复用已有盒区域
 
-### 4. 文字限行、盒区域与像素取整
+#### 完整文字、限行和视口裁剪
 
-- **限行**　AL 的 [InlineContent](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/content/InlineContent.java#L120) 限制测量高度，完整行仍可查询。[TextFlowGeometry](../common/src/main/java/com/sighs/apricityui/layout/TextFlowGeometry.java#L44) 按行序号生成可绘制内容，[TextMetrics](../common/src/main/java/com/sighs/apricityui/util/TextMetrics.java) 处理省略号。先测混合行高、同一高度有多个 Flex/Grid 文字项、末片段为图片的场景。需要时让 AL 标出限行边界，视口裁剪和省略标记留在 AUI。不能靠总高度除以固定行高推算。
-- **复制与命中**　保留 [FlexDirectTextWrapTest](../common/src/test/java/com/sighs/apricityui/webapi/FlexDirectTextWrapTest.java#L50) 和 [RichTextSelectionTest](../common/src/test/java/com/sighs/apricityui/webapi/RichTextSelectionTest.java#L83) 的区分。鼠标按实际显示内容命中，键盘、复制和滚动可使用完整内容。再用 `BrowserTextWrappingTest` 和 `AbsoluteTextShrinkToFitTest` 检查限宽行为。
-- **调试器**　[DevToolsController](../common/src/main/java/com/sighs/apricityui/dev/devtools/DevToolsController.java#L1454) 从视觉外接框扣边框和内边距，可能漏掉滚动条预留空间，也难以还原缩放前的位置。优先读取有效 `Rect.layout()` 的 [LayoutResult](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/geometry/LayoutResult.java#L21)。`paddingBox` 包含预留空间，`clientBox` 扣除预留，`contentBox` 再扣内边距。由 AUI 投影各盒的角并绘制高亮。
-- **滚动条**　[ScrollModel](../common/src/main/java/com/sighs/apricityui/behavior/ScrollModel.java#L298) 已读取 AL 的滚动条预留、可视区尺寸和所在侧。先验证双侧预留和镜像空槽，继续由 AUI 管理轨道、滑块、拖动和外观。
-- **像素取整**　AL 保留小数坐标，AUI 通过 [DevicePixelGrid](../common/src/main/java/com/sighs/apricityui/render/DevicePixelGrid.java#L17) 对齐纹理。可用宽 100 的三等分网格，按 1.25 倍和 1.5 倍显示，检查相邻边是否重合、总宽是否守恒。若出现缝隙，比较统一取整左右边再相减与分别取整起点和宽度的差异，保留 [Grid 小数尺寸测试](../common/src/test/java/com/sighs/apricityui/webapi/LayoutPositionTest.java#L1792)。
+| 样例 | 观察到的问题 | 修正后 |
+| --- | --- | --- |
+| 并排的 Flex 或 Grid 文字项分别是 `A\nB` 和 `C\nD`，各限一行 | AUI 按整份行列表计数，只画出 A | **A 和 C 同时显示**，点击各自行首得到原文偏移 0 和 3，复制得到 `A\nBC\nD` |
+| 混排行高为 20 和 10，限一行 | 在 AL `dbd2380` 上实测，限一行仍占 **30** | 自动高度 **20**，完整滚动高度 **30**。将行数改为 2、取消限制、再改回 1，高度依次为 30、30、20 |
+| 三行文字各高 20，视口高 20，未设行数上限 | 自身或父级裁掉的文字仍能被鼠标点中 | 向下滚动 20，原位置命中第二行，偏移为 2。滚出去的第一行不再命中，仍复用同一份文字行 |
+| 限一行，行尾带图片且开启省略号 | 末尾没有文字片段可附加标记，隐藏的图片还可能被点击 | 放得下时保留图片并单独画一次 `...`。放不下时依次退回前面的图片或文字，缩短背景和点击区域，隐藏被省略图片的选框 |
+
+- **AL 标记限行边界**　[LineBox.clamp()](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/content/LineBox.java#L15) 区分普通行 `NONE`、最后显示的一行 `LAST_VISIBLE` 和被限行隐藏的行 `HIDDEN`。只有后面还有行被隐藏时才标出末行。[普通流](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/block/NormalFlow.java#L303) 使用基线对齐后的实际行底计算自动高度，保留独立块与需要计入高度的浮动。[直接文字和叶子文字](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/inline/LineBoxLayout.java#L125) 每个文字项单独计数。行的 `availableLeft()` 和 `availableRight()` 给出避开浮动、分配项目或网格列后的可用左右边界。完整来源区间、行内对象及[滚动范围](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/ScrollArea.java#L93)仍可查询。
+- **AUI 处理显示和操作**　[TextFlowGeometry](../common/src/main/java/com/sighs/apricityui/layout/TextFlowGeometry.java#L163) 根据字体宽度预留省略号，原文恰好也是 `...` 时，省略标记仍然没有可选字符。[鼠标命中](../common/src/main/java/com/sighs/apricityui/behavior/TextSelection.java#L97) 还会检查自身及祖先的溢出裁剪，拖选出界时仍能找到附近的可见位置。[键盘导航](../common/src/main/java/com/sighs/apricityui/behavior/richtext/RichTextNavigation.java#L16) 保留完整行和图片占位。限行隐藏的对象、后代、光标和选框不显示，解除限制后恢复。滚动只能改变视口看到的位置，不能解除限行。
+- **交叉验证**　[独立树测试](../targets/apricitylayout/src/test/java/com/sighs/apricitylayout/layout/inline/InlineLayoutTest.java#L539) 覆盖混排行高、叶子、浮动边界和直接文字。[两种接入方式对照](../common/src/test/java/com/sighs/apricityui/layout/LayoutSizingParityTest.java#L93) 中，块、Flex、Grid 三行各高 18，限两行后的布局高度均为 36，滚动高度均为 54。[LineClampTest](../common/src/test/java/com/sighs/apricityui/webapi/LineClampTest.java) 覆盖修改和还原文字、宽度、滚动及 Flex 换行开关。[绘制测试](../common/src/test/java/com/sighs/apricityui/webapi/TextSelectionRenderEdgeTest.java#L318) 覆盖两种书写方向下的图片、背景和选框。保留了 [Flex 复制](../common/src/test/java/com/sighs/apricityui/webapi/FlexDirectTextWrapTest.java#L50)、[富文本键盘选择](../common/src/test/java/com/sighs/apricityui/webapi/RichTextSelectionTest.java#L83)、[文字换行](../common/src/test/java/com/sighs/apricityui/layout/BrowserTextWrappingTest.java)和[绝对定位限宽](../common/src/test/java/com/sighs/apricityui/layout/AbsoluteTextShrinkToFitTest.java)回归。
+
+**修改后再还原**　额外在本地用 AL 独立树对照了 1,296 次。普通文字、Flex、Grid、文字与图片混排、左浮动混排、右浮动混排各测两种书写方向。宽度依次为 48、31、48，文字先缩短再恢复，行数上限按 1、2、取消、1 切换，每次都把纵向滚动输入从 0 改为 3.5 再归零。复用原树和每次新建树的四层盒、基线、滚动高度与上限、行边界、限行标记及片段位置和原文范围完全一致。这项抽查未计入仓库单元测试总数。
+
+#### 调试器与滚动条
+
+[Element.getLayoutResult()](../common/src/main/java/com/sighs/apricityui/init/Element.java#L2444) 优先读取当前已提交的 [LayoutResult](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/geometry/LayoutResult.java#L21)。[盒模型面板](../common/src/main/java/com/sighs/apricityui/dev/devtools/DevToolsInspector.java#L429) 显示缩放前的尺寸。[高亮](../common/src/main/java/com/sighs/apricityui/dev/devtools/DevToolsController.java#L1456) 和 [DOM.getBoxModel](../common/src/main/java/com/sighs/apricityui/dev/debug/DebugDom.java#L86) 共用[四角投影](../common/src/main/java/com/sighs/apricityui/dev/DebugBoxModel.java)，前者按实际四边形着色，后者返回屏幕外接矩形并增加 `client` 区域。
+
+- [面板样例](../common/src/test/java/com/sighs/apricityui/dev/devtools/DevToolsBoxModelTest.java#L47) 的外框为 124 × 72，去掉边框后 `paddingBox` 宽 120。左右各预留 8 后，`clientBox` 宽 104，再扣左右各 10 的内边距，`contentBox` 为 **84 × 60**。原先直接从外框扣边框和内边距会算出 100 的内容宽。父级放大两倍时面板仍显示 84 × 60。测试还核对了不同视口比例、负外边距、旋转 45° 再恢复，以及[旋转 90° 后的调试协议数据](../common/src/test/java/com/sighs/apricityui/dev/debug/DebugDomTest.java#L20)。
+- [双侧滚动槽样例](../common/src/test/java/com/sighs/apricityui/render/ScrollGeometryTest.java#L101) 中，宽 100、高 60，左右和底部各留 8，可视区为 **84 × 52**。从左到右、从右到左、再恢复原方向，真实滑块都能按下和松开，另一侧空槽及其底角都不会触发拖动。交互过程中新增测量 **0** 次。[ScrollModel](../common/src/main/java/com/sighs/apricityui/behavior/ScrollModel.java#L298) 已能复用 AL 的预留尺寸、侧别和可视区，轨道、滑块和事件继续由 AUI 管理。
+
+#### 相邻纹理的像素取整
+
+[三等分网格测试](../common/src/test/java/com/sighs/apricityui/element/TextureGeometryTest.java) 让两个画布夹着一个内嵌网页。AL 仍为每列保留 [100 / 3 的小数宽度](../common/src/test/java/com/sighs/apricityui/webapi/LayoutPositionTest.java#L1792)。AUI 的 [DevicePixelGrid](../common/src/main/java/com/sighs/apricityui/render/DevicePixelGrid.java#L16) 分别对内容盒的四条边取整，再相减得到绘制宽高。
+
+| 显示比例 | 原先各列宽度分别取整，单位为设备像素 | 共用相邻边界后的三列宽度 | 总宽 |
+| --- | --- | --- | ---: |
+| 1 倍 | 33 + 33 + 33，少 1 | 33 + 34 + 33 | 100 |
+| 1.25 倍 | 42 + 42 + 42，重叠 1 | 42 + 41 + 42 | 125 |
+| 1.5 倍 | 50 + 50 + 50 | 50 + 50 + 50 | 150 |
+
+[Canvas](../common/src/main/java/com/sighs/apricityui/element/Canvas.java#L372) 和 [Iframe](../common/src/main/java/com/sighs/apricityui/element/Iframe.java#L817) 只对绘制目标取整，纯滚动时底图尺寸保持稳定。内嵌网页把指针映射到同一绘制范围，拖动途中布局暂时失效也能送达松开事件。目标尺寸和底图可能相差一个设备像素，实际采样清晰度仍需在游戏中观察。
+
+**接口与复核方式**　直接构造 `LineBox` 的调用方要为每行传入可用左右边界和限行标记，查询方可按 [AL 使用说明](../targets/apricitylayout/README.md#L148) 读取结果。用 `jdeps` 检查本地 AL 包，模块依赖仅有 `java.base`。AUI 沿用仓库的本地组合构建开关，公共模块运行 `./gradlew -p common test -PuseLocalApricityLayout=true --offline`，各目标在自己的目录运行 `./gradlew build -PuseLocalApricityLayout=true --offline`。多个 Gradle 版本会写入同一份 AL 输出目录，逐个构建即可避免相互覆盖。
+
+**限行与盒区域修改时的验证结果**　AL 的 277 项、AUI 公共模块的 1,588 项和 NeoForge 1.21.1 的 1,617 项测试全部通过。`wptVerify` 和 `wptSelfTest` 通过，783 个可回放页面的增量计算与重新建树一致，777 页通过，新增回归为 0，原有基准和 0.25 像素容差未改。
+
+3 个 NeoForge、3 个 Fabric 和 4 个 Forge 目标全部构建成功，均运行了同一组 203 项重点测试，无失败或跳过。并行验证时，部分任务曾相互覆盖 AL 编译文件，改用独立输出目录重跑后通过。普通版和精简版共 20 个包内的 172 个 AL 类均与本地构建逐字节一致，类文件版本为 Java 8。本轮通过自动化测试验证绘制和交互，未启动 Minecraft 或实测 GPU 采样效果。
 
 ### 可选扩展，锚点浮层放置
 
@@ -132,11 +164,11 @@
 
 ### 盒模型、约束和宿主输入
 
-- **布局算法**　AL 负责块布局、行内排版、浮动、Flex、Grid、表格、绝对定位、固定定位和粘性定位。[Size](../common/src/main/java/com/sighs/apricityui/layout/Size.java#L162)、[Position](../common/src/main/java/com/sighs/apricityui/layout/Position.java#L23)、[Box](../common/src/main/java/com/sighs/apricityui/layout/Box.java#L587) 和 [Layout](../common/src/main/java/com/sighs/apricityui/layout/Layout.java#L77) 从布局树取得尺寸、位置、盒边和内容范围。选择器、级联、继承、CSS 字符串与 `CssLength` 的解析留在 AUI。
+- **布局算法**　AL 负责块布局、行内排版、浮动、Flex、Grid、表格、绝对定位、固定定位和粘性定位。[Size](../common/src/main/java/com/sighs/apricityui/layout/Size.java#L162)、[Position](../common/src/main/java/com/sighs/apricityui/layout/Position.java#L23)、[Box](../common/src/main/java/com/sighs/apricityui/layout/Box.java#L587) 和 [Layout](../common/src/main/java/com/sighs/apricityui/layout/Layout.java#L78) 从布局树取得尺寸、位置、盒边和内容范围。选择器、级联、继承、CSS 字符串与 `CssLength` 的解析留在 AUI。
 - **尺寸查询**　[根约束](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/host/LayoutConstraints.java#L21) 分为固定、最多和不限定。它们描述外部限制。内容自己需要多大则由 [LayoutTree](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/LayoutTree.java#L194) 的 `minContent`、`natural`、`naturalAtContentWidth` 等查询回答。最终尺寸用 `resolveSize` 或布局结果。遇到新的测量需求，先区分这三类问题。
 - **资源和控件**　[AuiLayoutBridge](../common/src/main/java/com/sighs/apricityui/layout/AuiLayoutBridge.java#L96) 提供图片、画布、iframe 和 select 的固有尺寸，以及[宿主字体度量](../common/src/main/java/com/sighs/apricityui/layout/AuiLayoutBridge.java#L247)。[AL](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/measure/IntrinsicMeasurement.java#L38) 按测量输入和依赖版本复用结果。select 的箭头余量、行高和选中文字仍由控件测量。[ImageGeometry](../common/src/main/java/com/sighs/apricityui/render/ImageGeometry.java#L8) 处理盒内图片怎么画，不改变周围元素的布局。
-- **Grid**　[GridSyntax](../common/src/main/java/com/sighs/apricityui/layout/GridSyntax.java#L14) 生成结构化 `GridTemplate`。[hasGridContainingBlock](../common/src/main/java/com/sighs/apricityui/layout/AuiLayoutBridge.java#L318) 扫描祖先以决定是否传入绝对定位项的放置声明。轨道展开与[绝对项区域](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/grid/GridLayout.java#L1232) 由 AL 计算。调整输入传递时应保留现有绝对定位回归。
-- **滚动**　[ScrollbarStyle](../common/src/main/java/com/sighs/apricityui/style/ScrollbarStyle.java#L15) 处理 body 向视口传递溢出设置、本地滚动容器、伪元素和设备像素换算。AL 计算 [ScrollMetrics](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/scroll/ScrollMetrics.java#L8) 中的内容范围、可视尺寸、滚动上限和滚动条预留空间。[ScrollPass](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/scroll/ScrollPass.java#L5) 支持分步完成计算，[AUI](../common/src/main/java/com/sighs/apricityui/layout/LayoutCommit.java#L224) 安排何时推进与发布。
+- **Grid**　[GridSyntax](../common/src/main/java/com/sighs/apricityui/layout/GridSyntax.java#L14) 生成结构化 `GridTemplate`。[hasGridContainingBlock](../common/src/main/java/com/sighs/apricityui/layout/AuiLayoutBridge.java#L318) 扫描祖先以决定是否传入绝对定位项的放置声明。轨道展开与[绝对项区域](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/grid/GridLayout.java#L1235) 由 AL 计算。调整输入传递时应保留现有绝对定位回归。
+- **滚动**　[ScrollbarStyle](../common/src/main/java/com/sighs/apricityui/style/ScrollbarStyle.java#L15) 处理 body 向视口传递溢出设置、本地滚动容器、伪元素和设备像素换算。AL 计算 [ScrollMetrics](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/scroll/ScrollMetrics.java#L8) 中的内容范围、可视尺寸、滚动上限和滚动条预留空间。[ScrollPass](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/scroll/ScrollPass.java#L4) 支持分步完成计算，[AUI](../common/src/main/java/com/sighs/apricityui/layout/LayoutCommit.java#L224) 安排何时推进与发布。
 
 ### 已完成，统一文字行几何结果
 
@@ -148,9 +180,9 @@
 
 ### 布局失效与绘制缓存
 
-- AL 通过 [markDirty 和 markSubtreeDirty](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/LayoutTree.java#L101) 或 [LayoutSource](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/host/LayoutSource.java#L74) 的宿主版本判断哪些布局输入已改变。[LayoutReport](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/geometry/LayoutReport.java#L4) 描述一次 `compute` 的计算、复用与测量数量。它没有列出 AUI 这一帧需要重绘的节点。
+- AL 通过 [markDirty 和 markSubtreeDirty](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/LayoutTree.java#L101) 或 [LayoutSource](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/host/LayoutSource.java#L75) 的宿主版本判断哪些布局输入已改变。[LayoutReport](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/geometry/LayoutReport.java#L4) 描述一次 `compute` 的计算、复用与测量数量。它没有列出 AUI 这一帧需要重绘的节点。
 - AUI 的 [LayoutInvalidation](../common/src/main/java/com/sighs/apricityui/layout/LayoutInvalidation.java#L117) 和 [LayoutState](../common/src/main/java/com/sighs/apricityui/layout/LayoutState.java#L311) 还要跟踪 DOM 和样式变化、滚动、已提交矩形、世界变换与绘制快照。建议两边分别记录各自的变化。可用 `LayoutPositionDependencyTest`、`OutOfFlowInvalidationTest`、`ScrollCommitTest` 检查哪些操作需要重排、哪些只更新画面。
-- 可以进一步减少 AL 需要了解的控件细节。例如 [LayoutSource](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/host/LayoutSource.java#L47) 暴露译文与控件基线标记，[NormalFlow](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/block/NormalFlow.java#L482) 会读取译文。后续可评估传最终显示文字与基线策略，翻译和控件分类继续由 AUI 负责。
+- 可以进一步减少 AL 需要了解的控件细节。例如 [LayoutSource](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/host/LayoutSource.java#L50) 暴露译文与控件基线标记，[NormalFlow](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/block/NormalFlow.java#L524) 会读取译文。后续可评估传最终显示文字与基线策略，翻译和控件分类继续由 AUI 负责。
 
 ## 如何验证后续修改
 
@@ -171,9 +203,9 @@
 | 主题 | AUI | AL |
 | --- | --- | --- |
 | 布局绑定和自然尺寸 | [AuiLayoutBridge](../common/src/main/java/com/sighs/apricityui/layout/AuiLayoutBridge.java#L45)、[Size](../common/src/main/java/com/sighs/apricityui/layout/Size.java#L162)、[AuiLayoutBridgeTest](../targets/neoforge-1.21.1/src/test/java/com/sighs/apricityui/layout/AuiLayoutBridgeTest.java#L16) | [LayoutTree](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/LayoutTree.java#L40)、[RetainedLayoutTest](../targets/apricitylayout/src/test/java/com/sighs/apricitylayout/RetainedLayoutTest.java#L54) |
-| 普通文字、浮动和行基线 | [NormalFlowInlineTest](../common/src/test/java/com/sighs/apricityui/webapi/NormalFlowInlineTest.java#L26)、[TextRunBaselineAlignmentTest](../common/src/test/java/com/sighs/apricityui/webapi/TextRunBaselineAlignmentTest.java#L21)、[FloatStickyBrowserGeometryTest](../targets/neoforge-1.21.1/src/test/java/com/sighs/apricityui/layout/FloatStickyBrowserGeometryTest.java#L193) | [NormalFlow](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/block/NormalFlow.java#L152)、[LineBoxLayout](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/inline/LineBoxLayout.java#L125) |
-| 行内选择、对象和编辑 | [TextSelectionPrecisionTest](../common/src/test/java/com/sighs/apricityui/webapi/TextSelectionPrecisionTest.java#L150)、[ControlTextLayoutTest](../common/src/test/java/com/sighs/apricityui/element/ControlTextLayoutTest.java#L17)、[RichTextObjectTest](../common/src/test/java/com/sighs/apricityui/webapi/RichTextObjectTest.java#L256) | [InlineLayoutResult](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/content/InlineLayoutResult.java#L16)、[InlineContent](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/content/InlineContent.java#L182) |
+| 普通文字、浮动和行基线 | [NormalFlowInlineTest](../common/src/test/java/com/sighs/apricityui/webapi/NormalFlowInlineTest.java#L26)、[TextRunBaselineAlignmentTest](../common/src/test/java/com/sighs/apricityui/webapi/TextRunBaselineAlignmentTest.java#L21)、[FloatStickyBrowserGeometryTest](../targets/neoforge-1.21.1/src/test/java/com/sighs/apricityui/layout/FloatStickyBrowserGeometryTest.java#L193) | [NormalFlow](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/block/NormalFlow.java#L173)、[LineBoxLayout](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/inline/LineBoxLayout.java#L125) |
+| 行内选择、对象和编辑 | [TextSelectionPrecisionTest](../common/src/test/java/com/sighs/apricityui/webapi/TextSelectionPrecisionTest.java#L150)、[ControlTextLayoutTest](../common/src/test/java/com/sighs/apricityui/element/ControlTextLayoutTest.java#L17)、[RichTextObjectTest](../common/src/test/java/com/sighs/apricityui/webapi/RichTextObjectTest.java#L256) | [InlineLayoutResult](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/content/InlineLayoutResult.java#L18)、[InlineContent](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/content/InlineContent.java#L182) |
 | 滚动及定位 | [ScrollCommitTest](../common/src/test/java/com/sighs/apricityui/layout/ScrollCommitTest.java#L136)、[ScrollHitParityTest](../common/src/test/java/com/sighs/apricityui/event/ScrollHitParityTest.java)、[RootScrollTest](../common/src/test/java/com/sighs/apricityui/webapi/RootScrollTest.java) | [ScrollPositionTest](../targets/apricitylayout/src/test/java/com/sighs/apricitylayout/ScrollPositionTest.java#L84)、[ScrollMetrics](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/scroll/ScrollMetrics.java#L8) |
 | 提示框和下拉面板 | [TooltipTest](../common/src/test/java/com/sighs/apricityui/webapi/TooltipTest.java#L21)、[ContextMenuTest](../common/src/test/java/com/sighs/apricityui/webapi/ContextMenuTest.java)、[SelectCompatibilityTest](../targets/neoforge-26.3/src/test/java/com/sighs/apricityui/webapi/SelectCompatibilityTest.java) | 可选的通用放置接口，当前尚未实现。 |
-| 检查器和滚动条 | [DevToolsController](../common/src/main/java/com/sighs/apricityui/dev/devtools/DevToolsController.java#L1454)、[ScrollGeometryTest](../common/src/test/java/com/sighs/apricityui/render/ScrollGeometryTest.java#L21) | [LayoutResult](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/geometry/LayoutResult.java#L18)、[ScrollMetrics](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/scroll/ScrollMetrics.java#L8) |
-| 缓存与定位输入 | [LayoutState](../common/src/main/java/com/sighs/apricityui/layout/LayoutState.java#L311)、[GridLayoutTest](../common/src/test/java/com/sighs/apricityui/layout/GridLayoutTest.java#L165)、[AbsoluteContainingBlockTest](../common/src/test/java/com/sighs/apricityui/webapi/AbsoluteContainingBlockTest.java) | [TreeState](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/tree/TreeState.java#L275)、[GridLayout.absoluteArea](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/grid/GridLayout.java#L1232) |
+| 检查器和滚动条 | [DevToolsController](../common/src/main/java/com/sighs/apricityui/dev/devtools/DevToolsController.java#L1456)、[ScrollGeometryTest](../common/src/test/java/com/sighs/apricityui/render/ScrollGeometryTest.java#L21) | [LayoutResult](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/geometry/LayoutResult.java#L18)、[ScrollMetrics](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/api/scroll/ScrollMetrics.java#L8) |
+| 缓存与定位输入 | [LayoutState](../common/src/main/java/com/sighs/apricityui/layout/LayoutState.java#L311)、[GridLayoutTest](../common/src/test/java/com/sighs/apricityui/layout/GridLayoutTest.java#L165)、[AbsoluteContainingBlockTest](../common/src/test/java/com/sighs/apricityui/webapi/AbsoluteContainingBlockTest.java) | [TreeState](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/tree/TreeState.java#L276)、[GridLayout.absoluteArea](../targets/apricitylayout/src/main/java/com/sighs/apricitylayout/layout/grid/GridLayout.java#L1235) |

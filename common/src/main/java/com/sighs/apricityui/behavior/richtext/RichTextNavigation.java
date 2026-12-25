@@ -26,18 +26,22 @@ public final class RichTextNavigation {
             List<Segment> segments = new ArrayList<>(line.fragments().size());
             int start = text.length();
             int end = 0;
-            for (var fragment : line.fragments()) {
+            int visibleEnd = -1;
+            for (int i = 0; i < line.fragments().size(); i++) {
+                var fragment = line.fragments().get(i);
                 FragmentOffsets offsets = SelectionUnits.fragmentOffsets(unit, fragment);
                 if (offsets == null) continue;
                 segments.add(new Segment(left + fragment.x(), offsets));
                 start = Math.min(start, offsets.start());
                 end = Math.max(end, offsets.end());
+                if (i < line.visibleEnd()) visibleEnd = offsets.selectableEnd();
             }
             if (segments.isEmpty()) {
                 if (!line.fragments().isEmpty()) continue;
                 start = end = next;
+                if (line.visible()) visibleEnd = end;
             }
-            result.add(new VisualLine(start, end, left + line.x(), top + line.y(), line.height(), segments));
+            result.add(new VisualLine(start, end, visibleEnd, left + line.x(), top + line.y(), line.height(), segments));
             next = end;
             if (next < text.length() && text.charAt(next) == '\n') next++;
         }
@@ -85,19 +89,22 @@ public final class RichTextNavigation {
     }
 
     public static Caret caretPosition(Element unit, int normOffset) {
+        if (unit == null) return new Caret(0, 0, Size.DEFAULT_LINE_HEIGHT, true);
+        Rect rect = Rect.of(unit);
         VisualLine line = locateLine(unit, normOffset);
         if (line == null) {
-            if (unit == null) return new Caret(0, 0, Size.DEFAULT_LINE_HEIGHT);
-            Position origin = Rect.of(unit).getContentPosition();
-            return new Caret(origin.x - unit.scrollLeft, origin.y - unit.scrollTop, Size.DEFAULT_LINE_HEIGHT);
+            Position origin = rect.getContentPosition();
+            return new Caret(origin.x - unit.scrollLeft, origin.y - unit.scrollTop, Size.DEFAULT_LINE_HEIGHT,
+                    !rect.isLineClamped());
         }
-        return new Caret(line.xForOffset(normOffset), line.y0(), line.lineHeight());
+        return new Caret(line.xForOffset(normOffset), line.y0(), line.lineHeight(),
+                !rect.isLineClamped() && normOffset <= line.visibleEnd());
     }
 
     public record Segment(double x0, FragmentOffsets offsets) {
     }
 
-    public record VisualLine(int startNorm, int endNorm, double x0, double y0, double lineHeight,
+    public record VisualLine(int startNorm, int endNorm, int visibleEnd, double x0, double y0, double lineHeight,
                              List<Segment> segments) {
         public double xForOffset(int offset) {
             double x = x0;
@@ -125,6 +132,6 @@ public final class RichTextNavigation {
         }
     }
 
-    public record Caret(double x, double y, double lineHeight) {
+    public record Caret(double x, double y, double lineHeight, boolean visible) {
     }
 }

@@ -2,6 +2,7 @@ package com.sighs.apricityui.layout;
 
 import com.sighs.apricitylayout.api.LayoutTree;
 import com.sighs.apricitylayout.api.NodeId;
+import com.sighs.apricitylayout.api.content.LineBox;
 import com.sighs.apricitylayout.api.geometry.LayoutResult;
 import com.sighs.apricitylayout.api.host.LayoutConstraints;
 import com.sighs.apricitylayout.api.host.LayoutEnvironment;
@@ -34,7 +35,7 @@ class LayoutSizingParityTest {
     private static NodeId copySubtree(LayoutTree<Element> tree, Element element) {
         var id = tree.createNode(element);
         tree.setStyle(id, AuiLayoutBridge.tree(element).getStyle(AuiLayoutBridge.node(element)));
-        if (!element.innerText.isEmpty()) {
+        if (!element.innerText.isEmpty() || Text.resolveLineClamp(element) > 0) {
             tree.setInlineContentProvider(id, e -> AuiLayoutBridge.glyphs(e, Text.of(e)));
         }
         for (Element child : element.children) tree.appendChild(id, copySubtree(tree, child));
@@ -62,12 +63,44 @@ class LayoutSizingParityTest {
             assertEquals(tree.getWrappedText(id).lines(), bound.getWrappedText(boundId).lines());
             assertEquals(tree.getInlineLayout(id).lines().size(), bound.getInlineLayout(boundId).lines().size());
         }
+        if (Text.resolveLineClamp(item) > 0) {
+            var reference = tree.getInlineLayout(id).lines();
+            var actualLines = bound.getInlineLayout(boundId).lines();
+            var hostLines = TextFlowGeometry.of(item).lines();
+            assertEquals(reference.size(), actualLines.size());
+            assertEquals(reference.size(), hostLines.size());
+            for (int i = 0; i < reference.size(); i++) {
+                var line = reference.get(i);
+                assertEquals(line.clamp(), actualLines.get(i).clamp());
+                assertEquals(line.availableLeft(), actualLines.get(i).availableLeft(), .001);
+                assertEquals(line.availableRight(), actualLines.get(i).availableRight(), .001);
+                assertEquals(line.clamp(), hostLines.get(i).clamp());
+                assertEquals(line.bounds().y(), hostLines.get(i).y(), .001);
+                assertEquals(line.bounds().height(), hostLines.get(i).height(), .001);
+                assertEquals(line.baseline(), hostLines.get(i).baseline(), .001);
+            }
+        }
         var scroll = tree.getScrollMetrics(id);
         var host = bound.getScrollMetrics(boundId);
         assertEquals(scroll.verticalGutter(), host.verticalGutter(), 0.001, "vertical gutter");
         assertEquals(scroll.maxScrollLeft(), host.maxScrollLeft(), 0.001, "horizontal scroll range");
         assertEquals(scroll.maxScrollTop(), host.maxScrollTop(), 0.001, "scroll range");
         return actual;
+    }
+
+    @ParameterizedTest
+    @CsvSource({"block", "flex", "grid"})
+    void lineLimitReservesOnlyTwoLinesButScrollAndSelectionKeepAllThree(String display) {
+        var box = item("", "display:" + display + ";width:90px;line-clamp:2;white-space:pre;"
+                + "line-height:18px;overflow:hidden");
+        box.setTextContent("one\ntwo\nthree");
+        root.document.tickFrame();
+        root.document.hitTest(Position.ZERO);
+        var result = assertParity(box);
+        assertEquals(36, result.contentBox().height(), .001);
+        assertEquals(54, box.scrollHeight, .001);
+        assertEquals(List.of(LineBox.Clamp.NONE, LineBox.Clamp.LAST_VISIBLE, LineBox.Clamp.HIDDEN),
+                TextFlowGeometry.of(box).lines().stream().map(TextFlowGeometry.Line::clamp).toList());
     }
 
     @ParameterizedTest

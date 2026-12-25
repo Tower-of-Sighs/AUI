@@ -335,6 +335,7 @@ public class RichText extends Element implements ForegroundRenderNodeProvider {
         if (unit == null || rootOf(unit) != this) return;
 
         RichTextNavigation.Caret caret = RichTextNavigation.caretPosition(unit, selection.getAnchorOffset());
+        if (!caret.visible()) return;
         Graph.drawCursor(PoseMatrices.of(poseStack), (float) caret.x(), (float) caret.y(),
                 (float) Math.max(caret.lineHeight(), Size.DEFAULT_LINE_HEIGHT),
                 Text.getFontColor(unit), lastBlinkTime);
@@ -344,9 +345,11 @@ public class RichText extends Element implements ForegroundRenderNodeProvider {
         for (Element unit : selection.unitsInRoot()) {
             int[] range = selection.localRangeForUnit(unit);
             if (range == null) continue;
-            Position origin = Rect.of(unit).getContentPosition();
+            Rect rect = Rect.of(unit);
+            if (rect.isLineClamped()) continue;
+            Position origin = rect.getContentPosition();
             for (var line : TextFlowGeometry.of(unit).lines()) {
-                for (var fragment : line.fragments()) {
+                for (var fragment : line.visibleFragments()) {
                     if (!fragment.atomic() || fragment.width() <= 0 || fragment.height() <= 0) continue;
                     if (SelectionUnits.fragmentRange(unit, fragment, range) == null) continue;
                     drawSelectionFrame(poseStack, origin.x - unit.scrollLeft + fragment.x(),

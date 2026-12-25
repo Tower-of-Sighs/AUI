@@ -10,8 +10,6 @@ import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.DevicePixelGrid;
 import com.sighs.apricityui.render.ImageDrawer;
 import com.sighs.apricityui.render.Rect;
-import com.sighs.apricityui.layout.Box;
-import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.spi.TextureKey;
@@ -372,40 +370,19 @@ public class Canvas extends Element {
     }
 
     protected void drawCanvas(PoseStack poseStack, Rect rectRenderer) {
-        syncSurfaceToLayout();
+        var content = rectRenderer.layout().contentBox();
+        double scale = getDeviceScale();
+        var target = DevicePixelGrid.snap(content, scale);
+        if (!target.isValid()) return;
+
+        // Keep the backing pixels stable when scrolling changes the snapped extent by a pixel.
+        if (document != null) applySurfaceSize(content.width(), content.height(), scale, true);
         syncTexture();
         if (textureLocation == null) return;
 
-        Position contentPos = rectRenderer.getContentPosition();
-        Size contentSize = Box.of(this).innerSize();
-        if (contentSize.width() <= 0 || contentSize.height() <= 0) return;
-
-        // The raster is exactly the content box at device resolution, so draw it one texel per
-        // device pixel: snap the origin to the device grid and let the size come from the raster
-        // itself. Rounding the width separately could land half a texel off and resample a 1:1
-        // texture into a soft one.
-        double scale = getDeviceScale();
-        ImageDrawer.draw(
-                poseStack,
-                textureLocation,
-                DevicePixelGrid.snap(contentPos.x, scale),
-                DevicePixelGrid.snap(contentPos.y, scale),
-                (float) (bitmapWidth / scale),
-                (float) (bitmapHeight / scale),
-                ImageDrawer.usesLinearFiltering(getComputedStyle(), 1.0d)
-        );
-    }
-
-    /**
-     * Follows the element's content box: the raster is rebuilt at the box's device resolution
-     * whenever the box or the display scale changes. Existing content is rescaled instead of
-     * dropped, so a resize does not wipe what a script already drew.
-     */
-    private void syncSurfaceToLayout() {
-        if (document == null) return;
-        Size contentSize = Box.of(this).innerSize();
-        if (contentSize.width() <= 0 || contentSize.height() <= 0) return;
-        applySurfaceSize(contentSize.width(), contentSize.height(), getDeviceScale(), true);
+        ImageDrawer.draw(poseStack, textureLocation,
+                target.x(), target.y(), target.width(), target.height(),
+                ImageDrawer.usesLinearFiltering(getComputedStyle(), 1.0d));
     }
 
     private void syncDimensionsFromAttributes(boolean notifyLayout) {

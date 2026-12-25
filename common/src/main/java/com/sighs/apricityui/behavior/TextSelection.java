@@ -12,6 +12,7 @@ import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.render.CommittedGeometry;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.render.Rect;
+import com.sighs.apricityui.render.RenderNode;
 import com.sighs.apricityui.style.Interaction;
 
 /**
@@ -94,10 +95,13 @@ public final class TextSelection {
 
     /** 先找最近的视觉行，再找行内最近的可选片段。并排的 Flex/Grid 文本也按横向距离区分。 */
     private static Hit hitTest(Element unit, Element target, double x, double y, boolean requireInside) {
+        Rect rect = Rect.of(unit);
+        if (rect.isLineClamped()) return null;
+        if (requireInside && outsideOverflowClip(unit, x, y)) return null;
         double[] unitPoint = CommittedGeometry.toLocalPoint(unit, x, y);
         double[] local = unitPoint;
         Element previousOwner = unit;
-        Position origin = Rect.of(unit).getContentPosition();
+        Position origin = rect.getContentPosition();
         double left = origin.x - unit.scrollLeft;
         double top = origin.y - unit.scrollTop;
         double bestY = Double.POSITIVE_INFINITY;
@@ -106,13 +110,14 @@ public final class TextSelection {
         int emptyOffset = 0;
         String text = requireInside ? "" : SelectionUnits.flattenedSelectableText(unit);
         for (var line : TextFlowGeometry.of(unit).lines()) {
+            if (!line.visible()) continue;
             double lineDistance = distance(unitPoint[1] - top, line.y(), line.height());
             if (line.fragments().isEmpty() && !requireInside && lineDistance < bestY) {
                 hit = new Hit(emptyOffset, null);
                 bestY = lineDistance;
                 bestX = 0;
             }
-            for (var fragment : line.fragments()) {
+            for (var fragment : line.visibleFragments()) {
                 if (!fragment.atomic() && !fragment.content().isEmpty() && fragment.selectableLength() == 0) continue;
                 // 行位置属于排版单元，但嵌套的行内元素可以有自己的视觉变换。
                 // 同一元素跨行复用逆映射，普通片段共用单元的鼠标坐标。
@@ -130,7 +135,7 @@ public final class TextSelection {
                 if (requireInside && (width <= 0 || dx > 0)) continue;
                 SelectionUnits.FragmentOffsets offsets = SelectionUnits.fragmentOffsets(unit, fragment);
                 if (offsets == null) continue;
-                emptyOffset = offsets.end();
+                emptyOffset = offsets.selectableEnd();
                 double dy = local == unitPoint ? lineDistance : distance(py, line.y(), line.height());
                 // 变换可能让两个片段重叠，沿用鼠标事件实际命中的元素。
                 boolean onTarget = target != unit && fragment.owner() == target && dx == 0 && dy == 0;
@@ -144,6 +149,20 @@ public final class TextSelection {
             if (emptyOffset < text.length() && text.charAt(emptyOffset) == '\n') emptyOffset++;
         }
         return hit;
+    }
+
+    // Strict pointer hits obey the current scrollports. Dragging outside still finds a nearby caret.
+    private static boolean outsideOverflowClip(Element unit, double x, double y) {
+        for (Element current = unit; current != null; current = current.parentElement) {
+            if (current.getComputedStyle().clipsOverflow()) {
+                var clip = RenderNode.overflowClipBox(Rect.of(current), current);
+                var point = CommittedGeometry.toLocalPoint(current, x, y);
+                if (clip == null || point[0] < clip.x() || point[0] >= clip.maxX()
+                        || point[1] < clip.y() || point[1] >= clip.maxY()) return true;
+            }
+            if (current.isTopLayer()) break;
+        }
+        return false;
     }
 
     private static double distance(double value, double start, double length) {

@@ -1,6 +1,7 @@
 package com.sighs.apricityui.init;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.sighs.apricitylayout.api.geometry.LayoutResult;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.element.ContentEditable;
 import com.sighs.apricityui.element.RichText;
@@ -2453,6 +2454,16 @@ public class Element extends Node {
         return CommittedGeometry.committedRect(this);
     }
 
+    /** One synchronized snapshot of all box edges, before applying visual transforms. */
+    @HideFromJS
+    public LayoutResult getLayoutResult() {
+        Rect rect = synchronizeGeometryQuery();
+        if (rect != null) return rect.layout();
+        try (GeometryQueryScope geometryScope = GeometryQueryScope.open()) {
+            return Rect.of(this).layout();
+        }
+    }
+
     public DOMRect getBoundingClientRect() {
         if (synchronizeGeometryQuery() != null && getLayout().getCommittedWorldTransformIfValid() != null) {
             var committed = CommittedGeometry.borderBox(this);
@@ -3000,7 +3011,7 @@ public class Element extends Node {
         boolean paintsOwner = true;
         for (var line : lines) {
             boolean anchor = line.baselineAnchor();
-            for (var fragment : line.fragments()) {
+            for (var fragment : line.visibleFragments()) {
                 if (fragment.atomic() || fragment.paintContent().isEmpty()) continue;
                 if (fragment.owner() != previousOwner) {
                     previousOwner = fragment.owner();
@@ -3026,6 +3037,12 @@ public class Element extends Node {
                 } else {
                     FontDrawer.drawFont(poseStack, paint, pos);
                 }
+            }
+            if (line.marker() != null) {
+                pos.x = origin.x + line.marker().x() - scrollLeft;
+                pos.y = origin.y + line.marker().y() - scrollTop;
+                Text marker = cloneTextForCurrentColor(Text.of(this), TextMetrics.ELLIPSIS, Text.getFontColor(this));
+                FontDrawer.drawFont(poseStack, marker, pos);
             }
         }
     }

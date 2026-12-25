@@ -1,5 +1,7 @@
 package com.sighs.apricityui.dev.devtools;
 
+import com.sighs.apricitylayout.api.geometry.Rect;
+import com.sighs.apricityui.dev.DebugBoxModel;
 import com.sighs.apricityui.event.KeyEvent;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
@@ -11,12 +13,11 @@ import com.sighs.apricityui.task.FrameTaskScheduler;
 import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.render.Operation;
 import com.sighs.apricityui.parser.Selector;
-import com.sighs.apricityui.screen.AuiLinkedScreen;
+import com.sighs.apricityui.util.kjs.ApricityUIClientUtil;
 import com.sighs.apricityui.world.WorldWindow;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.parser.CSS;
 import com.sighs.apricityui.parser.HTML;
-import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
 
 import com.sighs.apricityui.layout.Size;
@@ -26,7 +27,6 @@ import com.sighs.apricityui.ui.ContextMenu;
 import com.sighs.apricityui.ui.DialogWindow;
 import com.sighs.apricityui.dev.resource.ResourceMetaDialog;
 import com.sighs.apricityui.loader.ClientLoader;
-import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -44,6 +45,7 @@ import com.sighs.apricityui.style.InlineStyleDeclaration;
 
 public final class DevToolsController {
     public static final String PATH = "devtools/devtools.html";
+    private static final String HIDDEN_REGION = "left:0px;top:0px;width:0px;height:0px;";
     private static final String[] BOX_MODEL_REGION_IDS = {
             "inspectMarginTop", "inspectMarginRight", "inspectMarginBottom", "inspectMarginLeft",
             "inspectBorderTop", "inspectBorderRight", "inspectBorderBottom", "inspectBorderLeft",
@@ -118,11 +120,11 @@ public final class DevToolsController {
         return value.replaceAll("[^a-zA-Z0-9_-]", "\\\\$0");
     }
 
-    private static String inspectLabel(Element element, Element.DOMRect rect) {
+    private static String inspectLabel(Element element, Rect rect) {
         StringBuilder label = new StringBuilder(element.tagName.toLowerCase(Locale.ROOT));
         if (element.id != null && !element.id.isBlank()) label.append('#').append(element.id);
         for (String className : element.getClassNames()) label.append('.').append(className);
-        label.append(' ').append(Math.round(rect.width)).append(" x ").append(Math.round(rect.height));
+        label.append(' ').append(Math.round(rect.width())).append(" x ").append(Math.round(rect.height()));
         return label.toString();
     }
 
@@ -1451,46 +1453,31 @@ public final class DevToolsController {
         Element label = inspectHighlightLabelElement;
         if (highlight == null || label == null) return;
 
-        Element.DOMRect rect = element.getBoundingClientRect();
-        Box box = Box.of(element);
-        double marginLeft = Math.max(0, box.getMarginLeft());
-        double marginTop = Math.max(0, box.getMarginTop());
-        double marginRight = Math.max(0, box.getMarginRight());
-        double marginBottom = Math.max(0, box.getMarginBottom());
-        double borderLeft = Math.max(0, box.getBorderLeft());
-        double borderTop = Math.max(0, box.getBorderTop());
-        double borderRight = Math.max(0, box.getBorderRight());
-        double borderBottom = Math.max(0, box.getBorderBottom());
-        double paddingLeft = Math.max(0, box.getPaddingLeft());
-        double paddingTop = Math.max(0, box.getPaddingTop());
-        double paddingRight = Math.max(0, box.getPaddingRight());
-        double paddingBottom = Math.max(0, box.getPaddingBottom());
-
-        setBoxModelBands("inspectMargin", rect.x - marginLeft, rect.y - marginTop,
-                rect.width + marginLeft + marginRight, rect.height + marginTop + marginBottom,
-                marginTop, marginRight, marginBottom, marginLeft);
-        setBoxModelBands("inspectBorder", rect.x, rect.y, rect.width, rect.height,
-                borderTop, borderRight, borderBottom, borderLeft);
-        double paddingBoxX = rect.x + borderLeft;
-        double paddingBoxY = rect.y + borderTop;
-        double paddingBoxWidth = Math.max(0, rect.width - borderLeft - borderRight);
-        double paddingBoxHeight = Math.max(0, rect.height - borderTop - borderBottom);
-        setBoxModelBands("inspectPadding", paddingBoxX, paddingBoxY, paddingBoxWidth, paddingBoxHeight,
-                paddingTop, paddingRight, paddingBottom, paddingLeft);
-        setBoxModelRegion("inspectContent", paddingBoxX + paddingLeft, paddingBoxY + paddingTop,
-                Math.max(0, paddingBoxWidth - paddingLeft - paddingRight),
-                Math.max(0, paddingBoxHeight - paddingTop - paddingBottom));
-
-        Position outerScreen = projectTargetPosition(
-                new Position(rect.x - marginLeft, rect.y - marginTop));
-        if (outerScreen == null) {
+        DebugBoxModel model = new DebugBoxModel(element, toolDocument);
+        var layout = model.layout();
+        Rect border = layout.borderBox();
+        // Only positive margins produce strips outside the border.
+        var margin = layout.boxMetrics().margin();
+        double left = Math.min(layout.renderOrigin().x, border.x());
+        double top = Math.min(layout.renderOrigin().y, border.y());
+        Rect outer = new Rect(left, top, border.right() + Math.max(0, margin.right()) - left,
+                border.bottom() + Math.max(0, margin.bottom()) - top);
+        var projected = model.project(outer);
+        if (projected == null) {
             hideInspectHighlight();
             return;
         }
-        Position outerLocal = toolDocument.screenToDocumentPosition(outerScreen);
-        double labelTop = outerLocal.y < 20 ? outerLocal.y : outerLocal.y - 20;
-        String labelStyle = String.format(Locale.ROOT, "left:%.2fpx;top:%.2fpx;", outerLocal.x, labelTop);
-        String labelText = inspectLabel(element, rect);
+
+        setBoxModelBands(model, "inspectMargin", outer, border);
+        setBoxModelBands(model, "inspectBorder", border, layout.paddingBox());
+        // Leave the scrollbar tracks and mirrored gutters uncovered.
+        setBoxModelBands(model, "inspectPadding", layout.clientBox(), layout.contentBox());
+        setBoxModelRegion(model, "inspectContent", layout.contentBox());
+
+        Rect anchor = projected.bounds();
+        double labelTop = anchor.y() < 20 ? anchor.y() : anchor.y() - 20;
+        String labelStyle = String.format(Locale.ROOT, "left:%.2fpx;top:%.2fpx;", anchor.x(), labelTop);
+        String labelText = inspectLabel(element, border);
         if (!"inspect-highlight show".equals(highlight.getAttribute("class"))) {
             highlight.setAttribute("class", "inspect-highlight show");
         }
@@ -1498,63 +1485,37 @@ public final class DevToolsController {
         if (!labelText.equals(label.getTextContent())) label.setTextContent(labelText);
     }
 
-    private void setBoxModelBands(String prefix, double x, double y, double width, double height,
-                                  double top, double right, double bottom, double left) {
-        double safeWidth = Math.max(0, width);
-        double safeHeight = Math.max(0, height);
-        double safeTop = Math.min(Math.max(0, top), safeHeight);
-        double safeBottom = Math.min(Math.max(0, bottom), Math.max(0, safeHeight - safeTop));
-        double middleHeight = Math.max(0, safeHeight - safeTop - safeBottom);
-        double safeLeft = Math.min(Math.max(0, left), safeWidth);
-        double safeRight = Math.min(Math.max(0, right), Math.max(0, safeWidth - safeLeft));
-        setBoxModelRegion(prefix + "Top", x, y, safeWidth, safeTop);
-        setBoxModelRegion(prefix + "Right", x + safeWidth - safeRight, y + safeTop,
-                safeRight, middleHeight);
-        setBoxModelRegion(prefix + "Bottom", x, y + safeHeight - safeBottom, safeWidth, safeBottom);
-        setBoxModelRegion(prefix + "Left", x, y + safeTop, safeLeft, middleHeight);
+    private void setBoxModelBands(DebugBoxModel model, String prefix, Rect outer, Rect inner) {
+        double top = Math.min(inner.y(), outer.bottom());
+        double bottom = Math.min(inner.bottom(), outer.bottom());
+        setBoxModelRegion(model, prefix + "Top", new Rect(outer.x(), outer.y(), outer.width(), top - outer.y()));
+        setBoxModelRegion(model, prefix + "Right", new Rect(inner.right(), top,
+                outer.right() - inner.right(), bottom - top));
+        setBoxModelRegion(model, prefix + "Bottom", new Rect(outer.x(), bottom,
+                outer.width(), outer.bottom() - bottom));
+        setBoxModelRegion(model, prefix + "Left", new Rect(outer.x(), top,
+                Math.min(inner.x(), outer.right()) - outer.x(), bottom - top));
     }
 
-    private void setBoxModelRegion(String id, double x, double y, double width, double height) {
-        cacheInspectShellElements();
+    private void setBoxModelRegion(DebugBoxModel model, String id, Rect box) {
         Element region = inspectBoxRegionElements.get(id);
         if (region == null) return;
-        String style;
-        if (width <= 0 || height <= 0) {
-            style = "left:0px;top:0px;width:0px;height:0px;";
-        } else {
-            WorldWindow worldWindow = targetDocument != null && targetDocument.inWorld
-                    ? WorldWindow.findByDocument(targetDocument) : null;
-            WorldWindow.ScreenRect projected = worldWindow == null
-                    ? null : worldWindow.projectDocumentRect(x, y, width, height);
-            if (worldWindow != null && projected == null) {
-                style = "left:0px;top:0px;width:0px;height:0px;";
-                if (!style.equals(region.getAttribute("style"))) region.setAttribute("style", style);
-                return;
-            }
-            Position screen = projected == null
-                    ? projectTargetPosition(new Position(x, y)) : new Position(projected.x(), projected.y());
-            if (screen == null) {
-                style = "left:0px;top:0px;width:0px;height:0px;";
-                if (!style.equals(region.getAttribute("style"))) region.setAttribute("style", style);
-                return;
-            }
-            Position local = toolDocument.screenToDocumentPosition(screen);
-            double screenWidth = projected == null ? width * targetDocument.getViewportScaleX() : projected.width();
-            double screenHeight = projected == null ? height * targetDocument.getViewportScaleY() : projected.height();
-            style = String.format(Locale.ROOT, "left:%.2fpx;top:%.2fpx;width:%.2fpx;height:%.2fpx;",
-                    local.x, local.y, screenWidth / toolDocument.getViewportScaleX(),
-                    screenHeight / toolDocument.getViewportScaleY());
-        }
+        var quad = box.width() > 0 && box.height() > 0 ? model.project(box) : null;
+        String style = quad == null ? HIDDEN_REGION : regionStyle(quad);
         if (!style.equals(region.getAttribute("style"))) region.setAttribute("style", style);
     }
 
-    private Position projectTargetPosition(Position documentPosition) {
-        if (targetDocument == null || documentPosition == null) return null;
-        if (targetDocument.inWorld) {
-            WorldWindow worldWindow = WorldWindow.findByDocument(targetDocument);
-            return worldWindow == null ? null : worldWindow.projectDocumentPosition(documentPosition);
+    private static String regionStyle(DebugBoxModel.Quad quad) {
+        Rect bounds = quad.bounds();
+        String style = String.format(Locale.ROOT, "left:%.2fpx;top:%.2fpx;width:%.2fpx;height:%.2fpx;",
+                bounds.x(), bounds.y(), bounds.width(), bounds.height());
+        if (quad.axisAligned()) return style;
+        // Clip each oblique band to its four projected corners.
+        var polygon = new StringJoiner(",", "clip-path:polygon(", ");");
+        for (Position point : quad.corners()) {
+            polygon.add(String.format(Locale.ROOT, "%.2fpx %.2fpx", point.x - bounds.x(), point.y - bounds.y()));
         }
-        return targetDocument.documentToScreenPosition(documentPosition);
+        return style + polygon;
     }
 
     private void hideInspectHighlight() {
@@ -1566,10 +1527,7 @@ public final class DevToolsController {
         }
         for (String id : BOX_MODEL_REGION_IDS) {
             Element region = inspectBoxRegionElements.get(id);
-            if (region != null) {
-                String hiddenStyle = "left:0px;top:0px;width:0px;height:0px;";
-                if (!hiddenStyle.equals(region.getAttribute("style"))) region.setAttribute("style", hiddenStyle);
-            }
+            if (region != null && !HIDDEN_REGION.equals(region.getAttribute("style"))) region.setAttribute("style", HIDDEN_REGION);
         }
         Element label = inspectHighlightLabelElement;
         if (label != null) {
@@ -1660,9 +1618,8 @@ public final class DevToolsController {
 
     private Document resolvePreferredTarget() {
         try {
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft != null && minecraft.screen instanceof AuiLinkedScreen screen
-                    && isDebuggable(screen.getLinkedDocument())) return screen.getLinkedDocument();
+            Document screen = ApricityUIClientUtil.getCurrentScreenDocument();
+            if (isDebuggable(screen)) return screen;
         } catch (RuntimeException | LinkageError ignored) {
         }
         List<Document> documents = new ArrayList<>(Document.getAll());

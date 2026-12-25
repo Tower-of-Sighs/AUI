@@ -407,6 +407,10 @@ public final class SelectionUnits {
             return fragment.atomic() ? base + 1 : normalized(fragment.paintedEnd(), true);
         }
 
+        public int selectableEnd() {
+            return fragment.atomic() ? base + 1 : normalized(fragment.start() + fragment.selectableLength(), false);
+        }
+
         private int normalized(int painted, boolean roundUp) {
             if (stops == null) return base + Math.min(length, painted);
             int index = Arrays.binarySearch(stops, painted);

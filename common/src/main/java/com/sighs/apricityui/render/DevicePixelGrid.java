@@ -10,6 +10,16 @@ package com.sighs.apricityui.render;
  */
 public final class DevicePixelGrid {
     /**
+     * Snap shared edges once in document space. Rounding the size independently can
+     * leave a gap or overlap when adjacent boxes have fractional device-pixel widths.
+     */
+    public static AABB snap(com.sighs.apricitylayout.api.geometry.Rect box, double scale) {
+        float x = snap(box.x(), scale);
+        float y = snap(box.y(), scale);
+        return new AABB(x, y, snap(box.right(), scale) - x, snap(box.bottom(), scale) - y);
+    }
+
+    /**
      * Rounds a document-space coordinate onto the device pixel grid.
      *
      * @param scale device pixels per document pixel (see {@code ApricityViewport.scissorScale()})

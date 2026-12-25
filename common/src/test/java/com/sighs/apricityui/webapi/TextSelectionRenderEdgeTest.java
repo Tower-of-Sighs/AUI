@@ -3,12 +3,16 @@ package com.sighs.apricityui.webapi;
 import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.behavior.SelectionUnits;
+import com.sighs.apricityui.behavior.TextSelection;
+import com.sighs.apricityui.behavior.richtext.RichTextNavigation;
+import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.parser.HTML;
+import com.sighs.apricityui.render.AABB;
 import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.Rect;
@@ -19,6 +23,8 @@ import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.spi.MeshBuilder;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -32,6 +38,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -306,6 +313,131 @@ class TextSelectionRenderEdgeTest {
     // ------------------------------------------------------------------
     // 绘制：高亮跟随渲染行（需要修复 12 落地）
     // ------------------------------------------------------------------
+
+    @Test
+    void aTrailingImageSharesTheLineWithOneMarkerOnlyWhileBothFit() throws ReflectiveOperationException {
+        Document document = TestDocumentFactory.createDocument();
+        RichText rich = (RichText) document.createHTML("<div contenteditable style='width:240px;height:90px;"
+                + "line-height:22px;line-clamp:1;overflow:hidden;text-overflow:ellipsis'>abc"
+                + "<img src='a.png' style='width:35px;height:16px'><br>"
+                + "<span style='display:inline;background:red'><img src='b.png' style='width:35px;height:16px'></span>z</div>");
+        document.body.appendChild(rich);
+        document.tickFrame();
+        document.hitTest(Position.ZERO);
+        Element first = rich.children.get(0);
+        Element second = rich.children.get(2).children.get(0);
+        var lines = TextFlowGeometry.of(rich).lines();
+        assertEquals(2, lines.size());
+        assertEquals("abc\uFFFC\n\uFFFCz", SelectionUnits.flattenedSelectableText(rich));
+        assertEquals(List.of("abc", "..."), paintedText(rich).stream().map(PaintedText::content).toList());
+        assertEquals(Rect.of(first).layout().borderBox().right(), paintedText(rich).get(1).x(), .001);
+        assertImageVisibility(document, rich, first, true);
+        assertImageVisibility(document, rich, second, false);
+        assertFalse(RichTextNavigation.caretPosition(rich, 7).visible());
+        assertEquals(7, RichTextNavigation.linesOf(rich).get(1).endNorm());
+        assertTrue(hasObjectFrame(rich, 3));
+        assertFalse(hasObjectFrame(rich, 5));
+
+        rich.getStyle().setProperty("width", Math.ceil(lines.get(0).width()) + "px");
+        document.hitTest(Position.ZERO);
+        assertEquals(List.of("abc..."), paintedText(rich).stream().map(PaintedText::content).toList());
+        assertImageVisibility(document, rich, first, false);
+        assertFalse(hasObjectFrame(rich, 3));
+        assertFalse(RichTextNavigation.caretPosition(rich, 4).visible());
+        rich.getStyle().removeProperty("line-clamp");
+        document.hitTest(Position.ZERO);
+        assertImageVisibility(document, rich, first, true);
+        assertImageVisibility(document, rich, second, true);
+        assertTrue(hasObjectFrame(rich, 5));
+        assertTrue(RichTextNavigation.caretPosition(rich, 7).visible());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ltr", "rtl"})
+    void decoratedInlineStopsBeforeTheMarkerWhenItsLastImageDoesNotFit(String direction) {
+        Document document = TestDocumentFactory.createDocument();
+        RichText rich = (RichText) document.createHTML("<div contenteditable style='width:240px;height:90px;"
+                + "direction:" + direction + ";line-height:22px;line-clamp:1;overflow:hidden;text-overflow:ellipsis'>"
+                + "<span style='display:inline;background:red'>a<img src='a.png' style='width:35px;height:16px'>"
+                + "<img src='b.png' style='width:35px;height:16px'></span><br>z</div>");
+        document.body.appendChild(rich);
+        document.tickFrame();
+        document.hitTest(Position.ZERO);
+        Element span = rich.children.get(0);
+        double width = TextFlowGeometry.of(rich).lines().get(0).width();
+        rich.getStyle().setProperty("width", Math.ceil(width) + "px");
+        document.hitTest(Position.ZERO);
+
+        Element first = span.children.get(0);
+        Element second = span.children.get(1);
+        assertImageVisibility(document, rich, first, true);
+        assertImageVisibility(document, rich, second, false);
+        assertEquals(List.of("..."), paintedText(rich).stream().map(PaintedText::content).toList());
+        assertEquals(List.of("a"), paintedText(span).stream().map(PaintedText::content).toList());
+        double markerX = paintedText(rich).get(0).x();
+        var image = Rect.of(first).layout().borderBox();
+        var background = Rect.of(span).inlineFragments().get(0).layout().borderBox();
+        assertEquals(width, Rect.of(span).layout().borderBox().width(), .001);
+        assertEquals(width - 35, background.width(), .001);
+        if (direction.equals("rtl")) {
+            assertEquals(image.x(), markerX + Text.measureLine(Text.of(rich), "..."), .001);
+            assertEquals(image.x(), background.x(), .001);
+        } else {
+            assertEquals(image.right(), markerX, .001);
+            assertEquals(image.right(), background.right(), .001);
+        }
+        assertNotEquals(span, document.hitTest(new Position(markerX + 1, background.y() + 2)));
+    }
+
+    @Test
+    void hiddenInlineBlockKeepsItsEditingOffsetsWithoutDrawingACaretOrAnObjectFrame() throws ReflectiveOperationException {
+        Document document = TestDocumentFactory.createDocument();
+        RichText rich = (RichText) document.createHTML("<div contenteditable style='height:90px;line-clamp:1'>a<br>"
+                + "<div style='display:inline-block;width:100px'>b<img src='b.png' style='width:35px;height:16px'></div></div>");
+        document.body.appendChild(rich);
+        document.tickFrame();
+        document.hitTest(Position.ZERO);
+        Element unit = rich.children.get(1);
+        assertEquals("b\uFFFC", SelectionUnits.flattenedSelectableText(unit));
+        assertEquals(2, RichTextNavigation.lineEndOffset(unit, 0));
+        assertFalse(RichTextNavigation.caretPosition(unit, 0).visible());
+        assertFalse(hasObjectFrame(rich, unit, 1));
+        assertImageVisibility(document, rich, unit.children.get(0), false);
+        rich.getStyle().removeProperty("line-clamp");
+        document.hitTest(Position.ZERO);
+        assertTrue(RichTextNavigation.caretPosition(unit, 0).visible());
+        assertTrue(hasObjectFrame(rich, unit, 1));
+    }
+
+    private static void assertImageVisibility(Document document, RichText rich, Element image, boolean visible) {
+        Rect rect = Rect.of(image);
+        var box = rect.layout().borderBox();
+        assertEquals(35, box.width(), .001);
+        Position center = new Position(box.x() + box.width() / 2, box.y() + box.height() / 2);
+        assertEquals(visible, image == document.hitTest(center));
+        assertEquals(!visible, RenderNode.isFullyCulled(rect, new AABB(0, 0, 400, 400), null));
+        var hit = TextSelection.atomicObjectAt(rich, center.x, center.y);
+        if (visible) assertEquals(image, hit);
+        else assertNull(hit);
+    }
+
+    private static boolean hasObjectFrame(RichText rich, int start) throws ReflectiveOperationException {
+        return hasObjectFrame(rich, rich, start);
+    }
+
+    private static boolean hasObjectFrame(RichText rich, Element unit, int start) throws ReflectiveOperationException {
+        rich.document.getRichTextSelection().setRange(unit, start, unit, start + 1);
+        var foreground = (RenderNode.ElementForegroundNode) rich.createForegroundRenderNodes().get(0);
+        Recording recording = installRecording();
+        try {
+            Object painter = foreground.getClass().getMethod("painter").invoke(foreground);
+            java.util.function.Consumer.class.getMethod("accept", Object.class).invoke(painter, newPoseStack());
+            Graph.endBatch();
+            return !recording.verticesOfColor(30, 144, 255).isEmpty();
+        } finally {
+            AuiServices.setRender(recording.previous());
+        }
+    }
 
     @Test
     void selectionHighlightOnLineClampedElementOnlyCoversTheVisibleLines() {

@@ -67,7 +67,6 @@ tasks.register('prepareCommonSources', Sync) {
         exclude 'com/sighs/apricityui/viewport/ApricityViewport.java'
         exclude 'com/sighs/apricityui/webview/NativeWebViewService.java'
         exclude 'com/sighs/apricityui/client/CursorReleaseController.java'
-        exclude 'com/sighs/apricityui/dev/devtools/DevToolsController.java'
         exclude 'com/sighs/apricityui/render/PoseMatrices.java'
         exclude 'com/sighs/apricityui/util/kjs/ApricityUIClientUtil.java'
     }

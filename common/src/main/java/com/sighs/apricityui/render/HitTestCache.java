@@ -85,7 +85,7 @@ public final class HitTestCache {
                                                int paintIndex) {
         if (element == null || output == null || !element.isPointerEnabled || !element.isVisible) return;
         Rect rect = CommittedGeometry.committedRect(element);
-        if (rect == null) return;
+        if (rect == null || rect.isLineClamped()) return;
         Bounds clip = resolveCommittedClipBounds(clipContext);
         if (clip != null && clip.isEmpty()) return;
         for (int axis = 0; axis < 2; axis++) {

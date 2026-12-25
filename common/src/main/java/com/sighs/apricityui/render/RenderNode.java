@@ -64,6 +64,7 @@ public interface RenderNode {
     }
 
     static boolean isFullyCulled(Rect rect, AABB clip, AABB scissor) {
+        if (rect.isLineClamped()) return true;
         AABB transformed = rect.getTransformedBounds();
         if (transformed == null) {
             // 没有 transform：两个坐标系一致，退化成"布局矩形 vs 逻辑裁剪框"。
@@ -615,7 +616,7 @@ public interface RenderNode {
         @Override
         public void render(PoseStack poseStack) {
             if (!WorldWindowRenderContext.shouldRenderContent()) return;
-            if (shouldSkip(target) || !target.mayRenderScrollbar()) return;
+            if (shouldSkip(target) || !target.mayRenderScrollbar() || Rect.of(target).isLineClamped()) return;
 
             Base.applyTransform(poseStack, target);
             AuiServices.render().enableBlend();

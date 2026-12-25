@@ -1,11 +1,14 @@
 package com.sighs.apricityui.render;
 
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.behavior.ScrollModel;
 import com.sighs.apricityui.behavior.TextSelection;
 import com.sighs.apricityui.behavior.richtext.RichTextNavigation;
 import com.sighs.apricityui.dom.TextNode;
+import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.ScrollLayout;
 import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.style.Interaction;
@@ -92,6 +95,50 @@ class ScrollGeometryTest {
         assertNotNull(bar);
         assertEquals(rect.getBodyRectPosition().x, bar.x(), EPSILON);
         assertEquals(bar.x() + bar.width(), rect.layout().clientBox().x(), EPSILON);
+    }
+
+    @Test
+    void mirroredGutterRemainsEmptyWhenTracksSwitchSides() {
+        var document = TestDocumentFactory.createDocument();
+        var scroller = new Element(document, "div");
+        var child = new Element(document, "div");
+        child.setAttribute("style", "height:200px");
+        scroller.appendChild(child);
+        document.body.appendChild(scroller);
+        for (String direction : new String[]{"ltr", "rtl", "ltr"}) {
+            scroller.setAttribute("style", "width:100px;height:60px;overflow:scroll;border:2px solid red;"
+                    + "scrollbar-gutter:stable both-edges;direction:" + direction);
+            document.tickFrame();
+            document.hitTest(Position.ZERO);
+            var rect = CommittedGeometry.committedRect(scroller);
+            assertNotNull(rect);
+            var padding = rect.layout().paddingBox();
+            var client = rect.layout().clientBox();
+            var bar = ScrollModel.scrollbarBounds(scroller, rect, true);
+            var rail = ScrollModel.scrollbarBounds(scroller, rect, false);
+            assertNotNull(bar);
+            assertNotNull(rail);
+            assertEquals(8, client.x() - padding.x(), EPSILON);
+            assertEquals(8, padding.right() - client.right(), EPSILON);
+            assertEquals(84, client.width(), EPSILON);
+            assertEquals(52, client.height(), EPSILON);
+            assertEquals(client.x(), rail.x(), EPSILON);
+            assertEquals(client.right(), rail.x() + rail.width(), EPSILON);
+            boolean rtl = "rtl".equals(direction);
+            assertEquals(rtl ? padding.x() : client.right(), bar.x(), EPSILON);
+            double emptyX = rtl ? client.right() + 4 : client.x() - 4;
+            try (var probe = MeasurementScope.probeMeasurements()) {
+                for (double y : new double[]{client.y() + 4, rail.y() + 4}) {
+                    var empty = new Position(emptyX, y);
+                    assertFalse(scroller.handleScrollbarMouseDown(new MouseEvent("mousedown", empty, 0, false)));
+                    assertFalse(scroller.isScrollbarInteractionActive());
+                }
+                var thumb = new Position(bar.x() + 4, bar.y() + 4);
+                assertTrue(scroller.handleScrollbarMouseDown(new MouseEvent("mousedown", thumb, 0, false)));
+                assertTrue(scroller.handleScrollbarMouseUp(new MouseEvent("mouseup", thumb, 0, false)));
+                assertEquals(0, probe.count());
+            }
+        }
     }
 
     @Test

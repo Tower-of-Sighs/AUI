@@ -5,6 +5,8 @@ import com.sighs.apricityui.style.Text;
 
 /** Paint-only text copies and ellipsis handling. */
 public final class TextMetrics {
+    public static final String ELLIPSIS = "...";
+
     public static void copyTextForRun(Text base, Text out) {
         out.fontSize = base.fontSize;
         out.fontWeight = base.fontWeight;
@@ -42,24 +44,16 @@ public final class TextMetrics {
         return copy;
     }
 
-    public static String ellipsize(Text text, String content, double maxWidth, boolean forceEllipsis) {
-        if (content == null || content.isEmpty()) return "";
-        if (maxWidth <= 0) return "";
-
-        String ellipsis = "...";
-        double ellipsisWidth = Text.measureLine(text, ellipsis);
-        if (ellipsisWidth >= maxWidth) return "";
-        if (!forceEllipsis && Text.measureLine(text, content) <= maxWidth) return content;
-        if (forceEllipsis && Text.measureLine(text, content + ellipsis) <= maxWidth) return content + ellipsis;
-
+    public static String ellipsize(Text text, String content, double maxWidth) {
+        if (maxWidth <= 0 || Text.measureLine(text, ELLIPSIS) > maxWidth) return "";
         int end = content.length();
         while (end > 0) {
-            String candidate = content.substring(0, end) + ellipsis;
+            String candidate = content.substring(0, end) + ELLIPSIS;
             if (Text.measureLine(text, candidate) <= maxWidth) {
                 return candidate;
             }
             end = content.offsetByCodePoints(end, -1);
         }
-        return ellipsis;
+        return ELLIPSIS;
     }
 }

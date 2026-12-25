@@ -1,7 +1,7 @@
 package com.sighs.apricityui.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.sighs.apricitylayout.api.content.LineBox;
+import com.sighs.apricitylayout.api.geometry.BoxMetrics;
 import com.sighs.apricitylayout.api.geometry.LayoutResult;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.loader.Loader;
@@ -23,6 +23,7 @@ public class Rect {
     private LayoutResult layout;
     private final Size elementSize;
     private final boolean displayed;
+    private final boolean lineClamped;
     private final List<Rect> inlineFragments;
     private final boolean leftEdge, rightEdge;
     public Element element;
@@ -57,7 +58,23 @@ public class Rect {
         documentPath = element.document.getPath();
         leftEdge = rightEdge = true;
         Element root = displayed ? NormalFlow.formattingContext(element) : element;
+        lineClamped = displayed && hiddenByLineClamp(element);
         inlineFragments = root == element ? null : buildInlineFragments(root);
+    }
+
+    private static boolean hiddenByLineClamp(Element element) {
+        for (Element current = element; current != null; current = current.parentElement) {
+            if (current != element) {
+                Rect ancestor = RectFrameCache.get(current);
+                if (ancestor != null) return ancestor.lineClamped;
+            }
+            if (TextFlowGeometry.hidesObject(current)) return true;
+        }
+        return false;
+    }
+
+    public boolean isLineClamped() {
+        return lineClamped;
     }
 
     private List<Rect> buildInlineFragments(Element root) {
@@ -66,26 +83,33 @@ public class Rect {
         Position origin = getContentPosition();
         List<Rect> result = new ArrayList<>(slices.size());
         for (var slice : slices) {
-            var bounds = slice.box().bounds();
+            var bounds = slice.paintBounds();
             if (!slice.visible() || bounds.width() <= 0 || bounds.height() <= 0) continue;
-            result.add(new Rect(this, slice.box(), origin.x + bounds.x() - slice.box().ownerContentX(),
+            result.add(new Rect(this, slice, origin.x + bounds.x() - slice.box().ownerContentX(),
                     origin.y + bounds.y() - slice.box().ownerContentY()));
         }
         return List.copyOf(result);
     }
 
     /** A paint and hit-test snapshot of one line. It never replaces the element's committed union. */
-    private Rect(Rect owner, LineBox.InlineBox slice, double x, double y) {
+    private Rect(Rect owner, TextFlowGeometry.InlineSlice slice, double x, double y) {
         element = owner.element;
         displayed = owner.displayed;
+        lineClamped = owner.lineClamped;
         documentPath = owner.documentPath;
         box = paintBox = owner.box;
         paintVersion = owner.paintVersion;
         position = new Position(x, y);
-        elementSize = new Size(slice.bounds().width(), slice.bounds().height());
-        layout = LayoutResult.of(new com.sighs.apricitylayout.api.geometry.Position(x, y), slice.metrics(), 0, false);
-        leftEdge = slice.hasLeftEdge();
-        rightEdge = slice.hasRightEdge();
+        var bounds = slice.paintBounds();
+        var metrics = slice.box().metrics();
+        if (bounds != slice.box().bounds()) {
+            metrics = new BoxMetrics(new com.sighs.apricitylayout.api.geometry.Size(bounds.width(), bounds.height()),
+                    metrics.sides(), metrics.gutter());
+        }
+        elementSize = new Size(bounds.width(), bounds.height());
+        layout = LayoutResult.of(new com.sighs.apricitylayout.api.geometry.Position(x, y), metrics, 0, false);
+        leftEdge = slice.box().hasLeftEdge();
+        rightEdge = slice.box().hasRightEdge();
         inlineFragments = null;
     }
 

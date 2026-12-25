@@ -1,5 +1,6 @@
 package com.sighs.apricityui.dev.devtools;
 
+import com.sighs.apricitylayout.api.geometry.LayoutResult;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.event.Event;
@@ -55,12 +56,12 @@ final class DevToolsInspector {
         return number(value) + "px";
     }
 
-    private static Element.DOMRect boundingRect(Element element) {
+    private static LayoutResult layoutOf(Element element) {
         try {
-            return element.getBoundingClientRect();
+            return element.getLayoutResult();
         } catch (NoClassDefFoundError error) {
             if (!isUnavailableClientLayoutRuntime(error)) throw error;
-            return new Element.DOMRect(0, 0, 0, 0);
+            return LayoutResult.hidden();
         }
     }
 
@@ -227,9 +228,9 @@ final class DevToolsInspector {
         Element computed = DevToolsDom.element(tool, "DIV", "style-rule");
         computed.append(DevToolsDom.text(tool, "DIV", "style-selector", "computed \u00b7 size"));
         Element computedBody = DevToolsDom.element(tool, "DIV", "style-body");
-        Element.DOMRect rect = boundingRect(target);
-        computedBody.append(readonlyStyleRow(tool, "width", px(rect.width)));
-        computedBody.append(readonlyStyleRow(tool, "height", px(rect.height)));
+        var border = layoutOf(target).borderBox();
+        computedBody.append(readonlyStyleRow(tool, "width", px(border.width())));
+        computedBody.append(readonlyStyleRow(tool, "height", px(border.height())));
         computed.append(computedBody);
         pane.append(computed);
 
@@ -427,27 +428,25 @@ final class DevToolsInspector {
 
     private void renderBoxModel(Element pane, Element target) {
         Document tool = pane.document;
-        Box box = Box.of(target);
-        Element.DOMRect rect = boundingRect(target);
-        double contentWidth = Math.max(0, rect.width - box.getPaddingHorizontal() - box.getBorderHorizontal());
-        double contentHeight = Math.max(0, rect.height - box.getPaddingVertical() - box.getBorderVertical());
+        LayoutResult layout = layoutOf(target);
+        var box = layout.boxMetrics();
 
         Element model = DevToolsDom.element(tool, "DIV", "boxmodel");
         Element visual = DevToolsDom.element(tool, "DIV", "boxmodel-visual");
         Element margin = DevToolsDom.element(tool, "DIV", "bx-margin");
-        margin.append(boxLabel(tool, "top", box.getMarginTop()));
-        margin.append(boxLabel(tool, "bottom", box.getMarginBottom()));
-        margin.append(boxLabel(tool, "left", box.getMarginLeft()));
-        margin.append(boxLabel(tool, "right", box.getMarginRight()));
+        margin.append(boxLabel(tool, "top", box.margin().top()));
+        margin.append(boxLabel(tool, "bottom", box.margin().bottom()));
+        margin.append(boxLabel(tool, "left", box.margin().left()));
+        margin.append(boxLabel(tool, "right", box.margin().right()));
 
         Element border = DevToolsDom.element(tool, "DIV", "bx-border");
-        border.append(boxLabel(tool, "top", box.getBorderTop()));
-        border.append(boxLabel(tool, "bottom", box.getBorderBottom()));
+        border.append(boxLabel(tool, "top", box.border().top()));
+        border.append(boxLabel(tool, "bottom", box.border().bottom()));
         Element padding = DevToolsDom.element(tool, "DIV", "bx-padding");
-        padding.append(boxLabel(tool, "top", box.getPaddingTop()));
-        padding.append(boxLabel(tool, "bottom", box.getPaddingBottom()));
+        padding.append(boxLabel(tool, "top", box.padding().top()));
+        padding.append(boxLabel(tool, "bottom", box.padding().bottom()));
         Element content = DevToolsDom.text(tool, "DIV", "bx-content",
-                number(contentWidth) + " \u00d7 " + number(contentHeight));
+                number(layout.contentBox().width()) + " \u00d7 " + number(layout.contentBox().height()));
         padding.append(content);
         border.append(padding);
         margin.append(border);

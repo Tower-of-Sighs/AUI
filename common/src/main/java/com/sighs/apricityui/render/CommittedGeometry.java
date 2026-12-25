@@ -24,7 +24,7 @@ public final class CommittedGeometry {
     /** A wrapped inline only covers its individual lines, including their padding and borders. */
     public static List<Rect> hitRects(Element element) {
         Rect rect = committedRect(element);
-        if (rect == null || !rect.isDisplayed()) return List.of();
+        if (rect == null || !rect.isDisplayed() || rect.isLineClamped()) return List.of();
         List<Rect> fragments = rect.inlineFragments();
         return fragments == null ? List.of(rect) : fragments;
     }

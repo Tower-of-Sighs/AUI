@@ -8,6 +8,7 @@ import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.registry.annotation.ElementRegister;
 import com.sighs.apricityui.render.Base;
+import com.sighs.apricityui.render.CommittedGeometry;
 import com.sighs.apricityui.render.DevicePixelGrid;
 import com.sighs.apricityui.render.ImageDrawer;
 import com.sighs.apricityui.render.FrameTimingHud;
@@ -220,6 +221,7 @@ public class Iframe extends Element implements EmbeddedFrame {
      * the cursor has left the content box, which is how a drag stays alive.</p>
      */
     private int pressedButtons;
+    private int[] lastViewportPoint;
     private long lastDrawNanos;
     private double drawIntervalMs;
     private int requestedIntervalMs = FRAME_INTERVAL_MS;
@@ -636,6 +638,7 @@ public class Iframe extends Element implements EmbeddedFrame {
         if (bridge != null) bridge.detach();
         activeUrl = null;
         pressedButtons = 0;
+        lastViewportPoint = null;
         // Drop the update stream first: closing the view unmaps the block behind it.
         releaseChannel();
         if (view != null) {
@@ -686,10 +689,7 @@ public class Iframe extends Element implements EmbeddedFrame {
         // Device pixels per document CSS pixel. getViewportScaleX() is only GUI pixels
         // per CSS pixel, which is the wrong factor: the raster has to be sized in real
         // device pixels or the page is rendered below screen resolution and upscaled.
-        double deviceScale = document == null ? 1.0d : document.getViewport().scissorScale();
-        if (!(deviceScale > 0.0d) || !Double.isFinite(deviceScale)) {
-            deviceScale = 1.0d;
-        }
+        double deviceScale = documentScale();
         double boxWidth = Math.max(1.0d, contentSize.width());
         double boxHeight = Math.max(1.0d, contentSize.height());
         double scale = Math.max(MIN_CAPTURE_SCALE, Math.min(1.0d, captureScale));
@@ -814,31 +814,14 @@ public class Iframe extends Element implements EmbeddedFrame {
         }
     }
 
-    /**
-     * Draws the view's texture, snapped to whole device pixels.
-     *
-     * <p>Layout positions are fractional more often than not (percentages, flex centring,
-     * fractional document scales). A quad that starts half a pixel off makes the sampler read
-     * every texel halfway between two texels, so a 1:1 texture comes out uniformly soft — the
-     * same look as an upscale, which is what made the page read as blurry even after the raster
-     * matched the screen. Snapping the quad to the device grid costs at most a sub-pixel shift
-     * and removes that resample entirely.</p>
-     */
+    /** Snap the destination edges without resizing the browser when the element scrolls. */
     private void drawView(PoseStack poseStack, Rect rectRenderer) {
         if (textureLocation == null) {
             return;
         }
-        Position contentPos = rectRenderer.getContentPosition();
-        Size contentSize = Box.of(this).innerSize();
-        if (contentSize.width() <= 0 || contentSize.height() <= 0) {
-            return;
-        }
-        // Device pixels per document pixel, the same factor the raster size is derived from.
-        double scale = documentScale();
-        ImageDrawer.draw(poseStack, textureLocation,
-                DevicePixelGrid.snap(contentPos.x, scale), DevicePixelGrid.snap(contentPos.y, scale),
-                DevicePixelGrid.snap(contentSize.width(), scale),
-                DevicePixelGrid.snap(contentSize.height(), scale), true);
+        var target = DevicePixelGrid.snap(rectRenderer.layout().contentBox(), documentScale());
+        if (!target.isValid()) return;
+        ImageDrawer.draw(poseStack, textureLocation, target.x(), target.y(), target.width(), target.height(), true);
     }
 
     /**
@@ -865,31 +848,17 @@ public class Iframe extends Element implements EmbeddedFrame {
         if (!(event instanceof MouseEvent mouse) || view == null) {
             return;
         }
-        Position contentPos = Rect.of(this).getContentPosition();
-        Size contentSize = Box.of(this).innerSize();
-        double localX = mouse.clientX - contentPos.x;
-        double localY = mouse.clientY - contentPos.y;
-        boolean outside = localX < 0 || localY < 0
-                || localX > contentSize.width() || localY > contentSize.height();
-        if (outside && pressedButtons == 0) {
-            return;
-        }
-        // A drag keeps the pointer captured: while a button is held the page must keep
-        // receiving moves even when the cursor leaves the box (that is what a browser does,
-        // and it is what lets a scrollbar thumb or a text selection follow past the edge).
-        // The coordinate is clamped so the page still sees a point inside its viewport.
-        double clampedX = Math.max(0.0d, Math.min(contentSize.width(), localX));
-        double clampedY = Math.max(0.0d, Math.min(contentSize.height(), localY));
+        int[] point = toViewport(mouse.clientX, mouse.clientY, pressedButtons != 0);
+        if (point == null) return;
         pointerInside = true;
-        view.mouseMove(scaleX(clampedX, contentSize.width()), scaleY(clampedY, contentSize.height()),
-                modifiersOf(mouse));
+        view.mouseMove(point[0], point[1], modifiersOf(mouse));
     }
 
     private void handleMouseDown(Event event) {
         if (!(event instanceof MouseEvent mouse) || view == null) {
             return;
         }
-        int[] point = toViewport(mouse);
+        int[] point = toViewport(mouse.clientX, mouse.clientY, false);
         if (point == null) {
             return;
         }
@@ -904,7 +873,7 @@ public class Iframe extends Element implements EmbeddedFrame {
         }
         // The release may land outside the box after a drag, and the page still has to hear
         // it or it believes the button is stuck down.
-        int[] point = toViewport(mouse, true);
+        int[] point = toViewport(mouse.clientX, mouse.clientY, pressedButtons != 0);
         pressedButtons &= ~buttonBit(mouse.button);
         if (point == null) {
             return;
@@ -917,7 +886,7 @@ public class Iframe extends Element implements EmbeddedFrame {
         if (!(event instanceof MouseEvent mouse) || view == null) {
             return;
         }
-        int[] point = toViewport(mouse);
+        int[] point = toViewport(mouse.clientX, mouse.clientY, false);
         if (point == null) {
             return;
         }
@@ -967,44 +936,27 @@ public class Iframe extends Element implements EmbeddedFrame {
         if (point == null) {
             return;
         }
-        Position contentPos = Rect.of(this).getContentPosition();
-        Size contentSize = Box.of(this).innerSize();
-        double localX = point.x - contentPos.x;
-        double localY = point.y - contentPos.y;
-        if (localX >= 0 && localY >= 0 && localX <= contentSize.width() && localY <= contentSize.height()) {
-            return;
-        }
+        if (toViewport(point.x, point.y, false) != null) return;
         pointerInside = false;
         view.mouseLeave();
     }
 
     // --- helpers -------------------------------------------------------------
 
-    /**
-     * Maps a document-space pointer position to viewport pixels; null when outside.
-     */
-    private int[] toViewport(MouseEvent mouse) {
-        return toViewport(mouse, false);
-    }
-
-    /**
-     * @param allowOutside keep the event while a drag is in progress, clamping the position
-     *                     into the viewport, so a press that ends past the edge is still
-     *                     delivered
-     */
-    private int[] toViewport(MouseEvent mouse, boolean allowOutside) {
-        Position contentPos = Rect.of(this).getContentPosition();
-        Size contentSize = Box.of(this).innerSize();
-        double localX = mouse.clientX - contentPos.x;
-        double localY = mouse.clientY - contentPos.y;
-        boolean outside = localX < 0 || localY < 0
-                || localX > contentSize.width() || localY > contentSize.height();
-        if (outside && !(allowOutside && pressedButtons != 0)) {
-            return null;
-        }
-        localX = Math.max(0.0d, Math.min(contentSize.width(), localX));
-        localY = Math.max(0.0d, Math.min(contentSize.height(), localY));
-        return new int[]{scaleX(localX, contentSize.width()), scaleY(localY, contentSize.height())};
+    /** Map through the painted quad. Captured drags and releases stay clamped to its edges. */
+    int[] toViewport(double x, double y, boolean captured) {
+        Rect rect = CommittedGeometry.committedRect(this);
+        var target = rect == null ? null : DevicePixelGrid.snap(rect.layout().contentBox(), documentScale());
+        // The box can disappear between press and release. Keep the browser's button state in sync.
+        if (target == null || !target.isValid()) return captured ? lastViewportPoint : null;
+        double[] point = CommittedGeometry.toLocalPoint(this, x, y);
+        double localX = point[0] - target.x();
+        double localY = point[1] - target.y();
+        if (!captured && (localX < 0 || localY < 0 || localX > target.width() || localY > target.height())) return null;
+        localX = Math.max(0.0d, Math.min(target.width(), localX));
+        localY = Math.max(0.0d, Math.min(target.height(), localY));
+        lastViewportPoint = new int[]{scaleX(localX, target.width()), scaleY(localY, target.height())};
+        return lastViewportPoint;
     }
 
     private int scaleX(double localX, double contentWidth) {
