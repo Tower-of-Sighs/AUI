@@ -2,7 +2,9 @@
 
 **锚点浮层放置已抽取，五项工作均已完成。** 提示框、右键菜单、下拉框、换肤面板和取色器共用 AL 的位置计算。AUI 决定浮层跟随谁、优先放在哪一侧，以及何时测量和刷新。AL 根据给定的矩形和尺寸计算剩余空间、换边和边缘避让。
 
-2026-12-23 的调研最初对照了 AUI `77ac9fd2` 和 ApricityLayout（AL）`4e0aadc`。2026-12-24 的行内布局与回放修复基于 AUI `7cf4316a` 和 AL `904716c`，滚动核对基于 AUI `a67f6a34` 和 AL `5f43e6b`。限行与盒区域核对基于 AUI `f652a694` 和 AL `dbd2380`，锚点浮层核对基于 AUI `f41ceb5c` 和 AL `ab30646`。默认的[依赖版本](../gradle.properties#L9)仍为 `0.5.0`，验证本文改动需通过[本地组合构建](../common/settings.gradle#L19)启用 `-PuseLocalApricityLayout=true`。
+2026-12-23 的调研最初对照了 AUI `77ac9fd2` 和 ApricityLayout（AL）`4e0aadc`。2026-12-24 的行内布局与回放修复基于 AUI `7cf4316a` 和 AL `904716c`，滚动核对基于 AUI `a67f6a34` 和 AL `5f43e6b`。限行与盒区域核对基于 AUI `f652a694` 和 AL `dbd2380`，锚点浮层核对基于 AUI `f41ceb5c` 和 AL `ab30646`。
+
+以上改动已随 AL `0.6.0` 发布。AUI [默认依赖](../gradle.properties#L9) Maven 正式包 `com.sighs:apricitylayout:0.6.0`。需要同时修改 AL 源码时，可用 `-PuseLocalApricityLayout=true` 启用[本地组合构建](../common/settings.gradle#L19)。
 
 ## 建议实施顺序
 
@@ -142,7 +144,7 @@
 
 [Canvas](../common/src/main/java/com/sighs/apricityui/element/Canvas.java#L372) 和 [Iframe](../common/src/main/java/com/sighs/apricityui/element/Iframe.java#L817) 只对绘制目标取整，纯滚动时底图尺寸保持稳定。内嵌网页把指针映射到同一绘制范围，拖动途中布局暂时失效也能送达松开事件。目标尺寸和底图可能相差一个设备像素，实际采样清晰度仍需在游戏中观察。
 
-**接口与复核方式**　直接构造 `LineBox` 的调用方要为每行传入可用左右边界和限行标记，查询方可按 [AL 使用说明](../targets/apricitylayout/README.md#L148) 读取结果。用 `jdeps` 检查本地 AL 包，模块依赖仅有 `java.base`。AUI 沿用仓库的本地组合构建开关，公共模块运行 `./gradlew -p common test -PuseLocalApricityLayout=true --offline`，各目标在自己的目录运行 `./gradlew build -PuseLocalApricityLayout=true --offline`。多个 Gradle 版本会写入同一份 AL 输出目录，逐个构建即可避免相互覆盖。
+**接口与复核方式**　直接构造 `LineBox` 的调用方要为每行传入可用左右边界和限行标记，查询方可按 [AL 使用说明](../targets/apricitylayout/README.md#L148) 读取结果。用 `jdeps` 检查 AL 包，模块依赖仅有 `java.base`。验证 Maven 正式包时，在 AUI 根目录运行 `./gradlew -p common test`，再到各目标目录运行 `./gradlew build`。若启用本地组合构建，请逐个构建目标，避免多个 Gradle 版本相互覆盖 AL 输出。
 
 **限行与盒区域修改时的验证结果**　AL 的 277 项、AUI 公共模块的 1,588 项和 NeoForge 1.21.1 的 1,617 项测试全部通过。`wptVerify` 和 `wptSelfTest` 通过，783 个可回放页面的增量计算与重新建树一致，777 页通过，新增回归为 0，原有基准和 0.25 像素容差未改。
 
