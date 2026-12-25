@@ -1,10 +1,15 @@
 package com.sighs.apricityui.ui;
 
+import com.sighs.apricitylayout.api.geometry.AnchorPlacement;
+import com.sighs.apricitylayout.api.geometry.Rect;
+import com.sighs.apricitylayout.api.geometry.Size;
+import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
-import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.event.Event;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
+import com.sighs.apricityui.layout.Box;
+import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.render.Operation;
 
 import java.util.ArrayList;
@@ -20,7 +25,7 @@ import java.util.regex.Pattern;
  */
 public final class ColorPicker {
     private static final String PATH = "devtools/color-picker.html";
-    private static final double WIDTH = 288, HEIGHT = 476, GAP = 8;
+    private static final double GAP = 8;
     private static ColorPicker active;
 
     private final Document document;
@@ -128,6 +133,7 @@ public final class ColorPicker {
                 updateFormatTabs();
                 renderInputs();
                 update();
+                position(anchor);
             });
             tabs.append(tab);
         }
@@ -168,9 +174,9 @@ public final class ColorPicker {
         });
         document.addEventListener("mousemove", this::drag);
         document.addEventListener("mouseup", event -> dragTarget = null);
-        position(anchor);
         renderInputs();
         update();
+        position(anchor);
         dirty();
     }
 
@@ -270,16 +276,26 @@ public final class ColorPicker {
     }
 
     private void position(Element anchor) {
-        double x = (document.getViewport().layoutWidth() - WIDTH) / 2, y = (document.getViewport().layoutHeight() - HEIGHT) / 2;
-        if (anchor != null) {
-            Element.DOMRect r = anchor.getBoundingClientRect();
-            x = r.right + 10;
-            y = r.top - 40;
-            if (x + WIDTH > document.getViewport().layoutWidth() - GAP) x = r.left - WIDTH - 10;
+        try (Document.ContextScope ignored = Document.withContext(document)) {
+            AnchorPlacement area = AuiLayoutBridge.placement(root, GAP);
+            // Apply the viewport limits before measuring the current format's input rows.
+            String limits = "position:fixed;box-sizing:border-box;overflow:auto;max-width:"
+                    + number(area.bounds().width()) + "px;max-height:" + number(area.bounds().height()) + "px;";
+            root.setAttribute("style", limits);
+            document.commitPendingStyleRecalcForRender();
+            Element.DOMRect swatch = anchor == null ? null : anchor.getBoundingClientRect();
+            Size size = Box.of(root).metrics().elementSize();
+            Rect placed;
+            if (swatch == null) {
+                Rect viewport = area.viewport();
+                placed = area.at(viewport.x() + (viewport.width() - size.width()) / 2,
+                        viewport.y() + (viewport.height() - size.height()) / 2, size);
+            } else {
+                Rect bounds = new Rect(swatch.x, swatch.y, swatch.width, swatch.height);
+                placed = area.horizontal(bounds, size, 10, -40);
+            }
+            root.setAttribute("style", limits + "left:" + number(placed.x()) + "px;top:" + number(placed.y()) + "px;");
         }
-        x = clamp(x, GAP, Math.max(GAP, document.getViewport().layoutWidth() - WIDTH - GAP));
-        y = clamp(y, GAP, Math.max(GAP, document.getViewport().layoutHeight() - HEIGHT - GAP));
-        root.setAttribute("style", "left:" + number(x) + "px;top:" + number(y) + "px;");
     }
 
     private String hex() {

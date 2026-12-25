@@ -5,10 +5,12 @@ import com.sighs.apricitylayout.api.NodeId;
 
 import com.sighs.apricitylayout.api.content.InlineContent;
 import com.sighs.apricitylayout.api.content.InlineLayoutResult;
+import com.sighs.apricitylayout.api.geometry.AnchorPlacement;
 import com.sighs.apricitylayout.api.geometry.Borders;
 import com.sighs.apricitylayout.api.geometry.Edges;
 import com.sighs.apricitylayout.api.geometry.Insets;
 import com.sighs.apricitylayout.api.geometry.LayoutResult;
+import com.sighs.apricitylayout.api.geometry.Rect;
 import com.sighs.apricitylayout.api.host.LayoutEnvironment;
 import com.sighs.apricitylayout.api.host.LayoutSource;
 import com.sighs.apricitylayout.api.measure.MeasureResult;
@@ -51,6 +53,14 @@ public final class AuiLayoutBridge {
 
     public static LayoutTree<Element> tree(Element element) {
         return input(element).bridge.tree;
+    }
+
+    /** Fixed overlays and fixed boxes use the same document viewport, in layout pixels. */
+    public static AnchorPlacement placement(Element owner, double margin) {
+        var viewport = input(owner).viewport();
+        // Before the first frame the document can still have its 1 x 1 placeholder.
+        if (viewport.width() <= 1 || viewport.height() <= 1) viewport = Size.getHeadlessWindowSize().core();
+        return new AnchorPlacement(new Rect(0, 0, viewport.width(), viewport.height()), margin);
     }
 
     /** Query AL for a control's current display text without adding a DOM text node. */
