@@ -1,5 +1,7 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.style.Length;
+import com.sighs.apricitylayout.api.style.LengthContext;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -146,6 +148,8 @@ public final class CssLength {
      * 原始串 trim 后是否以 '%' 结尾：与 {@link Size#isPercent} 一致。
      */
     private final boolean percent;
+    private final Length length;
+    private final boolean usesEm, usesRem, usesVw, usesVh;
     private CssLength(int kind, LengthToken token, Double number, boolean percent,
                       String mathName, CssLength[] mathArgs, List<LengthToken> terms) {
         this.kind = kind;
@@ -155,6 +159,11 @@ public final class CssLength {
         this.mathName = mathName;
         this.mathArgs = mathArgs;
         this.terms = terms;
+        length = compile();
+        usesEm = uses(UNIT_EM);
+        usesRem = uses(UNIT_REM);
+        usesVw = uses(UNIT_VW);
+        usesVh = uses(UNIT_VH);
     }
 
     // Immutable compiled syntax only: resolution must still read the current basis and viewport.
@@ -374,17 +383,6 @@ public final class CssLength {
         return new LengthToken(number, unit);
     }
 
-    private static double evalLengthToken(LengthToken token, double percentBasis, double emBasis) {
-        return switch (token.unit()) {
-            case UNIT_PERCENT -> percentBasis * (token.value() / 100d);
-            case UNIT_REM -> token.value() * Size.getRootFontSize();
-            case UNIT_EM -> token.value() * emBasis;
-            case UNIT_VW -> Size.getWindowWidth() * (token.value() / 100d);
-            case UNIT_VH -> Size.getWindowHeight() * (token.value() / 100d);
-            default -> token.value();
-        };
-    }
-
     private static String[] splitFunctionArguments(String value) {
         ArrayList<String> arguments = new ArrayList<>();
         int depth = 0;
@@ -466,9 +464,14 @@ public final class CssLength {
      * 原始串 trim 后是否以 '%' 结尾。
      */
     public boolean dependsOnPercentage() {
-        if (token != null && token.unit == UNIT_PERCENT) return true;
-        if (terms != null && terms.stream().anyMatch(t -> t.unit == UNIT_PERCENT)) return true;
-        return mathArgs != null && Arrays.stream(mathArgs).anyMatch(CssLength::dependsOnPercentage);
+        return uses(UNIT_PERCENT);
+    }
+
+    private boolean uses(int unit) {
+        if (token != null) return token.unit == unit;
+        if (terms != null) for (LengthToken term : terms) if (term.unit == unit) return true;
+        if (mathArgs != null) for (CssLength arg : mathArgs) if (arg.uses(unit)) return true;
+        return false;
     }
 
     public boolean isPercent() {
@@ -479,59 +482,31 @@ public final class CssLength {
      * 用根字号作为 em 基准求值；不可解析返回 null。
      */
     public Double resolve(double percentBasis) {
-        return resolve(percentBasis, usesEm() ? Size.getRootFontSize() : Text.DEFAULT_FONT_SIZE);
+        return resolve(percentBasis, usesEm ? Size.getRootFontSize() : Text.DEFAULT_FONT_SIZE);
     }
 
-    private boolean usesEm() {
-        if (token != null && token.unit == UNIT_EM) return true;
-        if (terms != null) {
-            for (LengthToken term : terms) if (term.unit == UNIT_EM) return true;
-        }
-        if (mathArgs != null) {
-            for (CssLength argument : mathArgs) if (argument.usesEm()) return true;
-        }
-        return false;
+    /** CSS syntax is compiled once. The host supplies live font and viewport metrics. */
+    public Length toLength() {
+        return length;
     }
 
-    /**
-     * 用显式 em 基准求值；不可解析返回 null。
-     */
     public Double resolve(double percentBasis, double emBasis) {
-        return switch (kind) {
-            case KIND_SINGLE -> evalLengthToken(token, percentBasis, emBasis);
-            case KIND_CALC -> {
-                double result = 0;
-                for (int index = 0; index < terms.size(); index++) {
-                    result += evalLengthToken(terms.get(index), percentBasis, emBasis);
-                }
-                yield result;
-            }
-            case KIND_MATH -> resolveMath(percentBasis, emBasis);
-            default -> null;
-        };
+        if (length.isAuto()) return null;
+        return length.resolve(new LengthContext(percentBasis, emBasis,
+                usesRem ? Size.getRootFontSize() : 0, usesVw ? Size.getWindowWidth() : 0,
+                usesVh ? Size.getWindowHeight() : 0));
     }
 
-    private Double resolveMath(double percentBasis, double emBasis) {
-        double[] resolved = new double[mathArgs.length];
-        for (int index = 0; index < mathArgs.length; index++) {
-            Double length = mathArgs[index].resolve(percentBasis, emBasis);
-            if (length == null) return null;
-            resolved[index] = length;
-        }
+    private Length compile() {
+        if (kind == KIND_SINGLE) return token.length();
+        if (kind == KIND_CALC) return Length.sum(terms.stream().map(LengthToken::length).toArray(Length[]::new));
+        if (kind != KIND_MATH) return Length.auto();
+        Length[] args = Arrays.stream(mathArgs).map(CssLength::toLength).toArray(Length[]::new);
         return switch (mathName) {
-            case "min" -> {
-                double result = resolved[0];
-                for (int index = 1; index < resolved.length; index++) result = Math.min(result, resolved[index]);
-                yield result;
-            }
-            case "max" -> {
-                double result = resolved[0];
-                for (int index = 1; index < resolved.length; index++) result = Math.max(result, resolved[index]);
-                yield result;
-            }
-            case "clamp" -> resolved.length == 3
-                    ? Math.max(resolved[0], Math.min(resolved[1], resolved[2])) : null;
-            default -> null;
+            case "min" -> Length.min(args);
+            case "max" -> Length.max(args);
+            case "clamp" -> args.length == 3 ? Length.clamp(args[0], args[1], args[2]) : Length.auto();
+            default -> Length.auto();
         };
     }
 
@@ -552,5 +527,15 @@ public final class CssLength {
     }
 
     private record LengthToken(double value, int unit) {
+        Length length() {
+            return switch (unit) {
+                case UNIT_PERCENT -> Length.percent(value);
+                case UNIT_REM -> Length.rem(value);
+                case UNIT_EM -> Length.em(value);
+                case UNIT_VW -> Length.vw(value);
+                case UNIT_VH -> Length.vh(value);
+                default -> Length.px(value);
+            };
+        }
     }
 }

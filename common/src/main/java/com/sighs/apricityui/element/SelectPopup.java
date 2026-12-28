@@ -1,6 +1,10 @@
 package com.sighs.apricityui.element;
 
+import com.sighs.apricitylayout.api.geometry.AnchorPlacement;
+import com.sighs.apricitylayout.api.geometry.Rect;
+import com.sighs.apricitylayout.api.geometry.Size;
 import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.event.Event;
@@ -19,6 +23,7 @@ import java.util.function.Consumer;
 final class SelectPopup {
     private static final double VIEWPORT_GAP = 4;
     private static final double MIN_POPUP_WIDTH = 80;
+    private static final double MIN_SPACE_BELOW = 96;
     private static final double ROW_HEIGHT = 28;
     private static final int MAX_VISIBLE_ROWS = 12;
     private static final int Z_INDEX = 10000;
@@ -92,10 +97,6 @@ final class SelectPopup {
 
     private static String inherited(String value, String fallback) {
         return value == null || value.isBlank() || "unset".equalsIgnoreCase(value) ? fallback : value;
-    }
-
-    private static double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(value, max));
     }
 
     private static String px(double value) {
@@ -322,22 +323,13 @@ final class SelectPopup {
 
     private void positionPanel(Element.DOMRect anchor) {
         if (panel == null || anchor == null) return;
-        double viewportWidth = document.getViewport().layoutWidth();
-        double viewportHeight = document.getViewport().layoutHeight();
-        double width = Math.max(MIN_POPUP_WIDTH, anchor.width);
-        width = Math.min(width, Math.max(1, viewportWidth - VIEWPORT_GAP * 2));
+        AnchorPlacement area = AuiLayoutBridge.placement(select, VIEWPORT_GAP);
         double desiredHeight = Math.min(options.size(), MAX_VISIBLE_ROWS) * ROW_HEIGHT + 6;
-        double below = Math.max(0, viewportHeight - anchor.bottom - VIEWPORT_GAP);
-        double above = Math.max(0, anchor.top - VIEWPORT_GAP);
-        boolean openBelow = below >= Math.min(desiredHeight, 96) || below >= above;
-        double available = Math.max(ROW_HEIGHT + 2, openBelow ? below : above);
-        double maxHeight = Math.min(desiredHeight, available);
-        double actualHeight = Math.min(desiredHeight, maxHeight);
-        double left = clamp(anchor.left, VIEWPORT_GAP, Math.max(VIEWPORT_GAP, viewportWidth - width - VIEWPORT_GAP));
-        double top = openBelow ? anchor.bottom : anchor.top - actualHeight;
-        top = clamp(top, VIEWPORT_GAP, Math.max(VIEWPORT_GAP, viewportHeight - actualHeight - VIEWPORT_GAP));
+        Rect box = area.vertical(new Rect(anchor.left, anchor.top, anchor.width, anchor.height),
+                new Size(Math.max(MIN_POPUP_WIDTH, anchor.width), desiredHeight),
+                0, AnchorPlacement.Side.BELOW, MIN_SPACE_BELOW, ROW_HEIGHT + 2).rect();
         panel.setAttribute("style", PANEL_STYLE
-                + "left:" + px(left) + ";top:" + px(top) + ";width:" + px(width) + ";max-height:" + px(maxHeight) + ";"
+                + "left:" + px(box.x()) + ";top:" + px(box.y()) + ";width:" + px(box.width()) + ";max-height:" + px(box.height()) + ";"
                 + inheritedFontStyle(select));
     }
 
@@ -385,8 +377,5 @@ final class SelectPopup {
             document.markDirty(document.body, Drawer.RELAYOUT | Drawer.REPAINT | Drawer.REORDER | Drawer.HITTEST);
         }
     }
-
-
-
 
 }

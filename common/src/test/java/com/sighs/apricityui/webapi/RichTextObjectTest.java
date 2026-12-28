@@ -1,6 +1,7 @@
 package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.behavior.SelectionUnits;
+import com.sighs.apricityui.behavior.TextSelection;
 import com.sighs.apricityui.behavior.richtext.RichTextEditing;
 import com.sighs.apricityui.behavior.richtext.RichTextNavigation;
 import com.sighs.apricityui.behavior.richtext.RichTextRange;
@@ -8,7 +9,10 @@ import com.sighs.apricityui.behavior.richtext.RichTextSelection;
 import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.Position;
+import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.Operation;
+import com.sighs.apricityui.render.RenderNode;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -251,6 +255,72 @@ class RichTextObjectTest {
     // ------------------------------------------------------------------
     // 光标几何
     // ------------------------------------------------------------------
+
+    @Test
+    void atomicFragmentHandlesClickAndSelectionAtTheSamePositionAsTheCaret() {
+        Document document = document();
+        RichText rich = parsed(document);
+        document.tickFrame();
+        var line = RichTextNavigation.linesOf(rich).get(0);
+        var segment = line.segments().stream().filter(item -> item.offsets().fragment().atomic())
+                .findFirst().orElseThrow();
+        var fragment = segment.offsets().fragment();
+        double centerX = segment.x0() + fragment.width() / 2;
+        double centerY = line.y0() + line.lineHeight() / 2;
+        assertEquals(image(rich), TextSelection.atomicObjectAt(rich, centerX, centerY));
+        assertEquals(image(rich), TextSelection.atomicObjectAt(image(rich), centerX, centerY));
+        assertNotNull(SelectionUnits.fragmentRange(rich, fragment, new int[]{1, 2}));
+        assertEquals(1, line.offsetForX(centerX - 1));
+        assertEquals(2, line.offsetForX(centerX + 1));
+    }
+
+    @Test
+    void decoratedWrapperKeepsTheObjectOnTheParentLineAndBelowTheCaret() {
+        Document document = document();
+        RichText rich = (RichText) document.createHTML("<div contenteditable style='width:92px;line-height:22px'>"
+                + "a<span style='display:inline;background-color:red;opacity:.6'>b"
+                + "<img src='x.png' style='width:20px;height:16px'>c def ghi</span>z</div>");
+        document.body.appendChild(rich);
+        document.tickFrame();
+        document.hitTest(Position.ZERO);
+        Element wrapper = rich.children.get(0);
+        Element object = wrapper.children.get(0);
+        assertEquals("ab\uFFFCc def ghiz", SelectionUnits.flattenedSelectableText(rich));
+        var lines = RichTextNavigation.linesOf(rich);
+        assertTrue(lines.size() > 1, "the wrapper should span multiple lines");
+        var segment = lines.get(0).segments().stream()
+                .filter(item -> item.offsets().fragment().atomic()).findFirst().orElseThrow();
+        assertEquals(object, segment.offsets().fragment().owner());
+        assertEquals(2, segment.offsets().start());
+        assertEquals(3, segment.offsets().end());
+        assertEquals(Position.of(object).x, segment.x0(), .001);
+        assertEquals(20, RichTextNavigation.caretPosition(rich, 3).x()
+                - RichTextNavigation.caretPosition(rich, 2).x(), .001);
+        var paint = document.getPaintList();
+        int objectBody = paint.indexOf(new RenderNode.ElementPhaseNode(object, Base.RenderPhase.BODY));
+        int pop = paint.indexOf(new RenderNode.FilterPopNode(wrapper));
+        assertTrue(objectBody >= 0 && objectBody < pop, "the image should be in the opacity layer");
+        assertTrue(paint.subList(pop + 1, paint.size()).stream()
+                .anyMatch(node -> node instanceof RenderNode.ElementForegroundNode front && front.target() == rich),
+                "the caret should paint after the opacity layer");
+    }
+
+    @Test
+    void transformedImageTakesPrecedenceOverTextAtTheSamePoint() {
+        Document document = document();
+        RichText rich = parsed(document);
+        document.body.appendChild(rich);
+        Element object = image(rich);
+        object.getStyle().setProperty("transform", "translateX(-10px)");
+        document.tickFrame();
+        var line = RichTextNavigation.linesOf(rich).get(0);
+        var segment = line.segments().stream().filter(item -> item.offsets().fragment().atomic())
+                .findFirst().orElseThrow();
+        double x = segment.x0() - 2;
+        double y = line.y0() + line.lineHeight() / 2;
+        assertEquals(object, document.hitTest(new Position(x, y)));
+        assertEquals(object, TextSelection.atomicObjectAt(object, x, y));
+    }
 
     @Test
     void caretPositionSpansObjectWidth() {

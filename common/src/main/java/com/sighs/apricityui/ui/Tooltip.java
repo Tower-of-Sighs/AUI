@@ -1,13 +1,19 @@
 package com.sighs.apricityui.ui;
 
+import com.sighs.apricitylayout.api.geometry.AnchorPlacement;
+import com.sighs.apricitylayout.api.geometry.Rect;
+import com.sighs.apricitylayout.api.geometry.Size;
+import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
-import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.event.Event;
-import com.sighs.apricityui.task.FrameTaskScheduler;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
+import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
-import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.render.Drawer;
+import com.sighs.apricityui.resource.Font;
+import com.sighs.apricityui.task.FrameTaskScheduler;
+import com.sighs.apricityui.viewport.ApricityViewport;
 
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -21,7 +27,7 @@ public final class Tooltip {
     private static final int Z_INDEX = 11000;
     private static final String BASE_STYLE =
             "position:fixed;z-index:" + Z_INDEX + ";display:inline-block;box-sizing:border-box;pointer-events:none;" +
-                    "padding:8px 10px;min-width:40px;background:#ffffff;color:#1a1a1a;" +
+                    "padding:8px 10px;overflow:hidden;background:#ffffff;color:#1a1a1a;" +
                     "border:2px solid #1a1a1a;border-left:3px solid #8b5cf6;" +
                     "box-shadow:4px 4px 0 rgba(139,92,246,0.25);" +
                     "font-family:'Microsoft YaHei',sans-serif;font-size:11px;line-height:15px;" +
@@ -33,7 +39,11 @@ public final class Tooltip {
     private final Element owner;
     private final String text;
     private final String translationKey;
-    private final Size measuredSize;
+    private ApricityViewport viewport;
+    private long fontRevision;
+    private AnchorPlacement placement;
+    private String constrainedStyle;
+    private Size measuredSize;
     private Element element;
     private Position pointer;
     private boolean closed;
@@ -44,7 +54,6 @@ public final class Tooltip {
         this.options = (options == null ? Options.defaults() : options).normalize();
         this.text = text == null ? "" : text;
         this.translationKey = translationKey == null ? "" : translationKey;
-        this.measuredSize = estimateSize(this.translationKey.isBlank() ? this.text : this.translationKey, this.options.maxWidth());
         mount();
     }
 
@@ -107,36 +116,6 @@ public final class Tooltip {
         activeTooltip.move(documentPointer);
     }
 
-    private static Size estimateSize(String text, double maxWidth) {
-        double contentLimit = Math.max(20, maxWidth - 24);
-        double totalWidth = 0;
-        double longestLine = 0;
-        int wrappedLines = 0;
-        for (int offset = 0; offset < text.length(); ) {
-            int codePoint = text.codePointAt(offset);
-            offset += Character.charCount(codePoint);
-            if (codePoint == '\n') {
-                longestLine = Math.max(longestLine, totalWidth);
-                wrappedLines += Math.max(1, (int) Math.ceil(totalWidth / contentLimit));
-                totalWidth = 0;
-                continue;
-            }
-            totalWidth += isWideCodePoint(codePoint) ? 11 : 6.5;
-        }
-        longestLine = Math.max(longestLine, totalWidth);
-        wrappedLines += Math.max(1, (int) Math.ceil(totalWidth / contentLimit));
-        double width = Math.min(maxWidth, Math.max(40, longestLine + 24));
-        return new Size(width, wrappedLines * 15 + 20);
-    }
-
-    private static boolean isWideCodePoint(int codePoint) {
-        Character.UnicodeScript script = Character.UnicodeScript.of(codePoint);
-        return script == Character.UnicodeScript.HAN
-                || script == Character.UnicodeScript.HIRAGANA
-                || script == Character.UnicodeScript.KATAKANA
-                || script == Character.UnicodeScript.HANGUL;
-    }
-
     private static void showForEvent(Element owner, Supplier<String> supplier, String translationKey, Options options, Event event) {
         if (!(event instanceof MouseEvent mouseEvent) || owner == null || owner.document == null) return;
         String text = "";
@@ -175,10 +154,6 @@ public final class Tooltip {
         }
     }
 
-    private static double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(value, max));
-    }
-
     private static String px(double value) {
         return String.format(Locale.ROOT, "%.2fpx", value);
     }
@@ -189,10 +164,11 @@ public final class Tooltip {
 
     public void move(Position nextPointer) {
         if (!isVisible() || nextPointer == null) return;
-        if (Double.compare(pointer.x, nextPointer.x) == 0
-                && Double.compare(pointer.y, nextPointer.y) == 0) return;
+        boolean remeasure = !document.getViewport().equals(viewport) || fontRevision != Font.getMetricsRevision();
+        if (!remeasure && pointer.x == nextPointer.x && pointer.y == nextPointer.y) return;
         pointer = nextPointer;
-        position();
+        if (remeasure) measureAndPosition();
+        else position();
     }
 
     public void close() {
@@ -223,38 +199,36 @@ public final class Tooltip {
             element.appendChild(translation);
         }
         document.body.append(element);
-        applyStyle(pointer.x + options.offsetX(), pointer.y + options.offsetY());
-        position();
-        markDirty(element);
+        measureAndPosition();
         FrameTaskScheduler.scheduleAfterFrames(1, deadlineNs -> {
-            if (isVisible()) position();
+            if (isVisible()) measureAndPosition();
             return true;
         });
     }
 
-    private void position() {
-        if (element == null) return;
-        Size measured = measuredSize;
-        double viewportWidth = document.getViewport().layoutWidth();
-        double viewportHeight = document.getViewport().layoutHeight();
-        if (viewportWidth <= 1) viewportWidth = 1920;
-        if (viewportHeight <= 1) viewportHeight = 1080;
-        double width = Math.min(Math.max(0, measured.width()), options.maxWidth());
-        double height = Math.max(0, measured.height());
-        double left = pointer.x + options.offsetX();
-        double top = pointer.y + options.offsetY();
-        if (left + width + VIEWPORT_GAP > viewportWidth) left = pointer.x - width - options.offsetX();
-        if (top + height + VIEWPORT_GAP > viewportHeight) top = pointer.y - height - options.offsetY();
-        left = clamp(left, VIEWPORT_GAP, Math.max(VIEWPORT_GAP, viewportWidth - width - VIEWPORT_GAP));
-        top = clamp(top, VIEWPORT_GAP, Math.max(VIEWPORT_GAP, viewportHeight - height - VIEWPORT_GAP));
-        applyStyle(left, top);
-        markDirty(element);
+    private void measureAndPosition() {
+        try (Document.ContextScope ignored = Document.withContext(document)) {
+            viewport = document.getViewport();
+            placement = AuiLayoutBridge.placement(element, VIEWPORT_GAP);
+            Rect bounds = placement.bounds();
+            double maxWidth = Math.min(options.maxWidth(), bounds.width());
+            constrainedStyle = BASE_STYLE + "min-width:" + px(Math.min(40, maxWidth))
+                    + ";max-width:" + px(maxWidth) + ";max-height:" + px(bounds.height()) + ";";
+            // Measure without a left inset. A pointer near the right edge must not
+            // shrink the text before we decide whether to flip it to the left.
+            element.setAttribute("style", constrainedStyle + options.style());
+            document.commitPendingStyleRecalcForRender();
+            measuredSize = Box.of(element).metrics().elementSize();
+            fontRevision = Font.getMetricsRevision();
+            position();
+        }
     }
 
-    private void applyStyle(double left, double top) {
-        element.setAttribute("style", BASE_STYLE + "width:" + px(measuredSize.width()) + ";max-width:"
-                + px(options.maxWidth()) + ";left:" + px(left)
-                + ";top:" + px(top) + ";" + options.style());
+    private void position() {
+        Rect placed = placement.beside(pointer.x, pointer.y, measuredSize, options.offsetX(), options.offsetY());
+        element.setAttribute("style", constrainedStyle + "left:" + px(placed.x())
+                + ";top:" + px(placed.y()) + ";" + options.style());
+        markDirty(element);
     }
 
     public record Options(String className, String style, double offsetX, double offsetY, double maxWidth) {

@@ -9,8 +9,8 @@ import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.parser.CssString;
 import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.spi.AuiServices;
-import com.sighs.apricityui.layout.Box;
-import com.sighs.apricityui.layout.CssLength;
+import com.sighs.apricitylayout.api.content.InlineContent;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.resource.Font;
 
@@ -56,11 +56,6 @@ public class Text {
                                   String line, double width) {
     }
 
-    // 单码点行（wrapHardLine 逐字测量）按码点复用同一个 String 实例：
-    // 免去每字一次的 String/[C]/[B] 分配（JFR 里该处约 409MB），并让 String.hashCode 只算一次。
-    private static final int SINGLE_CODE_POINT_CACHE_SIZE = 0x10000;
-    private static final String[] SINGLE_CODE_POINT_CACHE = new String[SINGLE_CODE_POINT_CACHE_SIZE];
-
     /** Initializes the platform font subsystem before the first document needs text layout. */
     public static void warmUpFontMetrics() {
         warmUpFontFamily("sans-serif");
@@ -101,6 +96,7 @@ public class Text {
     public String verticalAlign = "baseline";
     public String whiteSpace = "normal";
     public String wordBreak = "normal";
+    public String overflowWrap = "normal";
     /**
      * 文档 meta {@code aui-hyphen-break}：false 时 '-' / '‐' 不再作为首选换行机会。
      * 只影响标准的连字符断行，不影响空白、CJK 与 {@code break-all} 的断行。
@@ -112,6 +108,8 @@ public class Text {
     public static final double DEFAULT_FONT_SIZE = 16d;
     private static final double FONT_SCALE_BASE = 9d;
     public Size size = null;
+    // Retain the engine input alongside the host font so repeated queries reuse AL's wrapping cache.
+    public InlineContent glyphs;
     public String rasterBackgroundColor = "unset";
     // 标记该 Text 是否由 flex 容器直接文本节点生成。直接文本节点已由 Flex 布局居中，
     // 绘制时不应再在行框内部做二次居中，否则会把文本相对于图标基准线下移。
@@ -339,6 +337,7 @@ public class Text {
         boolean verticalAlign;
         boolean whiteSpace;
         boolean wordBreak;
+        boolean overflowWrap;
         boolean textIndent;
         boolean letterSpacing;
     }
@@ -350,7 +349,6 @@ public class Text {
         if (cache != null) {
             if (naturalMeasurement) {
                 cache.textIndent = getTextIndent(element);
-                measureSize(element, cache);
             }
             return cache;
         }
@@ -376,6 +374,7 @@ public class Text {
             unresolved |= resolveVerticalAlign(text, style, state);
             unresolved |= resolveWhiteSpace(text, style, state);
             unresolved |= resolveWordBreak(text, style, state);
+            unresolved |= resolveOverflowWrap(text, style, state);
             unresolved |= resolveTextIndent(text, style, element, state);
             unresolved |= resolveLetterSpacing(text, style, state);
             if (!unresolved) break;
@@ -387,7 +386,7 @@ public class Text {
         text.shadows = parseTextShadows(element.getComputedStyle().textShadow, text.color.getValue(), element.document);
         if (!state.whiteSpace) {
             if (element.tagName.equals("PRE")) text.whiteSpace = "pre";
-            else if (element.tagName.equals("TEXTAREA")) text.whiteSpace = "pre-wrap";
+            else if (Style.multilineText(element)) text.whiteSpace = "pre-wrap";
         }
         text.hyphenBreak = element.document == null || element.document.allowsHyphenBreak();
         if (!(element instanceof AbstractText)) {
@@ -396,7 +395,6 @@ public class Text {
         text.rasterBackgroundColor = resolveRasterBackgroundColor(element);
 
         if (text.lineHeight == -1) text.lineHeight = calculateLineHeight(text, state.lineHeightRaw);
-        text.size = measureSize(element, text);
         storage.set(text);
         return text;
     }
@@ -669,6 +667,15 @@ public class Text {
         return true;
     }
 
+    private static boolean resolveOverflowWrap(Text text, Style style, ResolveState state) {
+        if (state.overflowWrap) return false;
+        if (!"unset".equals(style.overflowWrap)) {
+            text.overflowWrap = style.overflowWrap;
+            state.overflowWrap = true;
+        }
+        return true;
+    }
+
     private static boolean resolveTextIndent(Text text, Style style, Element root, ResolveState state) {
         if (state.textIndent) return false;
         if (!style.textIndent.equals("unset")) {
@@ -686,16 +693,6 @@ public class Text {
             state.letterSpacing = true;
         }
         return true;
-    }
-
-    public static Size measureSize(Element element, Text text) {
-        if (text == null) return Size.ZERO;
-        WrappedText wrapped = wrap(element, text);
-        int lineClamp = resolveLineClamp(element);
-        int measuredLines = lineClamp > 0 ? Math.min(lineClamp, wrapped.lines().size()) : wrapped.lines().size();
-        Size measured = new Size(wrapped.width(), Math.max(text.lineHeight, measuredLines * text.lineHeight));
-        text.size = measured;
-        return measured;
     }
 
     private static String resolveElementTextContent(Element element) {
@@ -846,11 +843,11 @@ public class Text {
         return halfLeading + renderedAscent(text);
     }
 
-
     public static double measureText(Element element, String content) {
         Text text = Text.of(element);
-        text.content = content;
-        return measureText(text);
+        double width = 0;
+        for (String line : splitLines(content)) width = Math.max(width, measureLine(text, line));
+        return width;
     }
 
     public static double measureText(Text text) {
@@ -1103,412 +1100,8 @@ public class Text {
         return normalized == null ? "" : normalized;
     }
 
-    public static WrappedText wrap(Element element) {
-        return wrap(element, Text.of(element));
-    }
-
-    public static WrappedText wrap(Element element, Text text) {
-        if (element == null || text == null) return wrap(text, 0);
-        return wrapCachedInternal(element, text, resolveWrapWidth(element, text));
-    }
-
-    public record WrappedTextCache(int metricsHash, int contentHash, int contentLen, long wrapWidthBits, WrappedText wrapped) {
-    }
-
-    /**
-     * 带 Element 级缓存的换行结果。
-     * <p>
-     * wrap 属于 CPU 重活（尤其是大段文本），且通常在多帧内稳定不变；因此缓存到 RenderElement 中，
-     * 仅在文本内容/字体相关样式/可用宽度变化时失效。
-     */
-    public static WrappedText wrapCached(Element element, Text text) {
-        if (element == null || text == null) return wrap(text, 0);
-        double wrapWidth = resolveWrapWidth(element, text);
-        return wrapCachedInternal(element, text, wrapWidth);
-    }
-
-    private static WrappedText wrapCachedInternal(Element element, Text text, double wrapWidth) {
-        if (Size.isNaturalMeasurementContext()) {
-            return wrap(text, wrapWidth);
-        }
-        long wrapWidthBits = Double.doubleToLongBits(wrapWidth);
-        int metricsHash = wrapMetricsHash(text);
-        String content = text.content == null ? "" : text.content;
-        int contentHash = content.hashCode();
-        int contentLen = content.length();
-
-        WrappedTextCache cache = element.getRenderer().wrappedText.get();
-        if (cache != null
-                && cache.wrapWidthBits == wrapWidthBits
-                && cache.metricsHash == metricsHash
-                && cache.contentHash == contentHash
-                && cache.contentLen == contentLen) {
-            return cache.wrapped;
-        }
-
-        WrappedText wrapped = wrap(text, wrapWidth);
-        element.getRenderer().wrappedText.set(new WrappedTextCache(metricsHash, contentHash, contentLen, wrapWidthBits, wrapped));
-        return wrapped;
-    }
-
-    private static int wrapMetricsHash(Text text) {
-        if (text == null) return 0;
-        int h = 1;
-        long fontRevision = Font.getMetricsRevision();
-        h = 31 * h + (int) (fontRevision ^ (fontRevision >>> 32));
-        h = 31 * h + (int) Math.round(text.fontSize * 1000);
-        h = 31 * h + text.fontWeight;
-        h = 31 * h + (text.oblique ? 1 : 0);
-        h = 31 * h + (int) Math.round(text.strokeWidth * 1000);
-        h = 31 * h + (text.fontFamily == null ? 0 : text.fontFamily.hashCode());
-        h = 31 * h + (text.whiteSpace == null ? 0 : text.whiteSpace.hashCode());
-        h = 31 * h + (text.wordBreak == null ? 0 : text.wordBreak.hashCode());
-        h = 31 * h + (text.hyphenBreak ? 1 : 0);
-        h = 31 * h + (text.direction == null ? 0 : text.direction.hashCode());
-        h = 31 * h + (int) Math.round(text.textIndent * 1000);
-        h = 31 * h + (int) Math.round(text.letterSpacing * 1000);
-        h = 31 * h + (int) Math.round(text.lineHeight * 1000);
-        return h;
-    }
-
-    public static double minContentWidth(Text text) {
-        return minContentWrap(text).width();
-    }
-
-    private static WrappedText minContentWrap(Text text) {
-        String content = text == null || text.content == null ? "" : text.content;
-        List<String> lines = new ArrayList<>();
-        List<Integer> starts = new ArrayList<>();
-        double width = 0;
-        int base = 0;
-        for (String line : splitLines(content)) {
-            int start = 0;
-            for (int i = 0; i < line.length();) {
-                int cp = line.codePointAt(i), end = i + Character.charCount(cp);
-                if (allowsSoftWrap(text.whiteSpace) && (isPreferredBreakChar(text, line.charAt(i)) || isBreakAllOpportunity(text, cp))) {
-                    int finish = consumesBreakChar(text.whiteSpace, line.charAt(i)) ? i : end;
-                    String segment = line.substring(start, finish);
-                    if (!segment.isEmpty()) {
-                        lines.add(segment);
-                        starts.add(base + start);
-                        width = Math.max(width, measureLine(text, segment));
-                    }
-                    start = end;
-                }
-                i = end;
-            }
-            if (start < line.length() || line.isEmpty()) {
-                String segment = line.substring(start);
-                lines.add(segment);
-                starts.add(base + start);
-                width = Math.max(width, measureLine(text, segment));
-            }
-            base += line.length() + 1;
-        }
-        if (lines.isEmpty()) {
-            lines.add("");
-            starts.add(0);
-        }
-        return new WrappedText(List.copyOf(lines), starts.stream().mapToInt(Integer::intValue).toArray(), width);
-    }
-
-    // Keep intrinsic and constrained measurement separate: flex layout alternates between them.
-    private WrapMemo naturalWrapMemo;
-    private WrapMemo constrainedWrapMemo;
-    private WrapMemo minContentWrapMemo;
-
-    private record WrapMemo(long fontRevision, double wrapWidth, String content, double fontSize,
-                            int fontWeight, boolean oblique, double strokeWidth, String fontFamily,
-                            String whiteSpace, String wordBreak, boolean hyphenBreak, String direction,
-                            double textIndent, double letterSpacing, double lineHeight, WrappedText result) {
-        WrapMemo(Text text, double width, WrappedText result, long revision) {
-            this(revision, width, text.content, text.fontSize, text.fontWeight, text.oblique,
-                    text.strokeWidth, text.fontFamily, text.whiteSpace, text.wordBreak, text.hyphenBreak,
-                    text.direction, text.textIndent, text.letterSpacing, text.lineHeight, result);
-        }
-
-        boolean matches(Text text, double width) {
-            return fontRevision == Font.getMetricsRevision() && wrapWidth == width
-                    && fontSize == text.fontSize && fontWeight == text.fontWeight && oblique == text.oblique
-                    && strokeWidth == text.strokeWidth && hyphenBreak == text.hyphenBreak
-                    && textIndent == text.textIndent && letterSpacing == text.letterSpacing && lineHeight == text.lineHeight
-                    && Objects.equals(content, text.content)
-                    && Objects.equals(fontFamily, text.fontFamily)
-                    && Objects.equals(whiteSpace, text.whiteSpace)
-                    && Objects.equals(wordBreak, text.wordBreak)
-                    && Objects.equals(direction, text.direction);
-        }
-    }
-
-    public static WrappedText wrap(Text text, double wrapWidth) {
-        if (text == null || (text.content != null && text.content.length() > 8192)) return wrapUncached(text, wrapWidth);
-        boolean minContent = Size.isMinContentMeasurementContext();
-        boolean natural = Size.isNaturalMeasurementContext();
-        WrapMemo memo = minContent ? text.minContentWrapMemo : natural ? text.naturalWrapMemo : text.constrainedWrapMemo;
-        if (memo != null && memo.matches(text, wrapWidth)) return memo.result;
-        long revision = Font.getMetricsRevision();
-        WrappedText result = wrapUncached(text, wrapWidth);
-        memo = new WrapMemo(text, wrapWidth, result, revision);
-        if (minContent) text.minContentWrapMemo = memo;
-        else if (natural) text.naturalWrapMemo = memo;
-        else text.constrainedWrapMemo = memo;
-        return result;
-    }
-
-    private static WrappedText wrapUncached(Text text, double wrapWidth) {
-        if (Size.isMinContentMeasurementContext()) return minContentWrap(text);
-        String content = text == null || text.content == null ? "" : text.content;
-        List<String> hardLines = splitLines(content);
-        List<String> lines = new ArrayList<>();
-        List<Integer> starts = new ArrayList<>();
-        double maxWidth = 0;
-        boolean allowsSoftWrap = allowsSoftWrap(text == null ? null : text.whiteSpace) && wrapWidth > 0;
-        int cursor = 0;
-
-        for (String hardLine : hardLines) {
-            if (!allowsSoftWrap) {
-                lines.add(hardLine);
-                starts.add(cursor);
-                maxWidth = Math.max(maxWidth, measureLine(text, hardLine));
-            } else {
-                wrapHardLine(text, hardLine, cursor, wrapWidth, lines, starts);
-            }
-            cursor += hardLine.length() + 1;
-        }
-
-        if (lines.isEmpty()) {
-            lines.add("");
-            starts.add(0);
-        }
-        for (int i = 0; i < lines.size(); i++) {
-            maxWidth = Math.max(maxWidth, measureLine(text, lines.get(i)));
-        }
-        if (wrapWidth > 0 && allowsSoftWrap(text == null ? null : text.whiteSpace)) {
-            maxWidth = Math.min(maxWidth, wrapWidth);
-        }
-
-        int[] startArray = new int[starts.size()];
-        for (int i = 0; i < starts.size(); i++) startArray[i] = starts.get(i);
-        return new WrappedText(lines, startArray, maxWidth);
-    }
-
-    private static void wrapHardLine(Text text, String hardLine, int baseIndex, double wrapWidth,
-                                     List<String> lines, List<Integer> starts) {
-        if (hardLine.isEmpty()) {
-            lines.add("");
-            starts.add(baseIndex);
-            return;
-        }
-
-        int lineStart = 0;
-        while (lineStart < hardLine.length()) {
-            double width = 0;
-            int lineEnd = lineStart;
-            int lastBreak = -1;
-            boolean firstGlyph = true;
-
-            while (lineEnd < hardLine.length()) {
-                int codePoint = hardLine.codePointAt(lineEnd);
-                int charCount = Character.charCount(codePoint);
-                char c = hardLine.charAt(lineEnd);
-                // 逐字测量走组相联行宽缓存：命中零分配，重复字形直接返回同一宽度。
-                double charWidth = measureLine(text, singleCodePointString(codePoint));
-                if (!firstGlyph && width + charWidth > wrapWidth) break;
-                width += charWidth;
-                if (isPreferredBreakChar(text, c) || isBreakAllOpportunity(text, codePoint)) {
-                    lastBreak = lineEnd;
-                }
-                lineEnd += charCount;
-                firstGlyph = false;
-            }
-
-            if (lineEnd >= hardLine.length()) {
-                lines.add(hardLine.substring(lineStart));
-                starts.add(baseIndex + lineStart);
-                return;
-            }
-
-            if (lineEnd == lineStart) {
-                lineEnd += Character.charCount(hardLine.codePointAt(lineStart));
-            }
-
-            if (lastBreak >= lineStart && consumesBreakChar(text == null ? null : text.whiteSpace, hardLine.charAt(lastBreak))) {
-                lines.add(hardLine.substring(lineStart, lastBreak));
-                starts.add(baseIndex + lineStart);
-                lineStart = lastBreak + 1;
-                continue;
-            }
-
-            // word-break: keep-all 按标准禁止 CJK 字符间换行；无其他换行机会时允许溢出，
-            // 而不是 emergency break（这与缺少 overflow-wrap 的默认行为一致）。
-            if (text != null && "keep-all".equals(text.wordBreak) && lastBreak < lineStart) {
-                lines.add(hardLine.substring(lineStart));
-                starts.add(baseIndex + lineStart);
-                return;
-            }
-
-            int resolvedEnd = lastBreak >= lineStart ? lastBreak + 1 : lineEnd;
-            lines.add(hardLine.substring(lineStart, resolvedEnd));
-            starts.add(baseIndex + lineStart);
-            lineStart = resolvedEnd;
-        }
-
-    }
-
-    public record LineBreak(int end, int next) {}
-
-    /** Measures one fragment when successive lines have different available widths. */
-    public static LineBreak firstLine(Text text, String content, int start, double available) {
-        int position = start;
-        int lastBreak = -1;
-        double width = 0;
-        boolean softWrap = allowsSoftWrap(text.whiteSpace) && Double.isFinite(available);
-        while (position < content.length()) {
-            int codePoint = content.codePointAt(position);
-            if (codePoint == '\n') return new LineBreak(position, position + 1);
-            int next = position + Character.charCount(codePoint);
-            if (softWrap) {
-                width += measureLine(text, singleCodePointString(codePoint));
-                boolean consumes = consumesBreakChar(text.whiteSpace, (char) codePoint);
-                if (width > available && consumes && position > start) return new LineBreak(position, next);
-                if (width > available && lastBreak > start) {
-                    int end = lastBreak;
-                    if (consumesBreakChar(text.whiteSpace, content.charAt(end - 1))) end--;
-                    return new LineBreak(end, lastBreak);
-                }
-                if (isPreferredBreakChar(text, (char) codePoint) || isBreakAllOpportunity(text, codePoint)) {
-                    lastBreak = next;
-                    if (width > available) return new LineBreak(consumes ? position : next, next);
-                }
-            }
-            position = next;
-        }
-        return new LineBreak(position, position);
-    }
-
-    public static double minimumFirstLineWidth(Text text, String content, int start) {
-        int end = start;
-        boolean wrap = allowsSoftWrap(text.whiteSpace);
-        while (end < content.length()) {
-            int codePoint = content.codePointAt(end);
-            if (codePoint == '\n' || wrap && consumesBreakChar(text.whiteSpace, (char) codePoint) && end > start) break;
-            end += Character.charCount(codePoint);
-            if (wrap && (isPreferredBreakChar(text, (char) codePoint) || isBreakAllOpportunity(text, codePoint)) && end > start + 1) break;
-            if (wrap && isBreakAllOpportunity(text, codePoint)) break;
-        }
-        return measureLine(text, content.substring(start, end));
-    }
-
-    private static boolean isPreferredBreakChar(Text text, char c) {
-        String whiteSpace = text == null ? "normal" : text.whiteSpace;
-        String wordBreak = text == null ? "normal" : text.wordBreak;
-        boolean collapsesSpaces = "normal".equals(whiteSpace) || "pre-line".equals(whiteSpace);
-        boolean whitespaceBreak = collapsesSpaces ? c == ' ' : c == ' ' || c == '\t';
-        // CSS normal line breaking permits a break after a visible hyphen.  Keep
-        // the character on the preceding line; unlike a collapsed space it is
-        // part of the rendered text.
-        boolean allowsHyphenBreak = text == null || text.hyphenBreak;
-        return whitespaceBreak || (allowsHyphenBreak && isHyphenBreakOpportunity(c))
-                || isCjkBreakOpportunity(wordBreak, c);
-    }
-
-    private static boolean isCjkBreakOpportunity(String wordBreak, char c) {
-        if (!isCjkCodePoint(c)) return false;
-        // normal / break-all \u5141\u8bb8 CJK \u5b57\u7b26\u95f4\u6362\u884c\uff1bkeep-all \u7981\u6b62\u3002
-        return !"keep-all".equals(wordBreak);
-    }
-
-    private static boolean isBreakAllOpportunity(Text text, int codePoint) {
-        if (text == null || !"break-all".equals(text.wordBreak)) return false;
-        // break-all \u8ba9\u975e CJK \u6587\u672c\u4e5f\u80fd\u5728\u4efb\u610f\u5b57\u7b26\u95f4\u6362\u884c\uff1bCJK \u5728 normal \u4e0b\u5df2\u6709\u8be5\u80fd\u529b\u3002
-        return !isCjkCodePoint(codePoint);
-    }
-
-    private static boolean isCjkCodePoint(int codePoint) {
-        Character.UnicodeBlock block = Character.UnicodeBlock.of(codePoint);
-        return block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS
-                || block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A
-                || block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_B
-                || block == Character.UnicodeBlock.CJK_COMPATIBILITY_IDEOGRAPHS
-                || block == Character.UnicodeBlock.CJK_COMPATIBILITY_IDEOGRAPHS_SUPPLEMENT
-                || block == Character.UnicodeBlock.HIRAGANA
-                || block == Character.UnicodeBlock.KATAKANA
-                || block == Character.UnicodeBlock.KATAKANA_PHONETIC_EXTENSIONS
-                || block == Character.UnicodeBlock.HANGUL_SYLLABLES
-                || block == Character.UnicodeBlock.HANGUL_JAMO
-                || block == Character.UnicodeBlock.HANGUL_JAMO_EXTENDED_A
-                || block == Character.UnicodeBlock.HANGUL_JAMO_EXTENDED_B
-                || block == Character.UnicodeBlock.HANGUL_COMPATIBILITY_JAMO
-                || block == Character.UnicodeBlock.BOPOMOFO
-                || block == Character.UnicodeBlock.BOPOMOFO_EXTENDED;
-    }
-
-    private static boolean isHyphenBreakOpportunity(char c) {
-        // U+2011 is a non-breaking hyphen and must deliberately stay excluded.
-        return c == '-' || c == '\u2010';
-    }
-
-    private static boolean consumesBreakChar(String whiteSpace, char c) {
-        String value = whiteSpace == null ? "normal" : whiteSpace;
-        if ("normal".equals(value) || "pre-line".equals(value)) return c == ' ';
-        return false;
-    }
-
-    public static boolean allowsSoftWrap(String whiteSpace) {
-        String value = whiteSpace == null ? "normal" : whiteSpace;
-        return switch (value) {
-            case "normal", "pre-wrap", "pre-line", "break-spaces" -> true;
-            default -> false;
-        };
-    }
-
-    private static double resolveWrapWidth(Element element, Text text) {
-        if (element == null || text == null || !allowsSoftWrap(text.whiteSpace)) return 0;
-        if (element instanceof AbstractText input && !input.isMultiline()) return 0;
-        Style style = element.getRawComputedStyle();
-        Double assignedWidth = Layout.assignedTextContentWidth(element);
-        if (assignedWidth != null) return Math.max(0, assignedWidth - Math.abs(text.textIndent));
-        if (!Size.isNaturalMeasurementContext()
-                && ("absolute".equals(style.position) || "fixed".equals(style.position))) {
-            Size used = element.getLayout().size.get();
-            if (used != null) {
-                Box usedBox = Box.of(element);
-                return Math.max(0, used.width() - usedBox.getBorderHorizontal() - usedBox.getPaddingHorizontal()
-                        - Math.abs(text.textIndent));
-            }
-        }
-        CssLength widthLength = style.widthLength();
-        Double explicitWidth = widthLength.numberValue();
-        if (explicitWidth == null && Size.isNaturalMeasurementContext()
-                && !Size.hasNaturalWidthConstraint(element)) {
-            String display = style.display == null ? "block" : style.display.trim().toLowerCase(Locale.ROOT);
-            if (!"inline".equals(display) && !"inline-block".equals(display)) {
-                return 0;
-            }
-        }
-        Box box = Box.of(element);
-        double resolved;
-        Double naturalContentWidth = Size.getNaturalContentWidthConstraint(element);
-        if (naturalContentWidth != null) {
-            // naturalAtContentWidth already supplies a content-box constraint.
-            resolved = naturalContentWidth;
-        } else if (explicitWidth != null) {
-            resolved = widthLength.resolveOr(explicitWidth, Size.getScaleWidth(element));
-            if (style.isBorderBox()) {
-                resolved -= box.getBorderHorizontal() + box.getPaddingHorizontal();
-            }
-        } else {
-            String display = style.display == null ? "block" : style.display.trim().toLowerCase(Locale.ROOT);
-            if ("inline".equals(display) || "inline-block".equals(display)) return 0;
-            resolved = Size.getScaleWidth(element)
-                    - box.getMarginHorizontal()
-                    - box.getBorderHorizontal()
-                    - box.getPaddingHorizontal();
-        }
-        if (Math.abs(text.textIndent) > 1e-4) {
-            resolved -= Math.abs(text.textIndent);
-        }
-        return Math.max(0, resolved);
+    public static InlineContent.WrappedText wrap(Element element) {
+        return AuiLayoutBridge.tree(element).getWrappedText(AuiLayoutBridge.node(element));
     }
 
     private static double parseLetterSpacing(String raw) {
@@ -1629,25 +1222,4 @@ public class Text {
         return c == ' ' || c == '\t' || c == '\u000B' || c == '\f';
     }
 
-    /**
-     * 与 {@code new String(Character.toChars(codePoint))} 内容完全一致，
-     * 但 BMP 内的码点复用同一个 String 实例（渲染/布局线程上重复测量同一批字形）。
-     */
-    private static String singleCodePointString(int codePoint) {
-        if (codePoint >= 0 && codePoint < SINGLE_CODE_POINT_CACHE_SIZE) {
-            String cached = SINGLE_CODE_POINT_CACHE[codePoint];
-            if (cached == null) {
-                cached = new String(Character.toChars(codePoint));
-                SINGLE_CODE_POINT_CACHE[codePoint] = cached;
-            }
-            return cached;
-        }
-        return new String(Character.toChars(codePoint));
-    }
-
-    public record WrappedText(List<String> lines, int[] starts, double width) {
-        public double height(double lineHeight) {
-            return Math.max(lineHeight, lines.size() * lineHeight);
-        }
-    }
 }

@@ -1,25 +1,35 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.behavior.SelectionUnits;
+import com.sighs.apricityui.behavior.TextSelection;
+import com.sighs.apricityui.behavior.richtext.RichTextNavigation;
+import com.sighs.apricityui.element.RichText;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.TextFlowGeometry;
+import com.sighs.apricityui.parser.HTML;
+import com.sighs.apricityui.render.AABB;
+import com.sighs.apricityui.render.Base;
 import com.sighs.apricityui.render.Graph;
 import com.sighs.apricityui.render.Rect;
+import com.sighs.apricityui.render.RenderNode;
 import com.sighs.apricityui.spi.AuiRenderService;
 import com.sighs.apricityui.spi.AuiClientService;
 import com.sighs.apricityui.spi.AuiServices;
 import com.sighs.apricityui.spi.MeshBuilder;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Method;
-import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +38,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -95,6 +106,122 @@ class TextSelectionRenderEdgeTest {
     void flexLeafTextIsPaintedExactlyOnce() {
         assertFlexLeafPaint("inline-flex", false, "Pure CSS");
         assertFlexLeafPaint("flex", true, "O");
+    }
+
+    @Test
+    void togglingInlineLayersMovesOnlyThePaintResponsibility() {
+        Element block = nestedParagraph("", "");
+        Element outer = block.children.get(0);
+        Element inner = outer.children.get(0);
+        Position origin = Rect.of(block).getContentPosition();
+        var fragments = textFragments(block);
+        var all = fragments.stream().map(f -> PaintedText.at(origin, f)).toList();
+        var nested = fragments.stream().filter(f -> f.owner() == inner).map(f -> PaintedText.at(origin, f)).toList();
+        var siblings = fragments.stream().filter(f -> f.owner() == block).map(f -> PaintedText.at(origin, f)).toList();
+        assertTrue(nested.size() > 1);
+        assertEquals(2, siblings.size());
+        assertEquals(all, paintedText(block));
+
+        outer.getStyle().setProperty("opacity", "0.6");
+        block.document.hitTest(Position.ZERO);
+        assertEquals(siblings, paintedText(block));
+        assertEquals(nested, paintedText(outer));
+        assertEquals(List.of(), paintedText(inner));
+
+        inner.getStyle().setProperty("background-color", "red");
+        block.document.hitTest(Position.ZERO);
+        var paint = block.document.getPaintList();
+        int push = paint.indexOf(new RenderNode.FilterPushNode(outer));
+        int body = paint.indexOf(new RenderNode.ElementPhaseNode(inner, Base.RenderPhase.BODY));
+        int pop = paint.indexOf(new RenderNode.FilterPopNode(outer));
+        assertTrue(push >= 0 && push < body && body < pop, "nested text and background share the opacity layer");
+        assertEquals(siblings, paintedText(block));
+        assertEquals(List.of(), paintedText(outer));
+        assertEquals(nested, paintedText(inner));
+
+        outer.getStyle().removeProperty("opacity");
+        inner.getStyle().removeProperty("background-color");
+        block.document.hitTest(Position.ZERO);
+        assertEquals(all, paintedText(block));
+        assertEquals(List.of(), paintedText(outer));
+        assertEquals(List.of(), paintedText(inner));
+    }
+
+    @Test
+    void nestedSelectionKeepsItsOwnColorWhenThePainterChanges() {
+        Element block = nestedParagraph("", "selection-color:#112233;");
+        Element outer = block.children.get(0);
+        Element inner = outer.children.get(0);
+        inner.selectAllInnerText();
+        int height = selectionHighlightHeight(block);
+        assertTrue(height > 0);
+        outer.getStyle().setProperty("background-color", "red");
+        block.document.hitTest(Position.ZERO);
+        assertEquals(height, selectionHighlightHeight(outer));
+    }
+
+    @Test
+    void wrappedBackgroundsEdgesShadowsAndSelectionFollowEachLine() throws ReflectiveOperationException {
+        Element block = nestedParagraph("background-color:#ff0000; padding:2px 3px; box-shadow:2px 0 0 #ff00ff;"
+                + "border-left:1px solid #00ff00; border-right:1px solid #00ff00;", "background-color:#0000ff;");
+        Element outer = block.children.get(0);
+        Element inner = outer.children.get(0);
+        inner.selectAllInnerText();
+        assertEquals("abc def ghi jkl", block.getSelectedInnerText());
+        Position origin = Rect.of(block).getContentPosition();
+        var runs = textFragments(block).stream().filter(f -> f.owner() == inner).toList();
+        assertTrue(runs.size() > 1);
+        List<Pixels> text = new ArrayList<>(), background = new ArrayList<>(), shadow = new ArrayList<>(), edges = new ArrayList<>();
+        for (var run : runs) {
+            int x = Math.round((float) (origin.x + run.x()));
+            int y = Math.round((float) (origin.y + run.y()));
+            int right = Math.round((float) (origin.x + run.x() + run.width()));
+            int bottom = Math.round((float) (origin.y + run.y() + run.height()));
+            text.add(new Pixels(x, y, right, bottom));
+            boolean first = run == runs.get(0), last = run == runs.get(runs.size() - 1);
+            int leftEdge = first ? x - 3 : x;
+            int rightEdge = last ? right + 3 : right;
+            background.add(new Pixels(leftEdge, y - 2, rightEdge, bottom + 2));
+            if (first) edges.add(new Pixels(leftEdge - 1, y - 2, leftEdge, bottom + 2));
+            if (last) edges.add(new Pixels(rightEdge, y - 2, rightEdge + 1, bottom + 2));
+            int shadowX = last ? rightEdge + 1 : rightEdge;
+            shadow.add(new Pixels(shadowX, y - 2, shadowX + 2, bottom + 2));
+        }
+
+        Object pose = newPoseStack();
+        Method draw = Element.class.getMethod("drawPhase", pose.getClass(), Base.RenderPhase.class);
+        Recording recording = installRecording();
+        try {
+            for (var element : List.of(block, outer, inner)) {
+                draw.invoke(element, pose, Base.RenderPhase.SHADOW);
+                draw.invoke(element, pose, Base.RenderPhase.BODY);
+                draw.invoke(element, pose, Base.RenderPhase.BORDER);
+            }
+            Graph.endBatch();
+            assertEquals(text, recording.rectangles(0, 120, 215), "selection");
+            assertEquals(text, recording.rectangles(0, 0, 255), "inner background");
+            assertEquals(background, recording.rectangles(255, 0, 0), "outer background");
+            assertEquals(edges, recording.rectangles(0, 255, 0), "only first and last edges");
+            assertEquals(shadow, recording.rectangles(255, 0, 255), "shadow");
+        } finally {
+            Graph.endBatch();
+            AuiServices.setRender(recording.previous());
+        }
+    }
+
+    private static Element nestedParagraph(String outer, String inner) {
+        Document document = TestDocumentFactory.createDocument();
+        Element block = HTML.createElement(document, "<div style='width:72px;padding:4px;font-size:12px;line-height:16px'>"
+                + "aa <span style='display:inline;" + outer + "'><span style='display:inline;" + inner
+                + "'>abc def ghi jkl</span></span>z</div>");
+        document.body.appendChild(block);
+        document.hitTest(Position.ZERO);
+        return block;
+    }
+
+    private static List<TextFlowGeometry.Fragment> textFragments(Element block) {
+        return TextFlowGeometry.of(block).lines().stream().flatMap(line -> line.fragments().stream())
+                .filter(f -> !f.atomic() && !f.paintContent().isEmpty()).toList();
     }
 
     // ------------------------------------------------------------------
@@ -188,6 +315,131 @@ class TextSelectionRenderEdgeTest {
     // ------------------------------------------------------------------
 
     @Test
+    void aTrailingImageSharesTheLineWithOneMarkerOnlyWhileBothFit() throws ReflectiveOperationException {
+        Document document = TestDocumentFactory.createDocument();
+        RichText rich = (RichText) document.createHTML("<div contenteditable style='width:240px;height:90px;"
+                + "line-height:22px;line-clamp:1;overflow:hidden;text-overflow:ellipsis'>abc"
+                + "<img src='a.png' style='width:35px;height:16px'><br>"
+                + "<span style='display:inline;background:red'><img src='b.png' style='width:35px;height:16px'></span>z</div>");
+        document.body.appendChild(rich);
+        document.tickFrame();
+        document.hitTest(Position.ZERO);
+        Element first = rich.children.get(0);
+        Element second = rich.children.get(2).children.get(0);
+        var lines = TextFlowGeometry.of(rich).lines();
+        assertEquals(2, lines.size());
+        assertEquals("abc\uFFFC\n\uFFFCz", SelectionUnits.flattenedSelectableText(rich));
+        assertEquals(List.of("abc", "..."), paintedText(rich).stream().map(PaintedText::content).toList());
+        assertEquals(Rect.of(first).layout().borderBox().right(), paintedText(rich).get(1).x(), .001);
+        assertImageVisibility(document, rich, first, true);
+        assertImageVisibility(document, rich, second, false);
+        assertFalse(RichTextNavigation.caretPosition(rich, 7).visible());
+        assertEquals(7, RichTextNavigation.linesOf(rich).get(1).endNorm());
+        assertTrue(hasObjectFrame(rich, 3));
+        assertFalse(hasObjectFrame(rich, 5));
+
+        rich.getStyle().setProperty("width", Math.ceil(lines.get(0).width()) + "px");
+        document.hitTest(Position.ZERO);
+        assertEquals(List.of("abc..."), paintedText(rich).stream().map(PaintedText::content).toList());
+        assertImageVisibility(document, rich, first, false);
+        assertFalse(hasObjectFrame(rich, 3));
+        assertFalse(RichTextNavigation.caretPosition(rich, 4).visible());
+        rich.getStyle().removeProperty("line-clamp");
+        document.hitTest(Position.ZERO);
+        assertImageVisibility(document, rich, first, true);
+        assertImageVisibility(document, rich, second, true);
+        assertTrue(hasObjectFrame(rich, 5));
+        assertTrue(RichTextNavigation.caretPosition(rich, 7).visible());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ltr", "rtl"})
+    void decoratedInlineStopsBeforeTheMarkerWhenItsLastImageDoesNotFit(String direction) {
+        Document document = TestDocumentFactory.createDocument();
+        RichText rich = (RichText) document.createHTML("<div contenteditable style='width:240px;height:90px;"
+                + "direction:" + direction + ";line-height:22px;line-clamp:1;overflow:hidden;text-overflow:ellipsis'>"
+                + "<span style='display:inline;background:red'>a<img src='a.png' style='width:35px;height:16px'>"
+                + "<img src='b.png' style='width:35px;height:16px'></span><br>z</div>");
+        document.body.appendChild(rich);
+        document.tickFrame();
+        document.hitTest(Position.ZERO);
+        Element span = rich.children.get(0);
+        double width = TextFlowGeometry.of(rich).lines().get(0).width();
+        rich.getStyle().setProperty("width", Math.ceil(width) + "px");
+        document.hitTest(Position.ZERO);
+
+        Element first = span.children.get(0);
+        Element second = span.children.get(1);
+        assertImageVisibility(document, rich, first, true);
+        assertImageVisibility(document, rich, second, false);
+        assertEquals(List.of("..."), paintedText(rich).stream().map(PaintedText::content).toList());
+        assertEquals(List.of("a"), paintedText(span).stream().map(PaintedText::content).toList());
+        double markerX = paintedText(rich).get(0).x();
+        var image = Rect.of(first).layout().borderBox();
+        var background = Rect.of(span).inlineFragments().get(0).layout().borderBox();
+        assertEquals(width, Rect.of(span).layout().borderBox().width(), .001);
+        assertEquals(width - 35, background.width(), .001);
+        if (direction.equals("rtl")) {
+            assertEquals(image.x(), markerX + Text.measureLine(Text.of(rich), "..."), .001);
+            assertEquals(image.x(), background.x(), .001);
+        } else {
+            assertEquals(image.right(), markerX, .001);
+            assertEquals(image.right(), background.right(), .001);
+        }
+        assertNotEquals(span, document.hitTest(new Position(markerX + 1, background.y() + 2)));
+    }
+
+    @Test
+    void hiddenInlineBlockKeepsItsEditingOffsetsWithoutDrawingACaretOrAnObjectFrame() throws ReflectiveOperationException {
+        Document document = TestDocumentFactory.createDocument();
+        RichText rich = (RichText) document.createHTML("<div contenteditable style='height:90px;line-clamp:1'>a<br>"
+                + "<div style='display:inline-block;width:100px'>b<img src='b.png' style='width:35px;height:16px'></div></div>");
+        document.body.appendChild(rich);
+        document.tickFrame();
+        document.hitTest(Position.ZERO);
+        Element unit = rich.children.get(1);
+        assertEquals("b\uFFFC", SelectionUnits.flattenedSelectableText(unit));
+        assertEquals(2, RichTextNavigation.lineEndOffset(unit, 0));
+        assertFalse(RichTextNavigation.caretPosition(unit, 0).visible());
+        assertFalse(hasObjectFrame(rich, unit, 1));
+        assertImageVisibility(document, rich, unit.children.get(0), false);
+        rich.getStyle().removeProperty("line-clamp");
+        document.hitTest(Position.ZERO);
+        assertTrue(RichTextNavigation.caretPosition(unit, 0).visible());
+        assertTrue(hasObjectFrame(rich, unit, 1));
+    }
+
+    private static void assertImageVisibility(Document document, RichText rich, Element image, boolean visible) {
+        Rect rect = Rect.of(image);
+        var box = rect.layout().borderBox();
+        assertEquals(35, box.width(), .001);
+        Position center = new Position(box.x() + box.width() / 2, box.y() + box.height() / 2);
+        assertEquals(visible, image == document.hitTest(center));
+        assertEquals(!visible, RenderNode.isFullyCulled(rect, new AABB(0, 0, 400, 400), null));
+        var hit = TextSelection.atomicObjectAt(rich, center.x, center.y);
+        if (visible) assertEquals(image, hit);
+        else assertNull(hit);
+    }
+
+    private static boolean hasObjectFrame(RichText rich, int start) throws ReflectiveOperationException {
+        return hasObjectFrame(rich, rich, start);
+    }
+
+    private static boolean hasObjectFrame(RichText rich, Element unit, int start) throws ReflectiveOperationException {
+        rich.document.getRichTextSelection().setRange(unit, start, unit, start + 1);
+        var foreground = (RenderNode.ElementForegroundNode) rich.createForegroundRenderNodes().get(0);
+        Recording recording = installRecording();
+        try {
+            Object painter = foreground.getClass().getMethod("painter").invoke(foreground);
+            java.util.function.Consumer.class.getMethod("accept", Object.class).invoke(painter, newPoseStack());
+            Graph.endBatch();
+            return !recording.verticesOfColor(30, 144, 255).isEmpty();
+        } finally {
+            AuiServices.setRender(recording.previous());
+        }
+    }
+
+    @Test
     void selectionHighlightOnLineClampedElementOnlyCoversTheVisibleLines() {
         Document document = TestDocumentFactory.createDocument();
         Element div = unit(document, "line-clamp: 2; width: 200px;", LONG_TEXT);
@@ -198,11 +450,12 @@ class TextSelectionRenderEdgeTest {
         Recording recording = installRecording();
         try {
             // 前置条件：文本确实被截断（渲染行少于底层换行行），且 line-clamp:2 起效。
-            Text text = Text.of(div);
             double contentWidth = Box.of(div).innerSize().width();
             double contentHeight = Box.of(div).innerSize().height();
-            Text.WrappedText wrapped = Text.wrapCached(div, text);
-            List<String> rendered = div.resolveRenderedLines(text, contentWidth, contentHeight);
+            WrappedText wrapped = Text.wrap(div);
+            var rendered = TextFlowGeometry.of(div).lines().stream()
+                    .flatMap(line -> line.fragments().stream()).map(TextFlowGeometry.Fragment::paintContent)
+                    .filter(content -> !content.isEmpty()).toList();
             assertTrue(wrapped.lines().size() > 2,
                     "precondition: text must wrap beyond 2 lines, got " + wrapped.lines().size());
             assertTrue(rendered.size() < wrapped.lines().size(),
@@ -246,11 +499,12 @@ class TextSelectionRenderEdgeTest {
         Recording recording = installRecording();
         try {
             // 前置条件：渲染行确实被省略号截短，且以合成的 "..." 结尾。
-            Text text = Text.of(div);
             double contentWidth = Box.of(div).innerSize().width();
             double contentHeight = Box.of(div).innerSize().height();
-            Text.WrappedText wrapped = Text.wrapCached(div, text);
-            List<String> rendered = div.resolveRenderedLines(text, contentWidth, contentHeight);
+            WrappedText wrapped = Text.wrap(div);
+            var rendered = TextFlowGeometry.of(div).lines().stream()
+                    .flatMap(line -> line.fragments().stream()).map(TextFlowGeometry.Fragment::paintContent)
+                    .filter(content -> !content.isEmpty()).toList();
             assertEquals(1, wrapped.lines().size(), "precondition: nowrap must keep a single wrapped line");
             assertEquals(1, rendered.size());
             assertNotEquals(wrapped.lines().get(0), rendered.get(0),
@@ -357,8 +611,10 @@ class TextSelectionRenderEdgeTest {
     }
 
     private static String leafPaintContent(Element element) {
-        return TextFlowGeometry.of(element).leaf().stream()
-                .map(TextFlowGeometry.LeafLine::content)
+        return TextFlowGeometry.of(element).lines().stream()
+                .flatMap(line -> line.fragments().stream())
+                .filter(fragment -> !fragment.atomic())
+                .map(TextFlowGeometry.Fragment::content)
                 .collect(Collectors.joining());
     }
 
@@ -374,14 +630,26 @@ class TextSelectionRenderEdgeTest {
         else element.appendChild(new TextNode(document, expected));
         document.body.appendChild(element);
 
-        List<String> painted = new ArrayList<>();
+        assertEquals(List.of(expected), paintedText(element).stream().map(PaintedText::content).toList(),
+                "a direct-text " + display + " element must paint its text once");
+    }
+
+    private record PaintedText(String content, float x, float y) {
+        static PaintedText at(Position origin, TextFlowGeometry.Fragment fragment) {
+            return new PaintedText(fragment.paintContent(), (float) (origin.x + fragment.x()), (float) (origin.y + fragment.y()));
+        }
+    }
+
+    private static List<PaintedText> paintedText(Element element) {
+        List<PaintedText> painted = new ArrayList<>();
         AuiClientService previous = AuiServices.client();
         AuiClientService recording = (AuiClientService) Proxy.newProxyInstance(
                 AuiClientService.class.getClassLoader(),
                 new Class<?>[]{AuiClientService.class},
                 (proxy, method, args) -> {
                     if (method.getName().equals("drawDefaultFont")) {
-                        painted.add((String) args[2]);
+                        Position p = (Position) args[3];
+                        painted.add(new PaintedText((String) args[2], (float) p.x, (float) p.y));
                         return null;
                     }
                     return method.invoke(previous, args);
@@ -393,8 +661,7 @@ class TextSelectionRenderEdgeTest {
             AuiServices.setClient(previous);
         }
 
-        assertEquals(List.of(expected), painted,
-                "a direct-text " + display + " element must paint its text once");
+        return painted;
     }
 
     /**
@@ -439,6 +706,8 @@ class TextSelectionRenderEdgeTest {
             throw new AssertionError(e);
         }
     }
+
+    private record Pixels(int left, int top, int right, int bottom) {}
 
     /** 记录 emitVertex 的颜色/坐标，供高亮几何与颜色断言查询（同 ProgressBarBackgroundPaintTest）。 */
     private static final class Recording {
@@ -489,6 +758,19 @@ class TextSelectionRenderEdgeTest {
 
         AuiRenderService previous() {
             return previous;
+        }
+
+        // Graph.addRect 按两个三角形提交直角矩形。按纵坐标排序消除不同批次的遍历顺序差异。
+        List<Pixels> rectangles(int r, int g, int b) {
+            var vertices = verticesOfColor(r, g, b);
+            assertEquals(0, vertices.size() % 6);
+            List<Pixels> result = new ArrayList<>();
+            for (int i = 0; i < vertices.size(); i += 6) {
+                int[] start = vertices.get(i), end = vertices.get(i + 2);
+                result.add(new Pixels(start[4], start[5], end[4], end[5]));
+            }
+            result.sort(Comparator.comparingInt(Pixels::top));
+            return result;
         }
 
         List<int[]> verticesOfColor(int r, int g, int b) {

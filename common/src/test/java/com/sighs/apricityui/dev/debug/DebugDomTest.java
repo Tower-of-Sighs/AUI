@@ -7,14 +7,65 @@ import com.sighs.apricityui.element.Head;
 import com.sighs.apricityui.element.Html;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.parser.HTML;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.sighs.apricityui.parser.HTML;
 
 class DebugDomTest {
+    @Test
+    void boxModelProjectsEachBoxThroughRotationAndScreenScale() {
+        Size.setViewportOverride(640, 480);
+        String path = "test://debug-box-model";
+        HTML.putTemple(path, """
+                <html><body style="margin:0">
+                <div id="card" style="position:fixed;left:80px;top:60px;margin:6px;
+                    width:100px;height:60px;padding:4px 10px;border:2px solid black;
+                    overflow:scroll;scrollbar-gutter:stable both-edges;scrollbar-width:6px;
+                    transform-origin:0 0;transform:rotate(90deg)"></div>
+                </body></html>
+                """);
+        Document document = Document.create(path);
+        try {
+            document.tickFrame();
+            document.setViewportTransform(2, 1.5, 10, 5);
+            DebugProtocolSession session = new DebugProtocolSession();
+            JsonObject request = new JsonObject();
+            request.addProperty("jsonrpc", "2.0");
+            request.addProperty("method", "Target.attach");
+            JsonObject params = new JsonObject();
+            request.add("params", params);
+            params.addProperty("targetId", document.getUuid().toString());
+            params.add("sessionId", session.handle(request).getAsJsonObject().get("sessionId"));
+            params.addProperty("nodeId", document.getElementById("card").uuid.toString());
+            request.addProperty("method", "DOM.getBoxModel");
+            JsonObject result = session.handle(request).getAsJsonObject();
+
+            // Rotation around (86, 66) maps the bottom scrollbar gutter to the left edge.
+            assertScreenRect(result, "margin", 26, 95, 168, 204);
+            assertScreenRect(result, "border", 38, 104, 144, 186);
+            assertScreenRect(result, "padding", 42, 107, 136, 180);
+            assertScreenRect(result, "client", 58, 119, 120, 156);
+            assertScreenRect(result, "content", 66, 134, 104, 126);
+        } finally {
+            document.remove();
+            Size.clearViewportOverride();
+        }
+    }
+
+    private static void assertScreenRect(JsonObject boxes, String name, double x, double y, double w, double h) {
+        JsonObject box = boxes.getAsJsonObject(name);
+        assertEquals(x, box.get("x").getAsDouble(), .001, name + " x");
+        assertEquals(y, box.get("y").getAsDouble(), .001, name + " y");
+        assertEquals(w, box.get("width").getAsDouble(), .001, name + " width");
+        assertEquals(h, box.get("height").getAsDouble(), .001, name + " height");
+        assertEquals(x + w, box.get("right").getAsDouble(), .001, name + " right");
+        assertEquals(y + h, box.get("bottom").getAsDouble(), .001, name + " bottom");
+    }
+
     @Test
     void queriesLiveNodesAndRejectsDetachedIds() {
         Document document = document();

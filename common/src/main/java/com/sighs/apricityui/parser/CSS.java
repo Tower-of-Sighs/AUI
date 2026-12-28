@@ -698,7 +698,7 @@ public class CSS {
                     continue;
                 }
                 {
-                    String key = normalizePropertyName(kv[0]);
+                    String key = CssString.normalizePropertyName(kv[0]);
                     String rawValue = kv[1].trim();
                     Declaration declaration = stripImportant(rawValue);
                     String value = declaration.value();
@@ -724,13 +724,6 @@ public class CSS {
                 );
             }
             return properties;
-        }
-
-        private static String normalizePropertyName(String raw) {
-            String property = raw == null ? "" : raw.trim();
-            if (property.startsWith("--")) return property;
-            String normalized = property.toLowerCase(Locale.ROOT);
-            return "-webkit-appearance".equals(normalized) ? "appearance" : normalized;
         }
 
         private static Map<String, Declaration> expandAuthorProperties(Map<String, Declaration> authored) {
@@ -877,6 +870,7 @@ public class CSS {
                                            Declaration declaration) {
             if (!ShorthandParser.isValidGridDeclaration(property, declaration.value())) return;
             if (!ShorthandParser.isValidFlexDeclaration(property, declaration.value())) return;
+            if (!CssString.isValidOverflowWrapDeclaration(property, declaration.value())) return;
             Declaration existing = properties.get(property);
             if (existing != null && existing.important() && !declaration.important()) return;
             properties.put(property, declaration);

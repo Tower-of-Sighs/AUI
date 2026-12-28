@@ -1,8 +1,13 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
+import com.sighs.apricityui.behavior.TextSelection;
+import com.sighs.apricityui.behavior.richtext.RichTextNavigation;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.parser.HTML;
+import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.viewport.ApricityViewport;
 import org.junit.jupiter.api.Test;
 
@@ -117,7 +122,7 @@ class FloatStickyBrowserGeometryTest {
             rect(doc, "sticky", "scroll", 20, 25, 30, 20);
             double sibling = Position.getOffset(get(doc, "sibling")).y;
             Element port = get(doc, "scroll");
-            try (var probe = LayoutMeasureCache.probeMeasurements()) {
+            try (var probe = MeasurementScope.probeMeasurements()) {
                 scroll(port, 60, 60);
                 assertEquals(0, probe.count());
             }
@@ -173,13 +178,44 @@ class FloatStickyBrowserGeometryTest {
             rect(doc, "inlineBefore", "late", 35, 0, 30, 10);
             rect(doc, "inlineAfter", "late", 65, 0, 30, 10);
             var lines = TextFlowGeometry.of(get(doc, "text")).lines();
-            assertEquals(4, lines.size(), () -> lines.stream().map(TextFlowGeometry.Line::content).toList().toString());
+            assertEquals(4, lines.size(), () -> lines.stream().flatMap(line -> line.fragments().stream()).map(TextFlowGeometry.Fragment::content).toList().toString());
             // Compare line spacing, excluding the font-specific leading above the glyph bounds.
             double firstY = lines.get(0).y();
             for (int i = 0; i < lines.size(); i++) {
                 assertEquals(i < 2 ? 38 : 0, lines.get(i).x(), EPS);
                 assertEquals(i * 10, lines.get(i).y() - firstY, EPS);
+                assertEquals(lines.get(i).x(), lines.get(i).fragments().get(0).x(), EPS);
             }
+        });
+    }
+
+    @Test
+    void scrollingMovesTextHitsAndCaretWithoutMovingLocalFragments() throws Exception {
+        withDocument("text-scroll", """
+                <!doctype html><html><body>
+                <div id="port" style="width:120px;height:20px;padding:4px;line-height:20px;white-space:pre;overflow:auto;scrollbar-width:none">abc
+                def
+                ghi</div></body></html>
+                """, doc -> {
+            Element port = get(doc, "port");
+            var node = AuiLayoutBridge.node(port);
+            var tree = AuiLayoutBridge.tree(port);
+            var line = tree.getInlineLayout(node).lines().get(1);
+            var part = line.fragments().get(0);
+            assertEquals("def", part.content());
+            assertEquals(4, part.start());
+            var paint = TextFlowGeometry.of(port).lines().get(1).fragments().get(0);
+            assertEquals(part.bounds().x(), paint.x(), EPS);
+            assertEquals(part.bounds().y(), paint.y(), EPS);
+            scroll(port, 0, 20);
+            var origin = Rect.of(port).getContentPosition();
+            double x = origin.x + part.bounds().x() + paint.advances().xAt(1);
+            double y = origin.y + line.bounds().y() - 20;
+            var caret = RichTextNavigation.caretPosition(port, 5);
+            assertEquals(x, caret.x(), EPS);
+            assertEquals(y, caret.y(), EPS);
+            assertEquals(5, TextSelection.resolveUnitOffset(port, x, y + 10).offset());
+            assertEquals(line.bounds().y(), tree.getInlineLayout(node).lines().get(1).bounds().y(), EPS);
         });
     }
 
@@ -244,11 +280,9 @@ class FloatStickyBrowserGeometryTest {
     }
 
     private static void scroll(Element port, double x, double y) {
-        double dx = x - port.scrollLeft;
-        double dy = y - port.scrollTop;
         port.scrollLeft = port.targetScrollLeft = x;
         port.scrollTop = port.targetScrollTop = y;
-        port.document.commitImmediateScroll(port, dx, dy);
+        port.document.commitImmediateScroll(port);
     }
 
     private static Element get(Document doc, String id) {

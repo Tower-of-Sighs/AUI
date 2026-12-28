@@ -3,15 +3,12 @@ package com.sighs.apricityui.webapi;
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.layout.NormalFlow;
+import com.sighs.apricityui.layout.Position;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Text runs sharing a normal-flow line must paint on a common baseline:
@@ -35,16 +32,19 @@ class TextRunBaselineAlignmentTest {
         mcDefault.appendChild(new TextNode(document, "ABCDEFG"));
         document.body.appendChild(mcDefault);
 
-        List<NormalFlow.TextRunLayout> runs = NormalFlow.computeTextRuns(document.body);
+        var line = TextFlowGeometry.of(document.body).lines().get(0);
+        var runs = line.fragments();
         assertEquals(2, runs.size());
 
         double firstBaseline = runs.get(0).y() + Text.renderedBaselineOffset(runs.get(0).text());
         double secondBaseline = runs.get(1).y() + Text.renderedBaselineOffset(runs.get(1).text());
+        assertEquals(line.baseline(), firstBaseline, 1.0e-6);
+        assertEquals(line.baseline(), runs.get(1).baseline(), 1.0e-6);
         assertEquals(firstBaseline, secondBaseline, 1.0e-6,
                 "runs on the same line must paint on a shared baseline");
 
         // Both runs stay on one line: the second starts where the first ends.
-        assertEquals(runs.get(0).x() + runs.get(0).lastLineWidth(), runs.get(1).x(), 1.0e-6);
+        assertEquals(runs.get(0).x() + runs.get(0).width(), runs.get(1).x(), 1.0e-6);
     }
 
     @Test
@@ -60,7 +60,8 @@ class TextRunBaselineAlignmentTest {
         second.appendChild(new TextNode(document, "ABCDEFG"));
         document.body.appendChild(second);
 
-        List<NormalFlow.TextRunLayout> runs = NormalFlow.computeTextRuns(document.body);
+        var line = TextFlowGeometry.of(document.body).lines().get(0);
+        var runs = line.fragments();
         assertEquals(2, runs.size());
 
         // Identical metrics share the same ascent, so no baseline shift applies.
@@ -119,19 +120,20 @@ class TextRunBaselineAlignmentTest {
         mixedLine.appendChild(mixedMc);
         document.body.appendChild(mixedLine);
 
-        assertAnchors(button, new boolean[]{false}, "single custom-font run keeps legacy anchor");
-        assertAnchors(customLine, new boolean[]{false, false}, "custom+custom line keeps legacy anchor");
-        assertAnchors(mcLine, new boolean[]{false, false}, "default+default line keeps legacy anchor");
-        assertAnchors(mixedLine, new boolean[]{true, true}, "mixed-backend line uses baseline anchor");
+        assertAnchors(button, 1, false, "single custom-font run keeps legacy anchor");
+        assertAnchors(customLine, 2, false, "custom+custom line keeps legacy anchor");
+        assertAnchors(mcLine, 2, false, "default+default line keeps legacy anchor");
+        assertAnchors(mixedLine, 2, true, "mixed-backend line uses baseline anchor");
+        mixedCustom.getStyle().setProperty("background-color", "blue");
+        document.hitTest(Position.ZERO);
+        assertAnchors(mixedCustom, 1, true, "independent paint must retain the parent line's baseline anchor");
     }
 
-    private static void assertAnchors(Element container, boolean[] expected, String message) {
-        List<NormalFlow.TextRunLayout> runs = NormalFlow.computeTextRuns(container);
-        assertEquals(expected.length, runs.size(), message + " (run count)");
-        boolean[] anchors = Element.resolveRunBaselineAnchors(runs);
-        for (int i = 0; i < expected.length; i++) {
-            if (expected[i]) assertTrue(anchors[i], message);
-            else assertFalse(anchors[i], message);
-        }
+    private static void assertAnchors(Element container, int count, boolean expected, String message) {
+        var lines = TextFlowGeometry.of(container).lines();
+        assertEquals(1, lines.size());
+        var line = lines.get(0);
+        assertEquals(count, line.fragments().size(), message);
+        assertEquals(expected, line.baselineAnchor(), message);
     }
 }

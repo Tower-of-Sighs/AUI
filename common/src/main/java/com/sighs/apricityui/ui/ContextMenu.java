@@ -1,13 +1,16 @@
 package com.sighs.apricityui.ui;
 
+import com.sighs.apricitylayout.api.geometry.AnchorPlacement;
+import com.sighs.apricitylayout.api.geometry.Rect;
+import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.event.KeyEvent;
 import com.sighs.apricityui.init.Document;
-import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.event.Event;
-import com.sighs.apricityui.task.FrameTaskScheduler;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
+import com.sighs.apricityui.layout.Box;
 import com.sighs.apricityui.layout.Position;
-import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.render.Drawer;
+import com.sighs.apricityui.task.FrameTaskScheduler;
 
 import java.util.List;
 import java.util.Locale;
@@ -21,15 +24,16 @@ import java.util.function.Consumer;
 public final class ContextMenu {
     private static final double VIEWPORT_GAP = 4;
     private static final double DEFAULT_MIN_WIDTH = 200;
+    private static final double DEFAULT_MAX_WIDTH = 360;
     private static final int Z_INDEX = 9500;
 
     private static final String BACKDROP_STYLE =
             "position:fixed;inset:0;z-index:" + Z_INDEX + ";background:transparent;pointer-events:auto;";
     private static final String MENU_BASE_STYLE =
-            "position:fixed;min-width:200px;max-width:360px;box-sizing:border-box;" +
+            "position:fixed;box-sizing:border-box;" +
                     "background:#ffffff;border:2px solid #1a1a1a;" +
                     "padding:4px 0;box-shadow:6px 6px 0 rgba(0,0,0,0.15);" +
-                    "font-family:'Microsoft YaHei',sans-serif;color:#1a1a1a;overflow:hidden;" +
+                    "font-family:'Microsoft YaHei',sans-serif;color:#1a1a1a;overflow-x:hidden;overflow-y:auto;" +
                     "transform-origin:center;transition:opacity 0.15s cubic-bezier(0.4,0,0.2,1)," +
                     "transform 0.15s cubic-bezier(0.4,0,0.2,1);";
     private static final String HEADER_STYLE =
@@ -71,10 +75,7 @@ public final class ContextMenu {
     private final Options options;
     private Element backdrop;
     private Element menu;
-    private Position requestedPosition = Position.ZERO;
-    private double menuX;
-    private double menuY;    private final Consumer<Event> keyListener = this::handleKey;
-    private boolean visible;
+    private final Consumer<Event> keyListener = this::handleKey;
     private boolean closed;
     private ContextMenu(Document document, Options options) {
         this.document = document;
@@ -102,10 +103,6 @@ public final class ContextMenu {
         return FILL_BASE_STYLE
                 + "background:" + (danger ? "#dc2626" : "#8b5cf6") + ";"
                 + (expanded ? "width:100%;" : "width:0;");
-    }
-
-    private static double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(value, max));
     }
 
     private static String safe(String value) {
@@ -136,7 +133,6 @@ public final class ContextMenu {
 
     private void open(Position position, List<Item> items) {
         if (document == null || document.body == null) return;
-        requestedPosition = position;
 
         backdrop = element("DIV", "aui-context-menu-backdrop");
         backdrop.setTopLayer(true);
@@ -158,6 +154,9 @@ public final class ContextMenu {
 
         menu = element("DIV", options.className());
         menu.addEventListener("mousedown", Event::stopPropagation);
+        menu.addEventListener("wheel", event -> {
+            if (menu.hasVerticalScrollRange()) event.stopPropagation();
+        });
         menu.addEventListener("contextmenu", event -> {
             event.preventDefault();
             event.stopPropagation();
@@ -168,14 +167,12 @@ public final class ContextMenu {
         backdrop.append(menu);
         document.body.append(backdrop);
         document.addEventListener("keydown", keyListener, true);
-        positionMenu();
+        positionMenu(position, false);
         markDirty();
 
         FrameTaskScheduler.scheduleAfterFrames(1, deadlineNs -> {
             if (!isOpen()) return true;
-            positionMenu();
-            visible = true;
-            applyMenuStyle();
+            positionMenu(position, true);
             markDirty();
             return true;
         });
@@ -245,22 +242,21 @@ public final class ContextMenu {
         document.markDirty(row, Drawer.REPAINT | Drawer.COMMIT_LAYOUT);
     }
 
-    private void positionMenu() {
-        if (menu == null) return;
-        Size measured = Size.of(menu);
-        double width = Math.max(DEFAULT_MIN_WIDTH, measured.width());
-        double height = Math.max(0, measured.height());
-        double viewportWidth = document.getViewport().layoutWidth();
-        double viewportHeight = document.getViewport().layoutHeight();
-        menuX = clamp(requestedPosition.x, VIEWPORT_GAP, Math.max(VIEWPORT_GAP, viewportWidth - width - VIEWPORT_GAP));
-        menuY = clamp(requestedPosition.y, VIEWPORT_GAP, Math.max(VIEWPORT_GAP, viewportHeight - height - VIEWPORT_GAP));
-        applyMenuStyle();
-    }
-
-    private void applyMenuStyle() {
-        if (menu == null) return;
-        String state = visible ? "opacity:1;transform:scale(1);" : "opacity:0;transform:scale(0.95);";
-        menu.setAttribute("style", MENU_BASE_STYLE + "left:" + px(menuX) + ";top:" + px(menuY) + ";" + state + options.style());
+    private void positionMenu(Position requested, boolean visible) {
+        try (Document.ContextScope ignored = Document.withContext(document)) {
+            AnchorPlacement area = AuiLayoutBridge.placement(menu, VIEWPORT_GAP);
+            Rect bounds = area.bounds();
+            String style = MENU_BASE_STYLE + "min-width:" + px(Math.min(DEFAULT_MIN_WIDTH, bounds.width()))
+                    + ";max-width:" + px(Math.min(DEFAULT_MAX_WIDTH, bounds.width()))
+                    + ";max-height:" + px(bounds.height()) + ";";
+            // Measure the styled border box before the opening animation scales it.
+            String hidden = "opacity:0;transform:scale(0.95);";
+            menu.setAttribute("style", style + hidden + options.style());
+            document.commitPendingStyleRecalcForRender();
+            Rect placed = area.at(requested.x, requested.y, Box.of(menu).metrics().elementSize());
+            String state = visible ? "opacity:1;transform:scale(1);" : hidden;
+            menu.setAttribute("style", style + "left:" + px(placed.x()) + ";top:" + px(placed.y()) + ";" + state + options.style());
+        }
     }
 
     private void handleKey(Event event) {
@@ -355,6 +351,5 @@ public final class ContextMenu {
         public static final String UP = "<svg viewBox=\"0 0 14 14\" fill=\"currentColor\"><path d=\"M2 9l5-5 5 5H2z\"/></svg>";
 
     }
-
 
 }

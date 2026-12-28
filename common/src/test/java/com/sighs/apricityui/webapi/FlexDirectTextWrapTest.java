@@ -1,14 +1,12 @@
 package com.sighs.apricityui.webapi;
 
-import com.sighs.apricityui.layout.Layout;
-
 import com.sighs.apricityui.behavior.TextSelection;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.layout.Box;
-import com.sighs.apricityui.layout.Flex;
+import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * flex 容器匿名文本项（直接文本）软换行的回归测试。
- * 浏览器行为：窄 row 容器里的直接文本按容器内容宽折行；column 方向、
+ * 浏览器行为：窄 row 和 column 容器里的直接文本按容器内容宽折行；
  * white-space: nowrap、无约束自然测量（max-content）都不折行。
  */
 class FlexDirectTextWrapTest {
@@ -36,18 +34,33 @@ class FlexDirectTextWrapTest {
         Element parent = flexRow(document, "width: 120px; height: 200px;");
         parent.innerText = LONG_TEXT;
 
-        List<Layout.DirectTextLayout> layouts = Flex.computeDirectTextLayouts(parent);
-        assertEquals(1, layouts.size());
-        Layout.DirectTextLayout layout = layouts.get(0);
-        Text text = layout.text();
+        var layout = TextFlowGeometry.of(parent);
+        Text text = layout.lines().get(0).fragments().get(0).text();
 
         double naturalWidth = Text.measureLine(text, text.content);
         assertTrue(naturalWidth > 120, "前置条件：文本自然宽度必须超过容器宽");
 
         // 折行：多行、行宽不超过容器内容宽、总高 = 行数 × lineHeight。
         assertTrue(layout.lines().size() > 1, "窄容器中的直接文本必须软换行");
-        assertTrue(text.size.width() <= 120.01, "折行后宽度不能超过容器内容宽");
-        assertEquals(layout.lines().size() * text.lineHeight, text.size.height(), 0.01);
+        assertTrue(layout.lines().stream().allMatch(line -> line.width() <= 120.01), "折行后宽度不能超过容器内容宽");
+        assertEquals(layout.lines().size() * text.lineHeight, height(layout), 0.01);
+    }
+
+    @Test
+    void clampedDirectTextKeepsAllLinesForSelection() {
+        for (String display : List.of("flex", "grid")) {
+            Document document = TestDocumentFactory.createDocument();
+            Element parent = document.createElement("div");
+            parent.setAttribute("style", "display:" + display + ";width:120px;line-height:20px;line-clamp:2");
+            parent.setTextContent(LONG_TEXT);
+            document.body.appendChild(parent);
+            var flow = TextFlowGeometry.of(parent);
+            assertTrue(flow.lines().size() > 2, display);
+            assertEquals(40, Size.of(parent).height(), 0.01, display);
+            assertEquals(40, flow.lines().get(2).y(), 0.01, display);
+            parent.selectAllInnerText();
+            assertEquals(LONG_TEXT, parent.getSelectedInnerText(), display);
+        }
     }
 
     @Test
@@ -58,11 +71,11 @@ class FlexDirectTextWrapTest {
         Element parent = flexRow(document, "width: 120px;");
         parent.innerText = LONG_TEXT;
 
-        Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
+        var layout = TextFlowGeometry.of(parent);
         assertTrue(layout.lines().size() > 1, "前置条件：文本必须折行");
 
         // 定宽 auto 高容器：内容高必须按折行后的文本高计算（不能按单行）。
-        assertEquals(layout.text().size.height(), Size.of(parent).height(), 0.5,
+        assertEquals(height(layout), Size.of(parent).height(), 0.5,
                 "auto 高容器的内容高必须等于折行后文本高度");
     }
 
@@ -74,10 +87,10 @@ class FlexDirectTextWrapTest {
         Element parent = flexRow(document, "white-space: nowrap; width: 120px; height: 200px;");
         parent.innerText = LONG_TEXT;
 
-        Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
+        var layout = TextFlowGeometry.of(parent);
         assertEquals(1, layout.lines().size(), "white-space: nowrap 不允许软换行");
-        assertEquals(Text.measureLine(layout.text(), layout.text().content),
-                layout.text().size.width(), 0.01);
+        var fragment = layout.lines().get(0).fragments().get(0);
+        assertEquals(Text.measureLine(fragment.text(), LONG_TEXT), fragment.width(), 0.01);
     }
 
     @Test
@@ -91,11 +104,11 @@ class FlexDirectTextWrapTest {
         parent.innerText = LONG_TEXT;
 
         // column 交叉轴为宽，受限容器宽度内的匿名文本按容器内容宽折行，并与容器自动高度一致。
-        Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
+        var layout = TextFlowGeometry.of(parent);
         assertTrue(layout.lines().size() > 1, "受限宽度的 column 容器直接文本必须软换行");
-        assertTrue(layout.text().size.width() <= 120.01, "折行后宽度不能超过容器内容宽");
-        assertEquals(layout.lines().size() * layout.text().lineHeight, layout.text().size.height(), 0.01);
-        assertEquals(layout.text().size.height(), Size.of(parent).height(), 0.01);
+        assertTrue(layout.lines().stream().allMatch(line -> line.width() <= 120.01), "折行后宽度不能超过容器内容宽");
+        assertEquals(layout.lines().size() * layout.lines().get(0).height(), height(layout), 0.01);
+        assertEquals(height(layout), Size.of(parent).height(), 0.01);
     }
 
     @Test
@@ -108,9 +121,9 @@ class FlexDirectTextWrapTest {
         document.body.appendChild(parent);
         parent.innerText = LONG_TEXT;
 
-        Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
+        var layout = TextFlowGeometry.of(parent);
         assertEquals(1, layout.lines().size(), "column 下 white-space: nowrap 仍不得软换行");
-        assertEquals(layout.text().lineHeight, Size.of(parent).height(), 0.01);
+        assertEquals(layout.lines().get(0).height(), Size.of(parent).height(), 0.01);
     }
 
     @Test
@@ -138,22 +151,22 @@ class FlexDirectTextWrapTest {
         Element parent = flexRow(document, "width: 120px; height: 200px;");
         parent.innerText = LONG_TEXT;
 
-        Layout.DirectTextLayout layout = Flex.computeDirectTextLayouts(parent).get(0);
+        var layout = TextFlowGeometry.of(parent);
         assertTrue(layout.lines().size() > 1, "前置条件：文本必须折行");
-        Text text = layout.text();
-
-        Position origin = Position.forRender(parent);
-        Box box = Box.of(parent);
-        double px = origin.x + box.getMarginLeft() + layout.position().x;
-        double py = origin.y + box.getMarginTop() + layout.position().y;
-
-        // 第二行内部命中；整块文本下方不命中。
+        Position origin = Rect.of(parent).getContentPosition();
+        var second = layout.lines().get(1).fragments().get(0);
+        var last = layout.lines().get(layout.lines().size() - 1);
+        double x = origin.x + second.x() + 2;
         assertTrue(TextSelection.isPositionOverSelectableText(parent,
-                px + 2, py + text.lineHeight * 1.5),
-                "折行后第二行的点击必须命中文本");
+                x, origin.y + second.y() + second.height() / 2));
         assertFalse(TextSelection.isPositionOverSelectableText(parent,
-                px + 2, py + text.size.height() + text.lineHeight),
-                "折行后文本块下方的点击不得命中");
+                x, origin.y + last.y() + last.height() + 1));
+    }
+
+    private static double height(TextFlowGeometry layout) {
+        var lines = layout.lines();
+        var last = lines.get(lines.size() - 1);
+        return last.y() + last.height() - lines.get(0).y();
     }
 
     private static Element flexRow(Document document, String extraStyle) {

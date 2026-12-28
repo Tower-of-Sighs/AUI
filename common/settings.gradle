@@ -14,3 +14,12 @@ plugins {
 }
 
 rootProject.name = 'apricityui-common'
+
+// All loader builds include common, so a single nested build supplies AL to all of them.
+if (providers.gradleProperty('useLocalApricityLayout').getOrElse('false').toBoolean()) {
+    def layoutDir = file('../targets/apricitylayout')
+    if (!new File(layoutDir, 'build.gradle').isFile()) {
+        throw new GradleException('Run git submodule update --init -- targets/apricitylayout from the AUI root to use local ApricityLayout.')
+    }
+    includeBuild(layoutDir)
+}

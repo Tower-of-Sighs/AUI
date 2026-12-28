@@ -88,7 +88,7 @@ final class DebugProtocolSession {
             case "DOM.getAttributes" -> DebugDom.attributes(requireElement(params));
             case "DOM.getText" -> DebugDom.text(requireNode(params));
             case "DOM.getComputedStyle" -> DebugDom.computedStyle(requireElement(params));
-            case "DOM.getBoxModel" -> boxModel(params);
+            case "DOM.getBoxModel" -> DebugDom.boxModel(requireElement(params));
             case "DOM.hover" -> input(params, InputAction.HOVER);
             case "DOM.click" -> input(params, InputAction.CLICK);
             case "DOM.fill" -> input(params, InputAction.FILL);
@@ -159,11 +159,6 @@ final class DebugProtocolSession {
         int maxDepth = boundedInt(params, "maxDepth", DebugDom.DEFAULT_MAX_DEPTH, 0, DebugDom.MAX_DEPTH);
         int maxNodes = boundedInt(params, "maxNodes", DebugDom.DEFAULT_MAX_NODES, 1, DebugDom.MAX_NODES);
         return DebugDom.snapshot(document, maxDepth, maxNodes);
-    }
-
-    private JsonObject boxModel(JsonObject params) {
-        Document document = requireDocument(params);
-        return DebugDom.boxModel(document, requireElement(document, params));
     }
 
     private JsonObject input(JsonObject params, InputAction action) {

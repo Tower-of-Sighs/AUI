@@ -2,6 +2,8 @@ package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
+import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.task.FrameTaskScheduler;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.layout.Position;
@@ -40,9 +42,9 @@ class ContextMenuTest {
             assertEquals(1, document.querySelectorAll(".ctx-header").size());
             assertEquals(2, document.querySelectorAll(".ctx-item").size());
             assertEquals(1, document.querySelectorAll(".ctx-sep").size());
-            String menuStyle = rendered.getAttribute("style");
-            assertTrue(menuStyle.contains("left:4.00px"), menuStyle);
-            assertTrue(menuStyle.contains("top:4.00px"), menuStyle);
+            var box = AuiLayoutBridge.resolve(rendered).borderBox();
+            assertEquals(316, box.right(), .01);
+            assertEquals(196, box.bottom(), .01);
 
             document.querySelector(".ctx-item").click();
             assertTrue(called.get());
@@ -51,6 +53,70 @@ class ContextMenuTest {
             ContextMenu.closeActive();
             document.remove();
             Size.clearViewportOverride();
+        }
+    }
+
+    @Test
+    void measuredMenuShiftsInsideEachCornerWithoutFlippingOrFollowingTheOpeningScale() {
+        Size.setViewportOverride(480, 320);
+        Document document = TestDocumentFactory.createDocument();
+        try {
+            for (int x : new int[]{0, 18, 480}) {
+                for (int y : new int[]{0, 12, 320}) {
+                    var options = new ContextMenu.Options("ctx-menu", "width:240px;height:76px;", null);
+                    ContextMenu.show(document, new Position(x, y), List.of(ContextMenu.Item.header("File")), options);
+                    Element rendered = document.querySelector(".ctx-menu");
+                    for (int frame = 0; frame < 2; frame++) {
+                        if (frame == 1) FrameTaskScheduler.tick();
+                        document.commitPendingStyleRecalcForRender();
+                        var box = AuiLayoutBridge.resolve(rendered).borderBox();
+                        assertEquals(x == 480 ? 236 : Math.max(4, x), box.x(), .01);
+                        assertEquals(y == 320 ? 240 : Math.max(4, y), box.y(), .01);
+                        assertEquals(240, box.width(), .01);
+                        assertEquals(76, box.height(), .01);
+                    }
+                }
+            }
+        } finally {
+            ContextMenu.closeActive();
+            document.remove();
+            Size.clearViewportOverride();
+        }
+    }
+
+    @Test
+    void narrowViewportAllowsScrollingInsideTheMenuAndDismissalOutside() {
+        String path = "test://short-context-menu";
+        HTML.putTemple(path, """
+                <html><head><meta name="aui-viewport" content="mode=fixed,width=156,height=88"></head>
+                <body style="margin:0"></body></html>
+                """);
+        Document document = Document.create(path);
+        try {
+            document.tickFrame();
+            ContextMenu menu = ContextMenu.show(document, new Position(150, 84), List.of(
+                    ContextMenu.Item.header("Actions"), ContextMenu.Item.action("Open", () -> {}),
+                    ContextMenu.Item.action("Save", () -> {}), ContextMenu.Item.action("Close", () -> {})));
+            FrameTaskScheduler.tick();
+            document.tickFrame();
+            Element panel = document.querySelector(".ctx-menu");
+            var box = AuiLayoutBridge.resolve(panel).borderBox();
+            assertEquals(4, box.x(), .01);
+            assertEquals(4, box.y(), .01);
+            assertEquals(148, box.width(), .01);
+            assertEquals(80, box.height(), .01);
+            assertTrue(panel.hasVerticalScrollRange());
+            MouseEvent wheel = new MouseEvent("wheel", new Position(20, 44), -1, false);
+            wheel.scrollDelta = 24;
+            MouseEvent.dispatchToTarget(wheel, document, panel.querySelector(".ctx-item"));
+            assertTrue(menu.isOpen());
+            assertTrue(panel.getTargetScrollTop() > 0);
+            MouseEvent.dispatchToTarget(new MouseEvent("wheel", Position.ZERO, -1, false),
+                    document, document.querySelector(".aui-context-menu-backdrop"));
+            assertFalse(menu.isOpen());
+        } finally {
+            ContextMenu.closeActive();
+            Document.remove(path);
         }
     }
 

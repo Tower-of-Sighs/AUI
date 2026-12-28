@@ -7,7 +7,8 @@ import com.sighs.apricityui.style.Filter;
 import com.sighs.apricityui.style.DynamicRangeLimit;
 import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.layout.Size;
-import com.sighs.apricityui.layout.Table;
+import com.sighs.apricityui.layout.Box;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricityui.style.MaskImage;
 import com.sighs.apricityui.style.Transform;
 import com.sighs.apricityui.style.Transition;
@@ -303,7 +304,7 @@ public class Drawer {
         if (splitContentForNegativeZ) {
             appendContentRenderNodes(contextRoot, paintList);
         }
-        if (Table.isStructure(rootStyle.display) && !"table-row".equals(rootStyle.display)) {
+        if (AuiLayoutBridge.display(rootStyle.display).isTableStructure() && !"table-row".equals(rootStyle.display)) {
             for (Element e : normalFlow) appendTableBackgrounds(e, paintList, tableBackgrounds);
         }
         for (Element e : normalFlow) processStackingContext(e, paintList, hoisted, tableBackgrounds);
@@ -368,6 +369,8 @@ public class Drawer {
      * 按 CSS2.1 Appendix E 提升到外层作用域参与排序。
      */
     private static boolean isTransparentGroupingScope(Element element, Style style) {
+        // Hoisting a composited child past its owner's foreground can cover the caret or slot overlay.
+        if (element instanceof ForegroundRenderNodeProvider) return false;
         if (createsPaintStackingContext(element, style)) return false;
         if (style.clipsOverflow()) return false;
         if (!"none".equals(style.clipPath)) return false;
@@ -376,7 +379,7 @@ public class Drawer {
 
     private static void appendTableBackgrounds(Element element, List<RenderNode> nodes, Set<Element> painted) {
         Style style = element.getRawComputedStyle();
-        if (!Table.isStructure(style.display) || "table".equals(style.display)
+        if (!AuiLayoutBridge.display(style.display).isTableStructure() || "table".equals(style.display)
                 || !"static".equals(style.position) || !isTransparentGroupingScope(element, style)) return;
         // Later row backgrounds must stay behind cells spanning down from earlier rows.
         if (painted.add(element)) nodes.add(new RenderNode.ElementBackgroundNode(element));
@@ -454,9 +457,7 @@ public class Drawer {
             Style style = current.getRawComputedStyle();
             // 层叠上下文与裁剪边界都是分组作用域：z-index 提升不会越过它们，
             // 其子树在绘制列表中是连续区间，因此是最小的合法增量重建单位。
-            if (current == paintRoot
-                    || createsPaintStackingContext(current, style)
-                    || style.clipsOverflow()) {
+            if (current == paintRoot || !isTransparentGroupingScope(current, style)) {
                 return current;
             }
             current = current.parentElement;
@@ -514,6 +515,24 @@ public class Drawer {
 
     private static boolean hasIsolation(Style style) {
         return style != null && "isolate".equalsIgnoreCase(style.isolation == null ? "auto" : style.isolation.trim());
+    }
+
+    public static boolean paintsOwnInlineContent(Element element) {
+        Style style = element.getComputedStyle();
+        if (createsPaintStackingContext(element, style) || !element.isVisible
+                || hasPaintValue(style.backgroundColor, "transparent")
+                || hasPaintValue(style.backgroundImage, "none")
+                || hasPaintValue(style.boxShadow, "none")
+                || hasPaintValue(style.rotate, "none")
+                || hasPaintValue(style.clipPath, "none")
+                || hasPaintValue(style.maskImage, "none")) return true;
+        var box = Box.of(element);
+        return box.getBorderHorizontal() > 0 || box.getBorderVertical() > 0;
+    }
+
+    private static boolean hasPaintValue(String raw, String empty) {
+        return raw != null && !raw.isBlank() && !"unset".equalsIgnoreCase(raw)
+                && !"initial".equalsIgnoreCase(raw) && !empty.equalsIgnoreCase(raw);
     }
 
     private static boolean createsPaintStackingContext(Element element, Style style) {

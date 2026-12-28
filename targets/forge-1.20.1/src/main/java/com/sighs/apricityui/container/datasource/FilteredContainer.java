@@ -88,7 +88,6 @@ final class FilteredContainer implements Container {
         return delegate.getMaxStackSize();
     }
 
-
     @Override
     public boolean canTakeItem(Container target, int slot, ItemStack stack) {
         return delegate.canTakeItem(target, slot, stack);
@@ -103,7 +102,6 @@ final class FilteredContainer implements Container {
     public void stopOpen(Player player) {
         delegate.stopOpen(player);
     }
-
 
     @Override
     public boolean hasAnyMatching(Predicate<ItemStack> predicate) {

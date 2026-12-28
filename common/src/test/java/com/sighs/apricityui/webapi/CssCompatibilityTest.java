@@ -2,7 +2,7 @@ package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.layout.NormalFlow;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.parser.Selector;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.style.Style;
@@ -881,7 +881,7 @@ class CssCompatibilityTest {
         document.commitStyleRecalc();
         document.commitRenderState();
         assertEquals(20d, Text.of(child).shadows.get(0).offsetX());
-        assertEquals(20d, NormalFlow.computeTextRuns(parent).get(0)
+        assertEquals(20d, TextFlowGeometry.of(parent).lines().get(0).fragments().get(0)
                 .text().shadows.get(0).offsetX());
 
         parent.setAttribute("style", "font-size:20px; text-shadow:2em 0 blue;");
@@ -892,7 +892,7 @@ class CssCompatibilityTest {
         var shadow = Text.of(child).shadows.get(0);
         assertEquals(40d, shadow.offsetX());
         assertEquals(0xFF0000FF, shadow.color().getValue());
-        var runShadow = NormalFlow.computeTextRuns(parent).get(0).text().shadows.get(0);
+        var runShadow = TextFlowGeometry.of(parent).lines().get(0).fragments().get(0).text().shadows.get(0);
         assertEquals(40d, runShadow.offsetX());
         assertEquals(0xFF0000FF, runShadow.color().getValue());
     }
@@ -1330,7 +1330,6 @@ class CssCompatibilityTest {
             throw new AssertionError(e);
         }
     }
-
 
     private static void withViewport(double width, double height, ThrowingRunnable runnable) throws Exception {
         String oldWidth = System.getProperty("aui.test.viewport.width");

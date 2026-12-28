@@ -1,5 +1,7 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.style.ShorthandParser;
 import com.sighs.apricityui.style.Text;
@@ -37,7 +39,7 @@ class SubgridTest {
         Element sub = child(grid, "display:grid;grid-column:span 2;grid-template-columns:subgrid");
         Element first = child(sub, "height:20px");
         Element second = child(sub, "height:30px");
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         try {
             assertEquals(40, Size.of(first).width(), .001);
             assertEquals(50, Position.getOffset(second).x, .001);
@@ -58,7 +60,7 @@ class SubgridTest {
             sub.removeChild(second);
             document.flushPendingStyleUpdates();
             assertEquals(50, Size.of(grid).width(), .001);
-        } finally { LayoutMeasureCache.end(); }
+        } finally { MeasurementScope.end(); }
     }
 
     @ParameterizedTest

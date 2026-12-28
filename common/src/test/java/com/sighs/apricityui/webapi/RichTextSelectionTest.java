@@ -1,6 +1,7 @@
 package com.sighs.apricityui.webapi;
 
 import com.sighs.apricityui.behavior.SelectionUnits;
+import com.sighs.apricityui.behavior.TextSelection;
 import com.sighs.apricityui.behavior.richtext.RichTextEditing;
 import com.sighs.apricityui.behavior.richtext.RichTextNavigation;
 import com.sighs.apricityui.behavior.richtext.RichTextRange;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -26,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 富文本 Selection/Range 模型（Phase 1）：解析保留结构、点击定位、键盘移动/扩展、
  * 全选、DOM Range 换算、deleteContents/insertNode 树操作、与文档级选择的互斥。
- * 只断言公开状态与 DOM 结构；坐标驱动沿用 run 几何（NormalFlow 同源）。
+ * 点击和光标坐标使用布局返回的视觉行与片段。
  */
 class RichTextSelectionTest {
 
@@ -47,6 +49,83 @@ class RichTextSelectionTest {
     // ------------------------------------------------------------------
     // 解析与结构
     // ------------------------------------------------------------------
+
+    @Test
+    void collapsedSpaceAcrossNodesHasOneSelectableWidthAndPreservesOriginalWhitespace() {
+        for (String first : List.of("a", "a ")) {
+            Document document = document();
+            RichText rich = (RichText) document.createHTML(
+                    "<div contenteditable style='width:360px'><span>" + first + "</span>   <span> b</span></div>");
+            document.tickFrame();
+
+            var line = RichTextNavigation.linesOf(rich).get(0);
+            assertEquals("a b", SelectionUnits.flattenedSelectableText(rich));
+            assertEquals(first.substring(1) + "    ", SelectionUnits.rawRangeForNormalizedRange(rich, 1, 2));
+            double before = line.xForOffset(1);
+            double after = line.xForOffset(2);
+            assertTrue(after > before);
+            double y = line.y0() + line.lineHeight() / 2;
+            assertEquals(1, TextSelection.resolveUnitOffset(rich, before + (after - before) * .25, y).offset());
+            assertEquals(2, TextSelection.resolveUnitOffset(rich, before + (after - before) * .75, y).offset());
+            int selected = 0;
+            for (var segment : line.segments()) {
+                var fragment = segment.offsets().fragment();
+                int[] range = SelectionUnits.fragmentRange(rich, fragment, new int[]{1, 2});
+                if (range == null) continue;
+                assertEquals(" ", fragment.content().substring(range[0], range[1]));
+                selected++;
+            }
+            assertEquals(1, selected);
+        }
+    }
+
+    @Test
+    void ellipsisLimitsMouseHitsButKeepsTheFullLineForKeyboardSelection() {
+        Document document = document();
+        String text = "zero one two three four five six seven eight nine ten";
+        RichText rich = (RichText) document.createHTML(
+                "<div contenteditable style='width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>"
+                        + text + "</div>");
+        document.tickFrame();
+
+        var line = RichTextNavigation.linesOf(rich).get(0);
+        var segment = line.segments().get(0);
+        var fragment = segment.offsets().fragment();
+        assertTrue(fragment.paintContent().endsWith("..."));
+        double x = segment.x0() + fragment.advances().xAt(fragment.selectableLength()) + 1;
+        double y = line.y0() + line.lineHeight() / 2;
+        assertFalse(TextSelection.isPositionOverSelectableText(rich, x, y));
+        assertEquals(fragment.selectableLength(), TextSelection.resolveUnitOffset(rich, x, y).offset());
+        var selection = document.getRichTextSelection();
+        selection.setCollapsed(rich, 0);
+        selection.moveToEnd(true);
+        assertEquals(text.length(), selection.getEndOffset());
+        assertEquals(segment.x0() + fragment.width(), line.xForOffset(text.length()), .001);
+    }
+
+    @Test
+    void transformedFragmentMapsSelectionAndCaretToTheOriginalCharacters() {
+        Document document = document();
+        RichText rich = (RichText) document.createHTML(
+                "<div contenteditable style='width:360px'>a   <span style='text-transform:uppercase'>ß😀b</span>  c</div>");
+        document.tickFrame();
+
+        var line = RichTextNavigation.linesOf(rich).get(0);
+        var segment = line.segments().stream()
+                .filter(item -> item.offsets().fragment().content().equals("SS😀B"))
+                .findFirst().orElseThrow();
+        var fragment = segment.offsets().fragment();
+        assertEquals("a ß😀b c", SelectionUnits.flattenedSelectableText(rich));
+        assertArrayEquals(new int[]{0, 2}, SelectionUnits.fragmentRange(rich, fragment, new int[]{2, 3}));
+        assertArrayEquals(new int[]{2, 4}, SelectionUnits.fragmentRange(rich, fragment, new int[]{3, 5}));
+        assertEquals("ß😀", SelectionUnits.rawRangeForNormalizedRange(rich, 2, 5));
+        assertEquals("   ", SelectionUnits.rawRangeForNormalizedRange(rich, 1, 2));
+
+        double x = segment.x0() + fragment.advances().xAt(4);
+        assertEquals(x, RichTextNavigation.caretPosition(rich, 5).x(), 0.001);
+        assertEquals(5, TextSelection.resolveUnitOffset(rich, x, line.y0() + line.lineHeight() / 2).offset());
+        assertEquals(3, line.offsetForX(segment.x0() + fragment.advances().xAt(2)));
+    }
 
     @Test
     void parsedRichTextKeepsDomStructure() {
@@ -416,9 +495,10 @@ class RichTextSelectionTest {
     /** 找到内容为 word 的 run 段，返回其首个字符前段的坐标。 */
     private static Position pointInWord(RichText unit, String word) {
         for (RichTextNavigation.VisualLine line : RichTextNavigation.linesOf(unit)) {
-            for (RichTextNavigation.RunSegment segment : line.segments()) {
-                if (segment.content() == null || !segment.content().equals(word)) continue;
-                double x = segment.x0() + Text.measureLine(segment.text(), word.substring(0, 1)) / 4.0;
+            for (RichTextNavigation.Segment segment : line.segments()) {
+                var fragment = segment.offsets().fragment();
+                if (!fragment.content().equals(word)) continue;
+                double x = segment.x0() + Text.measureLine(fragment.text(), word.substring(0, 1)) / 4.0;
                 double y = line.y0() + line.lineHeight() / 2.0;
                 return new Position(x, y);
             }

@@ -5,7 +5,6 @@ import com.sighs.apricityui.element.Head;
 import com.sighs.apricityui.element.Html;
 import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.parser.CSS;
-import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.test.TestRuntime;
 import org.junit.jupiter.api.Test;
 
@@ -14,7 +13,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import com.sighs.apricityui.util.TextMetrics;
 
 class ElementTextAlignmentTest {
     @Test
@@ -40,12 +38,16 @@ class ElementTextAlignmentTest {
 
     @Test
     void normalFlowTextAlignmentUsesTheContainingLineWidth() {
-        Text text = new Text();
-        text.textAlign = "center";
-        assertEquals(30, TextMetrics.computeAlignedX(text, 100, 40, false), 0.001);
-
-        text.textAlign = "right";
-        assertEquals(60, TextMetrics.computeAlignedX(text, 100, 40, false), 0.001);
+        Document document = createDocument();
+        for (String align : new String[]{"center", "right"}) {
+            Element label = new Element(document, "div");
+            label.setAttribute("style", "width:100px;text-align:" + align);
+            label.setTextContent("Hi");
+            document.body.appendChild(label);
+            var line = TextFlowGeometry.of(label).lines().get(0);
+            assertEquals((100 - line.width()) / (align.equals("center") ? 2 : 1), line.x(), 0.001);
+            assertEquals(line.x(), line.fragments().get(0).x());
+        }
     }
 
     private static Document createDocument() {

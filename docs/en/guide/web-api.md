@@ -142,7 +142,11 @@ classList has `length/contains/add/remove/toggle/item/toString`; dataset methods
 
 **Styles**: `element.style` is a stable inline `CSSStyleDeclaration`. Field assignment, `cssText`, `length/item()`, numeric indexes, and `getPropertyValue/getPropertyPriority/setProperty/removeProperty` stay synchronized with the `style` attribute, computed style, and layout. You can also use `el.setAttribute("style", "...")` or `el.setInlineStyleProperty("background-color", "...")`.
 
-**Geometry and scrolling**: `getBoundingClientRect()` returns a DOMRect with `x/y/width/height/left/top/right/bottom` and **includes the visual effect of ancestor `transform`s** (when the element or any ancestor has a `transform`, the box is the transformed bounding box); `clientWidth/clientHeight` are the padding box (excluding borders and classic scrollbars) and `offsetWidth/offsetHeight` the border box (unaffected by transform); `scrollTop/scrollLeft/scrollTo/scrollBy` use logical coordinates.
+**Geometry and scrolling**
+
+- `getBoundingClientRect()` returns a DOMRect with `x/y/width/height/left/top/right/bottom`, including visual transforms on the element and its ancestors.
+- `offsetWidth/offsetHeight` include borders. `clientWidth/clientHeight` include padding and exclude borders and reserved scrollbar space. Both pairs use layout coordinates before transforms.
+- `scrollWidth/scrollHeight` report the scrollable area from the last committed layout, including padding. They are at least as large as the scrollport. For a regular scroll container, `scrollHeight - clientHeight` is the vertical scroll range. `scrollTop/scrollLeft/scrollTo/scrollBy` use logical coordinates.
 
 **Image elements**: `currentSrc`, `naturalWidth/naturalHeight`, `complete`. The first ready dispatch fires `load`, the first failure fires `error`; neither bubbles and neither is re-dispatched.
 
@@ -297,7 +301,7 @@ io.takeRecords();
 io.disconnect();
 ```
 
-An `IntersectionObserver` entry exposes `target/time/rootBounds/boundingClientRect/intersectionRect/isIntersecting/isVisible/intersectionRatio`. The observer exposes read-only `root/rootMargin/scrollMargin/thresholds/delay/trackVisibility`; margins normalize to four values and thresholds are sorted and deduplicated. `root` may be an Element or Document from the same Document tree, or null. An explicit root uses its committed padding overflow clip (including scrollbar gutters) when it clips overflow, otherwise its border box. A target also uses its committed border box plus ancestor overflow clips from the actual paint list. `rootMargin` expands the root and `scrollMargin` expands scroll clips along the path; percentages resolve against each unexpanded rectangle's width. CSS absolute lengths and percentages are accepted, and invalid values throw. With `trackVisibility`, entries include `isVisible`, and `delay` is raised to at least 100ms.
+An `IntersectionObserver` entry exposes `target/time/rootBounds/boundingClientRect/intersectionRect/isIntersecting/isVisible/intersectionRatio`. The observer exposes read-only `root/rootMargin/scrollMargin/thresholds/delay/trackVisibility`; margins normalize to four values and thresholds are sorted and deduplicated. `root` may be an Element or Document from the same Document tree, or null. An explicit root uses its committed padding box minus reserved scrollbar space when it clips overflow, otherwise its border box. A target also uses its committed border box plus ancestor overflow clips from the actual paint list. `rootMargin` expands the root and `scrollMargin` expands scroll clips along the path; percentages resolve against each unexpanded rectangle's width. CSS absolute lengths and percentages are accepted, and invalid values throw. With `trackVisibility`, entries include `isVisible`, and `delay` is raised to at least 100ms.
 
 Observers are delivered asynchronously in batches after the document-frame geometry commit. Targets may be observed before insertion; disconnected or `display:none` targets produce a non-intersecting state. Cross-Document/cross-origin observation is not provided, and complex filter, occlusion, and compositor cases do not promise pixel-perfect visibility.
 

@@ -252,7 +252,6 @@ public final class MotionTrack {
         renderer.backdropFilter.clear();
         renderer.background.clear();
         renderer.text.clear();
-        renderer.wrappedText.clear();
         return requiresGeometryCommit;
     }
 

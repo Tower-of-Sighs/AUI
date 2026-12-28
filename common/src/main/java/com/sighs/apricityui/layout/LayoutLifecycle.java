@@ -5,6 +5,7 @@ import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.render.RenderBatchStats.FullCommitReason;
 import com.sighs.apricityui.render.RenderNode;
+import com.sighs.apricitylayout.api.scroll.ScrollPass;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -18,6 +19,7 @@ import java.util.Set;
  */
 public final class LayoutLifecycle {
     private final Document owner;
+    final AuiLayoutBridge bridge = new AuiLayoutBridge();
     private volatile long timedLayoutGeneration = -1L;
     private volatile InitialCommitSlice initialCommitSlice;
     private boolean paintListDirty;
@@ -185,7 +187,7 @@ public final class LayoutLifecycle {
         return true;
     }
 
-    public boolean commitFrame(boolean styleNeedsGeometryCommit, boolean motionNeedsGeometryCommit, boolean scrollChanged) {
+    public boolean commitFrame(boolean styleNeedsGeometryCommit, boolean motionNeedsGeometryCommit, Set<Element> scrolled) {
         Document document = owner;
         if (needsInitialFullCommit() && LayoutCommit.isInitialCommitSlicingEnabled()) {
             boolean incomplete = LayoutCommit.advanceInitialCommitForRender(document);
@@ -194,7 +196,6 @@ public final class LayoutLifecycle {
             document.drainMotionLayoutRoots();
             document.drainMotionSubtreeLayoutRoots();
             document.drainMotionGeometryRoots();
-            document.discardScrollShifts();
             return !incomplete;
         }
         if (styleNeedsGeometryCommit) {
@@ -218,18 +219,13 @@ public final class LayoutLifecycle {
                 // transform is computed from the element's own route, so committing
                 // the affected subtrees is enough. Transform does not affect layout.
                 if (!motionGeometryRoots.isEmpty()) transformRoots.addAll(motionGeometryRoots);
-                if (scrollChanged) {
-                    // Same split as the scroll branch below: the scroll shifts only
-                    // translate the affected subtrees.
-                    LayoutCommit.commitScrollTranslation(document, document.getScrollShifts());
-                }
+                if (!scrolled.isEmpty()) LayoutCommit.commitScrollTranslation(document, scrolled);
                 // 子树重建使用当前滚动位置，排在平移之后覆盖重叠部分，避免被平移两次。
                 if (!motionSubtreeRoots.isEmpty()) LayoutCommit.commitSubtrees(document, motionSubtreeRoots);
                 LayoutCommit.commitTransforms(document, transformRoots);
             }
-            document.discardScrollShifts();
             document.commitMotionHitTest();
-        } else if (scrollChanged) {
+        } else if (!scrolled.isEmpty()) {
             // 滚动只平移子树几何：走 commitScrollTranslation 快速路径，
             // 避免每帧全量 Rect 重建（JFR 里滚动帧的主要分配/耗时来源）。
             Set<Element> layoutRoots = document.drainMotionLayoutRoots();
@@ -237,9 +233,8 @@ public final class LayoutLifecycle {
             Set<Element> geometryRoots = document.drainMotionGeometryRoots();
             if (!layoutRoots.isEmpty() || (motionNeedsGeometryCommit && geometryRoots.isEmpty() && subtreeRoots.isEmpty())) {
                 LayoutCommit.commit(document, !layoutRoots.isEmpty() ? FullCommitReason.MOTION_LAYOUT : FullCommitReason.MOTION_FALLBACK);
-                document.discardScrollShifts();
             } else {
-                LayoutCommit.commitScrollTranslation(document, document.getScrollShifts());
+                LayoutCommit.commitScrollTranslation(document, scrolled);
                 if (!subtreeRoots.isEmpty()) LayoutCommit.commitSubtrees(document, subtreeRoots);
                 if (!geometryRoots.isEmpty()) LayoutCommit.commitTransforms(document, geometryRoots);
             }
@@ -297,37 +292,41 @@ public final class LayoutLifecycle {
     }
 
     public InitialCommitSlice beginInitialCommitSlice() {
-        InitialCommitSlice slice = new InitialCommitSlice(getCommitTargets(), paintListRevision);
+        InitialCommitSlice slice = new InitialCommitSlice(owner, getCommitTargets(), paintListRevision);
         slice.generation = owner.getRefreshGeneration();
         initialCommitSlice = slice;
         return slice;
     }
 
     public void endInitialCommitSlice() {
+        InitialCommitSlice previous = initialCommitSlice;
         initialCommitSlice = null;
+        if (previous != null) previous.scrollPass.cancel();
     }
 
     /** Main-thread state bound to a versioned, unique geometry sequence, never a paint cursor. */
     public static final class InitialCommitSlice {
         public final List<Element> targets;
         public final long paintListRevision;
+        final long viewportVersion;
         public final long[] rectDependencies;
         public final long[] transformDependencies;
         public final boolean[] displayed;
         public final long startNs = System.nanoTime();
         public int cursor;
         public int scrollCursor;
-        public int scrollPrepareCursor;
         public int textCursor;
-        final ScrollLayout.Pass scrollPass = new ScrollLayout.Pass();
-        public boolean gutterChanged;
-        List<Element> scrollers;
+        final ScrollPass scrollPass;
+        boolean scrollComplete;
+        boolean advancing, invalidated;
         public long generation;
         public boolean advancedThisFrame;
 
-        InitialCommitSlice(List<Element> targets, long paintListRevision) {
+        InitialCommitSlice(Document document, List<Element> targets, long paintListRevision) {
+            scrollPass = ScrollLayout.begin(document, targets);
             this.targets = targets;
             this.paintListRevision = paintListRevision;
+            viewportVersion = document.getViewportVersion();
             rectDependencies = new long[targets.size()];
             transformDependencies = new long[targets.size()];
             displayed = new boolean[targets.size()];

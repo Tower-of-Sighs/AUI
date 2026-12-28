@@ -78,7 +78,6 @@ final class FilteredContainer implements Container {
         return delegate.getMaxStackSize();
     }
 
-
     @Override
     public boolean canTakeItem(Container target, int slot, ItemStack stack) {
         return delegate.canTakeItem(target, slot, stack);

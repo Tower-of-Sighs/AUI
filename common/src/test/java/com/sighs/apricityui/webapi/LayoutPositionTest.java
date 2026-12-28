@@ -1,5 +1,7 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricitylayout.api.content.InlineContent.WrappedText;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.dom.TextNode;
@@ -10,9 +12,9 @@ import com.sighs.apricityui.parser.Selector;
 import com.sighs.apricityui.viewport.ApricityViewport;
 import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.layout.Layout;
-import com.sighs.apricityui.layout.LayoutMeasureCache;
+import com.sighs.apricityui.layout.TextFlowGeometry;
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
 import com.sighs.apricityui.layout.Box;
-import com.sighs.apricityui.layout.Flex;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.style.Text;
@@ -25,7 +27,6 @@ import java.awt.geom.AffineTransform;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -39,6 +40,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.sighs.apricityui.style.Style;
@@ -53,25 +56,20 @@ class LayoutPositionTest {
         document.body.appendChild(parent);
         parent.appendChild(element);
 
-        LayoutMeasureCache.begin();
+        element.setAttribute("style", "width:24px;height:12px");
+        var tree = AuiLayoutBridge.tree(element);
+        var id = AuiLayoutBridge.node(element);
+        MeasurementScope.begin();
         try {
-            Size measured = new Size(24, 12);
-            LayoutMeasureCache.putSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true, measured);
-            assertEquals(measured, LayoutMeasureCache.getSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true));
-
+            var measured = tree.natural(id);
+            assertSame(measured, tree.natural(id));
             element.getLayout().invalidateLayoutVersion();
-            assertNull(LayoutMeasureCache.getSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true));
-
-            LayoutMeasureCache.putSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true, measured);
+            var changed = tree.natural(id);
+            assertNotSame(measured, changed);
             parent.getLayout().size.set(new Size(320, 200));
-            assertNull(LayoutMeasureCache.getSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true));
+            assertNotSame(changed, tree.natural(id));
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
         }
     }
 
@@ -80,21 +78,24 @@ class LayoutPositionTest {
         Document document = TestDocumentFactory.createDocument();
         Element element = new Element(document, "div");
         document.body.appendChild(element);
-        Size measured = new Size(24, 12);
-
-        LayoutMeasureCache.begin();
-        LayoutMeasureCache.putSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                Double.NaN, Double.NaN, true, measured);
-        LayoutMeasureCache.end();
-
-        LayoutMeasureCache.begin();
+        element.setAttribute("style", "width:24px;height:12px");
+        var tree = AuiLayoutBridge.tree(element);
+        var id = AuiLayoutBridge.node(element);
+        com.sighs.apricitylayout.api.geometry.Size measured;
+        MeasurementScope.begin();
         try {
-            assertEquals(measured, LayoutMeasureCache.getSize(LayoutMeasureCache.SIZE_NATURAL, element,
-                    Double.NaN, Double.NaN, true));
+            measured = tree.natural(id);
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
+        }
+        MeasurementScope.begin();
+        try {
+            assertSame(measured, tree.natural(id));
+        } finally {
+            MeasurementScope.end();
         }
     }
+
     @Test
     void inlineFlexDirectTextKeepsItsContentHeightAboveMinHeight() {
         Document document = TestDocumentFactory.createDocument();
@@ -215,7 +216,7 @@ class LayoutPositionTest {
         text.content = "alpha-beta";
 
         double wrapWidth = Text.measureLine(text, "alpha-") + 0.1;
-        Text.WrappedText wrapped = Text.wrap(text, wrapWidth);
+        WrappedText wrapped = AuiLayoutBridge.glyphs(null, text).wrap(wrapWidth);
 
         assertEquals(List.of("alpha-", "beta"), wrapped.lines());
     }
@@ -236,7 +237,6 @@ class LayoutPositionTest {
         document.invalidateFontMetrics();
 
         assertNull(label.getRenderer().text.get());
-        assertNull(label.getRenderer().wrappedText.get());
         assertNull(label.getLayout().size.get());
         assertTrue(document.hasPendingRenderState());
     }
@@ -326,7 +326,7 @@ class LayoutPositionTest {
         footer.setAttribute("style", "display: flex; align-items: center; justify-content: space-between; "
                 + "width: 480px; padding: 12px 16px; border-top: 3px solid #000;");
         Element cancel = new Element(document, "button");
-        cancel.setAttribute("style", "min-height: 42px; padding: 7px 16px 13px; border: 3px solid #000; "
+        cancel.setAttribute("style", "box-sizing: border-box; min-height: 42px; padding: 7px 16px 13px; border: 3px solid #000; "
                 + "font-size: 16px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;");
         cancel.setTextContent("Cancel");
         Element apply = new Element(document, "button");
@@ -407,14 +407,14 @@ class LayoutPositionTest {
         body.appendChild(first);
         body.appendChild(second);
 
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         try {
             Size.naturalAtContentWidth(stack, 600);
             Size narrow = Size.naturalAtContentWidth(stack, 462);
             assertEquals(462, narrow.width(), 0.01);
             assertEquals(124, narrow.height(), 0.01);
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
         }
     }
 
@@ -806,7 +806,8 @@ class LayoutPositionTest {
         document.body.setAttribute("style", "width: 400px; height: 300px;");
 
         Element menu = new Element(document, "div");
-        menu.setAttribute("style", "position: fixed; left: 20px; top: 20px; min-width: 200px; padding: 4px 0; border: 2px solid #000;");
+        menu.setAttribute("style", "position: fixed; left: 20px; top: 20px; box-sizing: border-box; "
+                + "min-width: 200px; padding: 4px 0; border: 2px solid #000;");
         document.body.appendChild(menu);
 
         Element header = new Element(document, "div");
@@ -1047,6 +1048,8 @@ class LayoutPositionTest {
         main.appendChild(content);
         parent.appendChild(main);
 
+        assertEquals(90, Math.round(Size.of(main).height()), "the automatic minimum protects the content");
+        main.setAttribute("style", "flex: 1 1 0%; min-height: 0;");
         assertEquals(60, Math.round(Size.of(main).height()));
         assertEquals(100, Math.round(Size.of(parent).height()));
     }
@@ -1282,9 +1285,9 @@ class LayoutPositionTest {
         double expectedTextX = (contentWidth - lineWidth) / 2.0;
         double expectedTextY = (contentHeight - text.lineHeight) / 2.0;
 
-        Position flexTextOffset = readFlexTextOffset(button);
-        assertEquals(expectedTextX, flexTextOffset.x);
-        assertEquals(expectedTextY, flexTextOffset.y);
+        var flexTextOffset = TextFlowGeometry.of(button).lines().get(0);
+        assertEquals(expectedTextX, flexTextOffset.x());
+        assertEquals(expectedTextY, flexTextOffset.y());
     }
 
     @Test
@@ -1373,10 +1376,9 @@ class LayoutPositionTest {
         button.appendChild(new TextNode(document, "INSPECT"));
         document.body.appendChild(button);
 
-        Layout.DirectTextLayout textLayout = Flex.computeDirectTextLayouts(button).get(0);
-        Position paint = readFlexDirectTextPaintPosition(button, textLayout);
-        assertEquals(37, textLayout.position().x, 0.01);
-        assertEquals(Position.of(button).x + 37, paint.x, 0.01);
+        var fragment = TextFlowGeometry.of(button).lines().get(0).fragments().get(0);
+        assertEquals(22, fragment.x(), 0.01);
+        assertEquals(Position.of(button).x + 37, Rect.of(button).getContentPosition().x + fragment.x(), 0.01);
     }
 
     @Test
@@ -1408,9 +1410,9 @@ class LayoutPositionTest {
         double textWidth = Text.measureLine(Text.of(firstTab), "ATTRS");
         double expectedGroupLeft = (140 - 12 - 6 - textWidth) / 2.0;
         assertEquals(expectedGroupLeft, Position.getOffset(firstIcon).x, 0.01);
-        Layout.DirectTextLayout textLayout = Flex.computeDirectTextLayouts(firstTab).get(0);
-        assertEquals(expectedGroupLeft + 12 + 6, textLayout.position().x, 0.01);
-        assertTrue(textLayout.position().x + textWidth <= 140);
+        var textLayout = TextFlowGeometry.of(firstTab).lines().get(0);
+        assertEquals(expectedGroupLeft + 12 + 6, textLayout.x(), 0.01);
+        assertTrue(textLayout.x() + textWidth <= 140);
     }
 
     @Test
@@ -1959,27 +1961,6 @@ class LayoutPositionTest {
         parent.appendChild(absoluteChild);
 
         assertEquals(10, Layout.computeContentSize(parent).height());
-    }
-
-    private static Position readFlexTextOffset(Element element) {
-        try {
-            Method method = Element.class.getDeclaredMethod("getFlexTextOffset");
-            method.setAccessible(true);
-            return (Position) method.invoke(element);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
-    }
-
-    private static Position readFlexDirectTextPaintPosition(Element element, Layout.DirectTextLayout layout) {
-        try {
-            Method method = Element.class.getDeclaredMethod(
-                    "getDirectLayoutTextPaintPosition", Layout.DirectTextLayout.class);
-            method.setAccessible(true);
-            return (Position) method.invoke(element, layout);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
     }
 
     private static void setViewport(Document document, int width, int height) throws Exception {

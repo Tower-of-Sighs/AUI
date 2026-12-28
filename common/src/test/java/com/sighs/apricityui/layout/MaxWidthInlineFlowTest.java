@@ -24,15 +24,16 @@ class MaxWidthInlineFlowTest {
     }
 
     private void assertRunsFit(Element p, double width) {
-        var runs = NormalFlow.computeTextRuns(p);
-        assertFalse(runs.isEmpty());
-        for (var run : runs) {
-            for (int line = 0; line < run.lines().size(); line++) {
-                double right = (line == 0 ? run.x() : 0) + Text.measureLine(run.text(), run.lines().get(line));
-                assertTrue(right <= width + 0.01, "Text run exceeded its used content width: " + right);
+        var lines = TextFlowGeometry.of(p).lines();
+        assertTrue(lines.size() > 1);
+        for (var line : lines) {
+            for (var fragment : line.fragments()) {
+                if (fragment.atomic()) continue;
+                double right = fragment.x() + Text.measureLine(fragment.text(), fragment.content());
+                assertEquals(fragment.width(), right - fragment.x(), 0.01);
+                assertTrue(right <= width + 0.01, "Text exceeded its used content width: " + right);
             }
         }
-        assertTrue(runs.stream().anyMatch(run -> run.y() > 0 || run.lineCount() > 1));
     }
 
     @Test

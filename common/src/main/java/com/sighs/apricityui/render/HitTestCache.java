@@ -1,8 +1,7 @@
 package com.sighs.apricityui.render;
 
+import com.sighs.apricityui.behavior.ScrollModel;
 import com.sighs.apricityui.layout.Position;
-import com.sighs.apricityui.layout.ScrollLayout;
-import com.sighs.apricityui.layout.Size;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -11,7 +10,6 @@ import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import com.sighs.apricityui.init.Document;
@@ -46,18 +44,21 @@ public final class HitTestCache {
         return CommittedGeometry.transformedBounds(element, bounds.x(), bounds.y(), bounds.width(), bounds.height());
     }
 
-    private static Bounds resolveCommittedBounds(Element element, Map<Element, Bounds> boundsCache) {
-        if (element == null) return Bounds.EMPTY;
-        Bounds cached = boundsCache.get(element);
-        if (cached != null) return cached;
-        var box = CommittedGeometry.hitBox(element);
-        if (box == null) return Bounds.EMPTY;
-        Bounds bounds = new Bounds(box.x(), box.y(), box.width(), box.height());
-        boundsCache.put(element, bounds);
-        return bounds;
+    private static void appendElementEntries(Element element, ClipContext clipContext,
+                                             List<Entry> output, int paintIndex) {
+        Bounds clip = resolveCommittedClipBounds(clipContext);
+        if (clip != null && clip.isEmpty()) return;
+        // One entry per painted line keeps the empty corners of a wrapped inline transparent to clicks.
+        for (Rect rect : CommittedGeometry.hitRects(element)) {
+            var box = CommittedGeometry.hitBox(rect);
+            if (box == null) continue;
+            Bounds bounds = new Bounds(box.x(), box.y(), box.width(), box.height());
+            if (bounds.isValid())
+                output.add(new Entry(element, bounds, clip, resolveVisualBounds(element, bounds), paintIndex));
+        }
     }
 
-    private static Bounds resolveCommittedClipBounds(ClipContext clipContext, Map<Element, Bounds> boundsCache) {
+    private static Bounds resolveCommittedClipBounds(ClipContext clipContext) {
         if (clipContext.isEmpty()) return null;
         if (clipContext.computedVersion == clipContext.version) return clipContext.result;
         Bounds effective = null;
@@ -80,36 +81,17 @@ public final class HitTestCache {
 
     private static void appendScrollbarEntries(Element element,
                                                ClipContext clipContext,
-                                               Map<Element, Bounds> boundsCache,
                                                List<Entry> output,
                                                int paintIndex) {
         if (element == null || output == null || !element.isPointerEnabled || !element.isVisible) return;
         Rect rect = CommittedGeometry.committedRect(element);
-        if (rect == null) return;
-        Position position = rect.getBodyRectPosition();
-        Size size = rect.getBodyRectSize();
-        var metrics = ScrollLayout.metrics(element);
-        double vertical = metrics.verticalGutter();
-        double horizontal = metrics.horizontalGutter();
-        Bounds clip = resolveCommittedClipBounds(clipContext, boundsCache);
+        if (rect == null || rect.isLineClamped()) return;
+        Bounds clip = resolveCommittedClipBounds(clipContext);
         if (clip != null && clip.isEmpty()) return;
-        if (metrics.vertical() && vertical > 0) {
-            Bounds bounds = new Bounds(
-                    position.x + size.width() - vertical,
-                    position.y,
-                    vertical,
-                    Math.max(0, size.height() - horizontal)
-            );
-            if (bounds.isValid())
-                output.add(new Entry(element, bounds, clip, resolveVisualBounds(element, bounds), paintIndex));
-        }
-        if (metrics.horizontal() && horizontal > 0) {
-            Bounds bounds = new Bounds(
-                    position.x,
-                    position.y + size.height() - horizontal,
-                    Math.max(0, size.width() - vertical),
-                    horizontal
-            );
+        for (int axis = 0; axis < 2; axis++) {
+            var bar = ScrollModel.scrollbarBounds(element, rect, axis == 0);
+            if (bar == null) continue;
+            Bounds bounds = new Bounds(bar.x(), bar.y(), bar.width(), bar.height());
             if (bounds.isValid())
                 output.add(new Entry(element, bounds, clip, resolveVisualBounds(element, bounds), paintIndex));
         }
@@ -159,12 +141,11 @@ public final class HitTestCache {
         if (owner == null || owner.body == null || paintOrder == null || paintOrder.isEmpty()) return;
 
         ClipContext clipContext = new ClipContext();
-        Map<Element, Bounds> boundsCache = new IdentityHashMap<>();
         Set<Element> seenElements = Collections.newSetFromMap(new IdentityHashMap<>());
         for (int i = paintOrder.size() - 1; i >= 0; i--) {
             RenderNode node = paintOrder.get(i);
             if (node instanceof RenderNode.ScrollbarNode scrollbarNode) {
-                appendScrollbarEntries(scrollbarNode.target(), clipContext, boundsCache, entries, i);
+                appendScrollbarEntries(scrollbarNode.target(), clipContext, entries, i);
                 continue;
             }
             if (node instanceof RenderNode.MaskPopNode popNode) {
@@ -189,11 +170,7 @@ public final class HitTestCache {
             if (!seenElements.add(element)) continue;
             if (!element.isVisible || !element.isPointerEnabled) continue;
 
-            Bounds bounds = resolveCommittedBounds(element, boundsCache);
-            if (!bounds.isValid()) continue;
-            Bounds clip = resolveCommittedClipBounds(clipContext, boundsCache);
-            if (clip != null && clip.isEmpty()) continue;
-            entries.add(new Entry(element, bounds, clip, resolveVisualBounds(element, bounds), i));
+            appendElementEntries(element, clipContext, entries, i);
         }
     }
 
@@ -212,7 +189,6 @@ public final class HitTestCache {
         removeEntriesForRoots(roots);
 
         ClipContext clipContext = new ClipContext();
-        Map<Element, Bounds> boundsCache = new IdentityHashMap<>();
         Set<Element> seenElements = Collections.newSetFromMap(new IdentityHashMap<>());
         ArrayList<Entry> rebuilt = new ArrayList<>();
         for (int i = paintOrder.size() - 1; i >= 0; i--) {
@@ -220,7 +196,7 @@ public final class HitTestCache {
             if (node instanceof RenderNode.ScrollbarNode scrollbarNode) {
                 Element target = scrollbarNode.target();
                 if (isInAnyRoot(target, roots)) {
-                    appendScrollbarEntries(target, clipContext, boundsCache, rebuilt, i);
+                    appendScrollbarEntries(target, clipContext, rebuilt, i);
                 }
                 continue;
             }
@@ -247,11 +223,7 @@ public final class HitTestCache {
             if (!seenElements.add(element)) continue;
             if (!element.isVisible || !element.isPointerEnabled) continue;
 
-            Bounds bounds = resolveCommittedBounds(element, boundsCache);
-            if (!bounds.isValid()) continue;
-            Bounds clip = resolveCommittedClipBounds(clipContext, boundsCache);
-            if (clip != null && clip.isEmpty()) continue;
-            rebuilt.add(new Entry(element, bounds, clip, resolveVisualBounds(element, bounds), i));
+            appendElementEntries(element, clipContext, rebuilt, i);
         }
         if (rebuilt.isEmpty()) return;
         if (!isFrontToBack(entries)) {

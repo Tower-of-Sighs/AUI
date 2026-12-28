@@ -1,5 +1,6 @@
 package com.sighs.apricityui.webapi;
 
+import com.sighs.apricityui.behavior.SelectionUnits;
 import com.sighs.apricityui.dom.DocumentExpander;
 import com.sighs.apricityui.element.Input;
 import com.sighs.apricityui.init.Document;
@@ -177,12 +178,12 @@ class ElementSetInnerHtmlBatchTest {
         Element oldTarget = document.getElementById("target");
         document.flushPendingStyleUpdates();
         assertEquals("red", oldTarget.getComputedStyle().color);
-        assertEquals("alpha", document.getCachedFlattened(host));
+        assertEquals("alpha", SelectionUnits.flattenedSelectableText(host));
 
         host.setInnerHTML("<style>#target { color: blue; }</style><span id='target'>beta</span>");
         document.flushPendingStyleUpdates();
         assertEquals("blue", document.getElementById("target").getComputedStyle().color);
-        assertEquals("beta", document.getCachedFlattened(host));
+        assertEquals("beta", SelectionUnits.flattenedSelectableText(host));
         assertFalse(oldTarget.isConnected());
         host.setInnerHTML("<span id='target'>plain</span>");
         document.flushPendingStyleUpdates();

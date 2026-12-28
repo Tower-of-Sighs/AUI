@@ -13,10 +13,8 @@ import com.sighs.apricityui.layout.ScrollLayout;
 import com.sighs.apricityui.style.ScrollbarStyle;
 import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.layout.Position;
-import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.render.Drawer;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.parser.CSS;
 import com.sighs.apricityui.parser.Selector.PseudoElement;
 
 public final class ScrollModel {
@@ -39,8 +37,6 @@ public final class ScrollModel {
     private DragAxis dragAxis = DragAxis.NONE;
     private double dragPointerOffset;
     private boolean scrollbarPointerActive;
-    private double lastRenderStepDeltaLeft;
-    private double lastRenderStepDeltaTop;
     /**
      * 上一帧指针是否停在滑块上，用于驱动 ::-webkit-scrollbar-thumb:hover 重绘。
      */
@@ -51,9 +47,7 @@ public final class ScrollModel {
     }
 
     private static boolean contains(AxisGeometry geometry, double x, double y) {
-        return geometry != null
-                && x >= geometry.hitX && x <= geometry.hitX + geometry.hitWidth
-                && y >= geometry.hitY && y <= geometry.hitY + geometry.hitHeight;
+        return geometry != null && geometry.bounds.contains(x, y);
     }
 
     private static boolean isPointerOnThumb(AxisGeometry geometry, Position point) {
@@ -100,8 +94,7 @@ public final class ScrollModel {
 
     private boolean allowsUserScroll(boolean horizontal) {
         var overflow = ScrollbarStyle.overflow(owner, horizontal);
-        return overflow == Interaction.Overflow.AUTO || overflow == Interaction.Overflow.SCROLL
-                || (overflow == Interaction.Overflow.VISIBLE && ScrollbarStyle.isViewport(owner));
+        return overflow == Interaction.Overflow.SCROLL || ScrollbarStyle.auto(owner, overflow);
     }
 
     public boolean hasVerticalScrollRange() {
@@ -115,8 +108,6 @@ public final class ScrollModel {
     public boolean stepRender() {
         if (!needsRenderStep()) {
             lastRenderStepNs = 0L;
-            lastRenderStepDeltaLeft = 0;
-            lastRenderStepDeltaTop = 0;
             return false;
         }
 
@@ -125,24 +116,8 @@ public final class ScrollModel {
         double frameScale = consumeFrameScale();
         stepHorizontalScroll(frameScale);
         stepVerticalScroll(frameScale);
-        lastRenderStepDeltaLeft = owner.scrollLeft - previousLeft;
-        lastRenderStepDeltaTop = owner.scrollTop - previousTop;
         return Double.compare(previousLeft, owner.scrollLeft) != 0
                 || Double.compare(previousTop, owner.scrollTop) != 0;
-    }
-
-    /**
-     * 最近一次 {@link #stepRender()} 产生的 scrollLeft 位移；供滚动平移快速路径使用。
-     */
-    public double getLastRenderStepDeltaLeft() {
-        return lastRenderStepDeltaLeft;
-    }
-
-    /**
-     * 最近一次 {@link #stepRender()} 产生的 scrollTop 位移；供滚动平移快速路径使用。
-     */
-    public double getLastRenderStepDeltaTop() {
-        return lastRenderStepDeltaTop;
     }
 
     public boolean needsRenderStep() {
@@ -216,13 +191,11 @@ public final class ScrollModel {
 
     public void drawScrollbar(PoseStack poseStack, Rect rectRenderer) {
         var metrics = ScrollLayout.metrics(owner);
-        if (metrics.verticalGutter() <= 0 && metrics.horizontalGutter() <= 0) return;
+        if (!metrics.vertical() && !metrics.horizontal()) return;
 
         trackThumbHoverRepaint();
-        Position bodyPos = rectRenderer.getBodyRectPosition();
-        Size bodySize = rectRenderer.getBodyRectSize();
-        if (metrics.vertical() && metrics.verticalGutter() > 0) drawVerticalScrollbar(poseStack, bodyPos, bodySize);
-        if (metrics.horizontal() && metrics.horizontalGutter() > 0) drawHorizontalScrollbar(poseStack, bodyPos, bodySize);
+        if (metrics.vertical()) drawAxis(poseStack, axisGeometry(true, rectRenderer));
+        if (metrics.horizontal()) drawAxis(poseStack, axisGeometry(false, rectRenderer));
     }
 
     // ------------------------------------------------------------------
@@ -301,8 +274,8 @@ public final class ScrollModel {
     }
 
     public static double scrollLimit(Element element, boolean horizontal) {
-        Size port = ScrollLayout.metrics(element).port();
-        return Math.max(0, horizontal ? element.scrollWidth - port.width() : element.scrollHeight - port.height());
+        var metrics = ScrollLayout.metrics(element);
+        return horizontal ? metrics.maxScrollLeft() : metrics.maxScrollTop();
     }
 
     private double getHorizontalScrollLimit() {
@@ -317,8 +290,7 @@ public final class ScrollModel {
 
     private double getScrollportHeight() { return ScrollLayout.metrics(owner).port().height(); }
 
-    private void drawVerticalScrollbar(PoseStack poseStack, Position bodyPos, Size bodySize) {
-        AxisGeometry geometry = axisGeometry(true, bodyPos, bodySize);
+    private void drawAxis(PoseStack poseStack, AxisGeometry geometry) {
         if (geometry == null) return;
         drawScrollbarTrackAndThumb(poseStack,
                 (float) geometry.trackX, (float) geometry.trackY,
@@ -327,59 +299,56 @@ public final class ScrollModel {
                 (float) geometry.thumbWidth, (float) geometry.thumbHeight);
     }
 
-    private void drawHorizontalScrollbar(PoseStack poseStack, Position bodyPos, Size bodySize) {
-        AxisGeometry geometry = axisGeometry(false, bodyPos, bodySize);
-        if (geometry == null) return;
-        drawScrollbarTrackAndThumb(poseStack,
-                (float) geometry.trackX, (float) geometry.trackY,
-                (float) geometry.trackWidth, (float) geometry.trackHeight,
-                (float) geometry.thumbX, (float) geometry.thumbY,
-                (float) geometry.thumbWidth, (float) geometry.thumbHeight);
-    }
-
-    private AxisGeometry axisGeometry(boolean vertical, Rect rect) {
+    /** Shared by hit testing, dragging and painting. The mirrored gutter contains no track. */
+    public static CommittedGeometry.Bounds scrollbarBounds(Element owner, Rect rect, boolean vertical) {
         var metrics = ScrollLayout.metrics(owner);
         if (rect == null || (vertical ? !metrics.vertical() || metrics.verticalGutter() <= 0
                 : !metrics.horizontal() || metrics.horizontalGutter() <= 0)) return null;
-        return axisGeometry(vertical, rect.getBodyRectPosition(), rect.getBodyRectSize());
+        var gutter = metrics.gutter();
+        var origin = ScrollbarStyle.isViewport(owner) ? Position.ZERO : rect.getBodyRectPosition();
+        double x = origin.x + gutter.left();
+        double y = origin.y + gutter.top();
+        var port = metrics.port();
+        if (vertical) {
+            double left = metrics.verticalOnLeft() ? origin.x : x + port.width();
+            return new CommittedGeometry.Bounds(left, y, metrics.verticalGutter(), port.height());
+        }
+        double top = metrics.horizontalOnTop() ? origin.y : y + port.height();
+        return new CommittedGeometry.Bounds(x, top, port.width(), metrics.horizontalGutter());
     }
 
-    /**
-     * 按轴参数化的轨道/滑块几何：vertical=true 对应原 verticalGeometry，否则 horizontalGeometry。
-     */
-    private AxisGeometry axisGeometry(boolean vertical, Position bodyPos, Size bodySize) {
-        double scrollport = vertical ? getScrollportHeight() : getScrollportWidth();
-        double trackSize = ScrollbarStyle.trackSize(owner);
-        double trackInset = ScrollbarStyle.inset(trackSize);
-        double crossGutter = vertical ? ScrollLayout.gutter(owner, true) : ScrollLayout.gutter(owner, false);
-        double trackExtent = Math.max(0, (vertical ? bodySize.height() : bodySize.width()) - crossGutter - trackInset * 2);
+    private AxisGeometry axisGeometry(boolean vertical, Rect rect) {
+        var bounds = scrollbarBounds(owner, rect, vertical);
+        if (bounds == null) return null;
+        var metrics = ScrollLayout.metrics(owner);
+        double scrollport = vertical ? bounds.height() : bounds.width();
+        double occupied = vertical ? bounds.width() : bounds.height();
+        double trackSize = ScrollbarStyle.trackSize(occupied);
+        double trackInset = (occupied - trackSize) / 2;
+        double trackExtent = scrollport - trackInset * 2;
         if (trackExtent <= 0) return null;
-        double scrollExtent = vertical ? owner.scrollHeight : owner.scrollWidth;
+        double scrollExtent = vertical ? metrics.content().height() : metrics.content().width();
         double thumbExtent = scrollExtent <= scrollport + SCROLLBAR_EPSILON
                 ? trackExtent
                 : Math.max(scrollbarMinThumbLength(),
                 trackExtent * (scrollport / Math.max(scrollport, scrollExtent)));
         thumbExtent = Math.min(trackExtent, thumbExtent);
         double maxTravel = Math.max(0, trackExtent - thumbExtent);
-        double scrollLimit = Math.max(0, scrollExtent - scrollport);
+        double scrollLimit = vertical ? metrics.maxScrollTop() : metrics.maxScrollLeft();
         double scrollPos = vertical ? getScrollTop() : getScrollLeft();
         double thumbOffset = scrollLimit <= 0 ? 0
                 : Math.max(0, Math.min(scrollPos, scrollLimit)) / scrollLimit * maxTravel;
 
-        double trackX = vertical ? bodyPos.x + bodySize.width() - trackSize - trackInset : bodyPos.x + trackInset;
-        double trackY = vertical ? bodyPos.y + trackInset : bodyPos.y + bodySize.height() - trackSize - trackInset;
+        double trackX = bounds.x() + trackInset;
+        double trackY = bounds.y() + trackInset;
         double trackWidth = vertical ? trackSize : trackExtent;
         double trackHeight = vertical ? trackExtent : trackSize;
         double thumbX = vertical ? trackX : trackX + thumbOffset;
         double thumbY = vertical ? trackY + thumbOffset : trackY;
         double thumbWidth = vertical ? trackSize : thumbExtent;
         double thumbHeight = vertical ? thumbExtent : trackSize;
-        double hitX = vertical ? bodyPos.x + bodySize.width() - ScrollLayout.gutter(owner, !vertical) : bodyPos.x;
-        double hitY = vertical ? bodyPos.y : bodyPos.y + bodySize.height() - ScrollLayout.gutter(owner, !vertical);
-        double hitWidth = vertical ? ScrollLayout.gutter(owner, !vertical) : Math.max(0, bodySize.width() - ScrollLayout.gutter(owner, false));
-        double hitHeight = vertical ? Math.max(0, bodySize.height() - ScrollLayout.gutter(owner, true)) : ScrollLayout.gutter(owner, !vertical);
         return new AxisGeometry(vertical, trackX, trackY, trackWidth, trackHeight,
-                thumbX, thumbY, thumbWidth, thumbHeight, hitX, hitY, hitWidth, hitHeight);
+                thumbX, thumbY, thumbWidth, thumbHeight, bounds);
     }
 
     private void setScrollImmediate(boolean vertical, double value) {
@@ -397,10 +366,9 @@ public final class ScrollModel {
             owner.targetScrollLeft = clamped;
         }
         lastRenderStepNs = 0L;
-        if (owner.document != null) {
-            owner.document.commitImmediateScroll(owner, owner.scrollLeft - previousLeft, owner.scrollTop - previousTop);
-        } else if (owner.scrollLeft != previousLeft || owner.scrollTop != previousTop) {
-            owner.getLayout().invalidateScrollVersion();
+        if (owner.scrollLeft != previousLeft || owner.scrollTop != previousTop) {
+            if (owner.document != null) owner.document.commitImmediateScroll(owner);
+            else owner.getLayout().invalidateScrollVersion();
         }
         owner.dispatchScrollEventIfChanged(beforeLeft, beforeTop);
     }
@@ -521,7 +489,7 @@ public final class ScrollModel {
     private record AxisGeometry(boolean vertical,
                                 double trackX, double trackY, double trackWidth, double trackHeight,
                                 double thumbX, double thumbY, double thumbWidth, double thumbHeight,
-                                double hitX, double hitY, double hitWidth, double hitHeight) {
+                                CommittedGeometry.Bounds bounds) {
         public double trackStart() {
             return vertical ? trackY : trackX;
         }

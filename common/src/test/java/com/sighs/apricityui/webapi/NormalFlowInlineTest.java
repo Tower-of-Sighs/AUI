@@ -7,6 +7,7 @@ import com.sighs.apricityui.layout.Layout;
 import com.sighs.apricityui.layout.NormalFlow;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.parser.CSS;
 import com.sighs.apricityui.parser.HTML;
 import com.sighs.apricityui.style.Text;
@@ -18,9 +19,62 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class NormalFlowInlineTest {
+    @Test
+    void rtlCenteredFlexItemsMatchTheInlineBlockReference() {
+        Document document = TestDocumentFactory.createDocument();
+        for (String layout : List.of("display:flex;justify-content:center", "display:block;text-align:center")) {
+            Element row = HTML.createElement(document, "<div style='width:200px;direction:rtl;" + layout + "'>"
+                    + "<span style='display:inline-block;width:10px;height:20px'></span>"
+                    + "<span style='display:inline-block;width:50px;height:20px'></span></div>");
+            document.body.appendChild(row);
+            assertEquals(120, Position.getOffset(row.children.get(0)).x, .001, layout);
+            assertEquals(70, Position.getOffset(row.children.get(1)).x, .001, layout);
+        }
+    }
+
+    @Test
+    void paintOnlyChangesKeepTheSameLinesBaselinesAndSuffix() {
+        var plain = paragraphGeometry("");
+        for (String paint : List.of("background-color: red", "opacity: .6", "box-shadow: 1px 2px 3px black",
+                "background-image: linear-gradient(red, blue)", "filter: blur(1px)", "z-index: 2")) {
+            assertEquals(plain, paragraphGeometry(paint), paint);
+        }
+    }
+
+    private static List<Object> paragraphGeometry(String paint) {
+        Document document = TestDocumentFactory.createDocument();
+        Element parent = HTML.createElement(document, "<div style='width:72px;font-size:12px;line-height:16px'>"
+                + "aa <span style='display:inline;" + paint + "'>abc def ghi jkl</span>"
+                + "<span style='display:inline'>z</span></div>");
+        document.body.appendChild(parent);
+        var offset = Position.getOffset(parent.children.get(1));
+        var lines = TextFlowGeometry.of(parent).lines();
+        assertTrue(lines.size() > 1);
+        return List.of(offset.x, offset.y, lines.stream().map(line -> List.of(
+                line.x(), line.y(), line.width(), line.height(), line.baseline(),
+                line.fragments().stream().map(f -> List.of(f.content(), f.x(), f.y(), f.width(), f.height(),
+                        f.baseline(), f.start(), f.end(), f.atomic())).toList())).toList());
+    }
+
+    @Test
+    void selectionUsesTheRunOffsetsAcrossRepeatedTextAndAnEmptyLine() {
+        Document document = TestDocumentFactory.createDocument();
+        Element parent = new Element(document, "div");
+        document.body.appendChild(parent);
+        Element span = new Element(document, "span");
+        span.setAttribute("style", "display: inline; white-space: pre-wrap;");
+        span.appendChild(new TextNode(document, "ab\n\nab"));
+        parent.appendChild(span);
+        var fragments = textFragments(parent);
+        assertEquals(List.of("ab", "", "ab"), fragments.stream().map(TextFlowGeometry.Fragment::content).toList());
+        assertEquals(List.of(0, 3, 4), fragments.stream().map(TextFlowGeometry.Fragment::start).toList());
+        assertEquals(List.of(3, 4, 6), fragments.stream().map(TextFlowGeometry.Fragment::end).toList());
+    }
+
     @Test
     void inlineElementTextWrapsAcrossLinesInsideNormalFlow() {
         Document document = TestDocumentFactory.createDocument();
@@ -111,7 +165,7 @@ class NormalFlowInlineTest {
         underline.appendChild(strong);
         paragraph.appendChild(underline);
 
-        List<NormalFlow.TextRunLayout> runs = NormalFlow.computeTextRuns(paragraph);
+        List<TextFlowGeometry.Fragment> runs = textFragments(paragraph);
         assertEquals(1, runs.size());
         assertEquals("Ctrl/B", runs.get(0).text().content);
         assertEquals(strong, runs.get(0).owner());
@@ -142,19 +196,21 @@ class NormalFlowInlineTest {
         parent.appendChild(outer);
 
         boolean sawOuter = false;
-        for (NormalFlow.TextRunLayout run : NormalFlow.computeTextRuns(parent)) {
+        for (TextFlowGeometry.Fragment run : textFragments(parent)) {
             if (run.owner() == outer) {
                 sawOuter = true;
                 assertEquals(Text.getFontColor(outer), run.text().color.getValue());
             }
         }
 
-        assertTrue(sawOuter);
-        List<NormalFlow.TextRunLayout> innerRuns = NormalFlow.computeTextRuns(inner);
+        assertTrue(sawOuter, () -> TextFlowGeometry.of(parent).lines().toString());
+        List<TextFlowGeometry.Fragment> innerRuns = textFragments(inner);
         assertFalse(innerRuns.isEmpty());
-        assertTrue(innerRuns.stream().allMatch(run -> run.owner() == inner));
-        assertTrue(innerRuns.stream().allMatch(run -> run.text().color.getValue() == Text.getFontColor(inner)));
-        assertTrue(innerRuns.stream().anyMatch(run -> run.lineCount() > 1));
+        for (var run : innerRuns) {
+            assertSame(inner, run.owner());
+            assertEquals(Text.getFontColor(inner), run.text().color.getValue());
+        }
+        assertTrue(TextFlowGeometry.of(inner).lines().size() > 1, innerRuns::toString);
         assertFalse(NormalFlow.isInlineTextPaintedByAncestor(inner));
     }
 
@@ -188,16 +244,21 @@ class NormalFlowInlineTest {
         assertFalse(NormalFlow.isInlineTextPaintedByAncestor(tail));
         assertTrue(Position.getOffset(tail).y > 0);
         assertTrue(Size.of(tail).width() < 72);
-        for (NormalFlow.TextRunLayout run : NormalFlow.computeTextRuns(parent)) {
-            if (run.owner() == prefix || run.owner() == tail) {
-                assertTrue(Text.measureLine(run.text(), run.lines().get(0)) < 72);
-                assertTrue(run.maxWidth() < 72);
-            }
+        for (Element label : List.of(prefix, tail)) {
+            // These were previously atomic and the loop saw neither label. An unbreakable
+            // word may exceed 72px, but decorating it must not change its measured width.
+            var runs = textFragments(parent).stream().filter(run -> run.owner() == label).toList();
+            assertEquals(1, runs.size());
+            var run = runs.get(0);
+            assertEquals(label.innerText, run.content());
+            assertEquals(Text.measureLine(run.text(), run.content()), run.width(), .001);
+            assertEquals(run.width(), Size.of(label).width(), .001);
+            assertSame(run.advances(), textFragments(label).get(0).advances());
         }
     }
 
     @Test
-    void inlineElementWithAtomicInlineChildStaysAtomic() {
+    void inlineWrapperSharesTheParentLineWhileItsInlineBlockStaysAtomic() {
         Document document = TestDocumentFactory.createDocument();
         document.body.setAttribute("style", "width: 300px; height: 200px;");
 
@@ -216,6 +277,17 @@ class NormalFlowInlineTest {
         tail.setAttribute("style", "display: inline-block; vertical-align: top; width: 4px; height: 10px;");
         parent.appendChild(tail);
 
+        var lines = TextFlowGeometry.of(parent).lines();
+        assertEquals(2, lines.size());
+        assertTrue(NormalFlow.isFragmentedInline(outer));
+        var child = lines.get(0).fragments().get(0);
+        assertTrue(child.atomic());
+        assertSame(atomicChild, child.owner());
+        assertEquals(40, child.width(), .001);
+        var object = lines.get(1).fragments().get(0);
+        assertTrue(object.atomic());
+        assertEquals(tail, object.owner());
+        assertEquals(Position.getOffset(tail).y, object.y(), .001);
         assertEquals(0, Position.getOffset(outer).x);
         assertTrue(Position.getOffset(tail).y > 10,
                 "the atomic inline child must force the following item onto a later line");
@@ -236,10 +308,10 @@ class NormalFlowInlineTest {
         parent.appendChild(label);
 
         assertFalse(NormalFlow.isInlineTextPaintedByAncestor(label));
-        assertEquals(0, NormalFlow.computeTextRuns(parent).stream()
+        assertEquals(0, textFragments(parent).stream()
                 .filter(run -> run.owner() == label)
                 .count());
-        assertEquals(1, NormalFlow.computeTextRuns(label).stream()
+        assertEquals(1, textFragments(label).stream()
                 .filter(run -> run.owner() == label)
                 .count());
         assertTrue(Size.box(label).width() > 0);
@@ -267,9 +339,7 @@ class NormalFlowInlineTest {
         assertEquals(0, Position.getOffset(tag).y);
         assertEquals(0, Position.getOffset(name).y);
         assertEquals(0, Position.getOffset(value).y);
-        assertEquals(1, NormalFlow.computeTextRuns(content).stream()
-                .mapToInt(NormalFlow.TextRunLayout::lineCount)
-                .max().orElse(0));
+        assertEquals(1, TextFlowGeometry.of(content).lines().size());
     }
 
     @Test
@@ -325,7 +395,7 @@ class NormalFlowInlineTest {
                 "whitespace between inline-level boxes must collapse to a rendered space");
 
         // 中间的空白产生一个空格 run；容器尾部的换行被边界规则移除，不产生 run。
-        List<NormalFlow.TextRunLayout> runs = NormalFlow.computeTextRuns(gapped);
+        List<TextFlowGeometry.Fragment> runs = textFragments(gapped);
         assertEquals(1, runs.size());
         assertEquals(" ", runs.get(0).text().content);
     }
@@ -344,7 +414,7 @@ class NormalFlowInlineTest {
         parent.appendChild(first);
         parent.appendChild(new TextNode(document, "\n  "));
         assertEquals(0, Position.getOffset(first).x);
-        assertTrue(NormalFlow.computeTextRuns(parent).isEmpty());
+        assertTrue(textFragments(parent).isEmpty());
 
         // 块级兄弟之间的空白不会挤出新行。
         Element blocks = new Element(document, "div");
@@ -380,7 +450,7 @@ class NormalFlowInlineTest {
         document.body.appendChild(parent);
         parent.appendChild(new TextNode(document, "\n   hello"));
 
-        List<NormalFlow.TextRunLayout> runs = NormalFlow.computeTextRuns(parent);
+        List<TextFlowGeometry.Fragment> runs = textFragments(parent);
         assertEquals(1, runs.size());
         assertEquals("hello", runs.get(0).text().content);
         assertEquals(0, runs.get(0).x());
@@ -407,6 +477,13 @@ class NormalFlowInlineTest {
         Element second = footer.children.get(1);
         assertTrue(Position.getOffset(second).x > 10,
                 "whitespace between inline-blocks must collapse to a rendered space");
+    }
+
+    private static List<TextFlowGeometry.Fragment> textFragments(Element element) {
+        return TextFlowGeometry.of(element).lines().stream()
+                .flatMap(line -> line.fragments().stream())
+                .filter(fragment -> !fragment.atomic())
+                .toList();
     }
 
     private static Element inlineBlock(Document document) {

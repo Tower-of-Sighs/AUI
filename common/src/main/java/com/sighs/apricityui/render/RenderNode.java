@@ -1,5 +1,6 @@
 package com.sighs.apricityui.render;
 
+import com.sighs.apricityui.layout.ScrollLayout;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.element.Model;
@@ -63,6 +64,7 @@ public interface RenderNode {
     }
 
     static boolean isFullyCulled(Rect rect, AABB clip, AABB scissor) {
+        if (rect.isLineClamped()) return true;
         AABB transformed = rect.getTransformedBounds();
         if (transformed == null) {
             // 没有 transform：两个坐标系一致，退化成"布局矩形 vs 逻辑裁剪框"。
@@ -121,19 +123,15 @@ public interface RenderNode {
     static AABB overflowClipBox(Rect rect, Element element) {
         if (element == null) return null;
         if (clipsAtViewport(rect, element)) {
-            // Same scrollport ScrollModel#getScrollportWidth/Height uses for the
-            // viewport scroller: the CSS viewport minus the scrollbar gutters.
             Size viewport = element.document.getViewportSize();
-            return new AABB(0.0f, 0.0f,
-                    (float) Math.max(0.0, viewport.width() - element.getVerticalScrollbarGutter()),
-                    (float) Math.max(0.0, viewport.height() - element.getHorizontalScrollbarGutter()));
+            var gutter = ScrollLayout.metrics(element).gutter();
+            return new AABB((float) gutter.left(), (float) gutter.top(),
+                    (float) Math.max(0.0, viewport.width() - gutter.horizontal()),
+                    (float) Math.max(0.0, viewport.height() - gutter.vertical()));
         }
         if (rect == null) return null;
-        Position position = rect.getBodyRectPosition();
-        Size size = rect.getBodyRectSize();
-        return new AABB((float) position.x, (float) position.y,
-                (float) Math.max(0.0, size.width() - element.getVerticalScrollbarGutter()),
-                (float) Math.max(0.0, size.height() - element.getHorizontalScrollbarGutter()));
+        var client = rect.layout().clientBox();
+        return new AABB((float) client.x(), (float) client.y(), (float) client.width(), (float) client.height());
     }
 
     /**
@@ -618,7 +616,7 @@ public interface RenderNode {
         @Override
         public void render(PoseStack poseStack) {
             if (!WorldWindowRenderContext.shouldRenderContent()) return;
-            if (shouldSkip(target) || !target.mayRenderScrollbar()) return;
+            if (shouldSkip(target) || !target.mayRenderScrollbar() || Rect.of(target).isLineClamped()) return;
 
             Base.applyTransform(poseStack, target);
             AuiServices.render().enableBlend();

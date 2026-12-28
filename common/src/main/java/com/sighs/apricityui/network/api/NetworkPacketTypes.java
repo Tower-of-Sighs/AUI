@@ -5,7 +5,6 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-
 /**
  * Utility for deriving packet types from {@link NetworkPacket} metadata.
  * <p>

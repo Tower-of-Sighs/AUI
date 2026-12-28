@@ -1,5 +1,9 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.render.Rect;
+
+import com.sighs.apricitylayout.api.measure.MeasurementScope;
+
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.render.*;
 
@@ -15,8 +19,6 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
-
-import com.sighs.apricityui.style.Transform;
 
 public final class LayoutCommit {
     // visited 集合池：动画期间 commit 逐帧执行，每帧 new IdentityHashMap 从空表
@@ -36,8 +38,6 @@ public final class LayoutCommit {
      */
     private static final String INITIAL_COMMIT_SLICE_MS_PROPERTY = "apricityui.layout.initialCommitSliceMs";
     private static final double DEFAULT_INITIAL_COMMIT_SLICE_MS = 16.0d;
-    private static final double[] SHIFT_SCRATCH = new double[2];
-    private static final Matrix4f IDENTITY = new Matrix4f();
     private static Set<Element> obtainVisited() {
         Set<Element> set = VISITED_POOL.poll();
         return set != null ? set : Collections.newSetFromMap(new IdentityHashMap<>());
@@ -179,7 +179,8 @@ public final class LayoutCommit {
             return true;
         }
         LayoutLifecycle.InitialCommitSlice slice = lifecycle.getInitialCommitSlice();
-        if (slice != null && (slice.generation != document.getRefreshGeneration()
+        if (slice != null && (slice.invalidated || slice.viewportVersion != document.getViewportVersion()
+                || slice.generation != document.getRefreshGeneration()
                 || slice.paintListRevision != lifecycle.getPaintListRevision())) {
             lifecycle.endInitialCommitSlice();
             slice = null;
@@ -189,17 +190,12 @@ public final class LayoutCommit {
             RenderBatchStats.recordFullLayoutCommit(RenderBatchStats.FullCommitReason.INITIAL);
         }
         slice.advancedThisFrame = true;
-        if (slice.gutterChanged) {
-            slice.gutterChanged = false;
-            slice.cursor = 0;
-            slice.scrollCursor = 0;
-            slice.textCursor = 0;
-        }
+        slice.advancing = true;
         RectFrameCache.begin();
         TransformFrameCache.begin();
         RectFrameCache.disableCommittedFallback();
         TransformFrameCache.disableCommittedFallback();
-        LayoutMeasureCache.begin();
+        MeasurementScope.begin();
         try (var ignored = slice.scrollPass.enter()) {
             while (slice.cursor < slice.targets.size()) {
                 int index = slice.cursor++;
@@ -219,20 +215,14 @@ public final class LayoutCommit {
                         || slice.transformDependencies[i] != target.getLayout().transformDependency(document)
                         || (displayed && !target.getLayout().hasCommittedRect(slice.rectDependencies[i]))) {
                     slice.cursor = 0;
-                    slice.scrollCursor = 0;
                     slice.textCursor = 0;
                     return false;
                 }
             }
             if (slice.paintListRevision != lifecycle.getPaintListRevision()) return false;
-            if (slice.scrollers == null) slice.scrollers = ScrollLayout.candidates(slice.targets, element -> true);
-            while (slice.scrollPrepareCursor < slice.scrollers.size()) {
-                slice.gutterChanged |= ScrollLayout.begin(slice.scrollers.get(slice.scrollPrepareCursor++));
-            }
-            while (slice.scrollCursor < slice.scrollers.size()) {
-                Element target = slice.scrollers.get(slice.scrollCursor++);
-                slice.gutterChanged |= ScrollLayout.measure(target);
-                if (slice.gutterChanged) return false; // resume with a new geometry pass
+            while (!slice.scrollComplete) {
+                slice.scrollComplete = slice.scrollPass.advance();
+                slice.scrollCursor++;
                 if (System.nanoTime() - sliceStartNs >= Math.max(0L, budgetNs)) return false;
             }
 
@@ -244,7 +234,6 @@ public final class LayoutCommit {
                 boolean displayed = Interaction.isDisplayed(target);
                 if (displayed && !target.getLayout().hasCommittedRect(target.getLayout().rectDependency(document))) {
                     slice.cursor = 0;
-                    slice.scrollCursor = 0;
                     slice.textCursor = 0;
                     return false;
                 }
@@ -264,7 +253,8 @@ public final class LayoutCommit {
             lifecycle.endInitialCommitSlice();
             return true;
         } finally {
-            LayoutMeasureCache.end();
+            slice.advancing = false;
+            MeasurementScope.end();
             TransformFrameCache.enableCommittedFallback();
             RectFrameCache.enableCommittedFallback();
             TransformFrameCache.end();
@@ -289,15 +279,16 @@ public final class LayoutCommit {
         TransformFrameCache.begin();
         RectFrameCache.disableCommittedFallback();
         TransformFrameCache.disableCommittedFallback();
-        LayoutMeasureCache.begin();
-        var scrollPass = new ScrollLayout.Pass();
+        MeasurementScope.begin();
+        var scrollPass = ScrollLayout.begin(document, targets);
         try (var ignored = scrollPass.enter()) {
-            if (settleScrollbars(ScrollLayout.candidates(targets, element -> true))) document.markHitTestDirtyAll();
+            while (!scrollPass.advance()) { /* finish the full pass */ }
+            if (scrollPass.guttersChanged()) document.markHitTestDirtyAll();
             for (Element target : targets) commitElement(target);
             prepareTextGeometries(targets);
             scrollPass.publish();
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.enableCommittedFallback();
             RectFrameCache.enableCommittedFallback();
             TransformFrameCache.end();
@@ -335,17 +326,12 @@ public final class LayoutCommit {
         RenderBatchStats.recordSubtreeCommit();
         RectFrameCache.begin();
         TransformFrameCache.begin();
-        LayoutMeasureCache.begin();
-        var scrollPass = new ScrollLayout.Pass();
+        MeasurementScope.begin();
+        List<Element> targets = document.getLayout().getCommitTargets();
+        var scrollPass = ScrollLayout.begin(document, targets);
         try (var ignored = scrollPass.enter()) {
-            List<Element> targets = document.getLayout().getCommitTargets();
-            boolean gutterChanged = settleScrollbars(ScrollLayout.candidates(targets, element -> {
-                if (isInSubtreeOf(element, roots)) return true;
-                for (Element root : roots) {
-                    if (RenderNode.isSameOrDescendant(root, element)) return true;
-                }
-                return false;
-            }));
+            while (!scrollPass.advance()) { /* settle any affected ancestor */ }
+            boolean gutterChanged = scrollPass.guttersChanged();
             if (gutterChanged) document.markHitTestDirtyAll();
             for (Element target : targets) {
                 if (isInSubtreeOf(target, roots) || gutterChanged && target.getLayout().getCommittedRectIfValid() == null) {
@@ -355,22 +341,10 @@ public final class LayoutCommit {
             prepareTextGeometries(targets);
             scrollPass.publish();
         } finally {
-            LayoutMeasureCache.end();
+            MeasurementScope.end();
             TransformFrameCache.end();
             RectFrameCache.end();
         }
-    }
-
-    static boolean settleScrollbars(List<Element> scrollers) {
-        boolean changed = false;
-        for (Element scroller : scrollers) changed |= ScrollLayout.begin(scroller);
-        boolean repeat;
-        do {
-            repeat = false;
-            for (Element scroller : scrollers) repeat |= ScrollLayout.measure(scroller);
-            changed |= repeat;
-        } while (repeat);
-        return changed;
     }
 
     public static void commitTransforms(Document document, Set<Element> roots) {
@@ -387,7 +361,7 @@ public final class LayoutCommit {
                 Element target = RenderNode.getRenderNodeTarget(paintList.get(i));
                 if (target == null || target.document != document || !visited.add(target)) continue;
                 if (!isInSubtreeOf(target, roots)) continue;
-                commitTransformElement(target);
+                commitElement(target);
             }
         } finally {
             TransformFrameCache.end();
@@ -398,22 +372,44 @@ public final class LayoutCommit {
 
     private static void commitElement(Element target) {
         if (!Interaction.isDisplayed(target)) return;
+        commitRect(target, false);
+        commitTransform(target, false);
+    }
 
-        long rectDependency = target.getLayout().rectDependency(target.document);
-        if (!target.getLayout().hasCommittedRect(rectDependency)) {
-            Rect rect = Rect.createAndCache(target);
+    private static void commitRect(Element target, boolean scrolling) {
+        LayoutState state = target.getLayout();
+        long dependency = state.rectDependency(target.document);
+        if (state.hasCommittedRect(dependency)) return;
+
+        Rect rect;
+        if (scrolling && state.hasScrollStableCommittedRect()) {
+            rect = state.getCommittedRect();
+            var input = AuiLayoutBridge.input(target);
+            rect.moveTo(input.bridge.tree.renderOrigin(input.id));
+            RectFrameCache.put(target, rect);
+        } else {
+            rect = Rect.createAndCache(target);
             rect.getVisualBounds();
-            target.getLayout().commitRect(rect, rectDependency);
         }
+        state.commitRect(rect, dependency);
+    }
 
-        long transformDependency = target.getLayout().transformDependency(target.document);
-        if (!target.getLayout().hasCommittedWorldTransform(transformDependency)) {
-            try {
-                Matrix4f matrix = Base.createAndCacheWorldTransform(target);
-                target.getLayout().commitWorldTransform(matrix, transformDependency);
-            } catch (NoClassDefFoundError unavailableRenderRuntime) {
-                if (!isOptionalRenderDependency(unavailableRenderRuntime)) throw unavailableRenderRuntime;
-            }
+    private static void commitTransform(Element target, boolean scrolling) {
+        LayoutState state = target.getLayout();
+        long dependency = state.transformDependency(target.document);
+        if (state.hasCommittedWorldTransform(dependency)) return;
+        // Opposite scales can cancel at rest but acquire distinct origins after scrolling.
+        if (scrolling && state.hasScrollStableCommittedWorldTransform() && !Base.hasVisualTransform(target)) {
+            Matrix4f committed = state.getCommittedWorldTransform();
+            state.commitWorldTransform(committed, dependency);
+            TransformFrameCache.put(target, committed);
+            return;
+        }
+        try {
+            Matrix4f matrix = Base.createAndCacheWorldTransform(target);
+            state.commitWorldTransform(matrix, dependency);
+        } catch (NoClassDefFoundError unavailableRenderRuntime) {
+            if (!isOptionalRenderDependency(unavailableRenderRuntime)) throw unavailableRenderRuntime;
         }
     }
 
@@ -426,143 +422,39 @@ public final class LayoutCommit {
         if (target instanceof AbstractText control) {
             control.measureControlScrollContent();
         } else if (target.getLayout().getCommittedRectIfValid() != null) {
-            target.getLayout().prepareTextFlow();
+            target.getLayout().textFlow();
         }
     }
 
     /**
-     * 滚动帧的几何快速路径：Position.forRender 把每个祖先的 scrollLeft/scrollTop
-     * 以 "-= scroll" 形式烘焙进绘制坐标，所以滚动只会让受影响子树的 committed
-     * rect 整体平移。这里按各容器的本帧位移平移 rect 并重盖依赖戳，替代全量
-     * Rect 重建（Position.forRender + Box.of + Background.of 及配套分配）。
-     *
-     * <p>安全性由 scroll-free 依赖戳保证：只有"除滚动外其它几何输入全部未变"
-     * 的元素才走平移，任何一个 layout/style/transform/viewport 变化都会让
-     * 该元素回退到 {@link #commitElement} 完整重建。滚动的内容尺寸不变，
-     * 因此不触发 an overflow remeasure。
+     * AL resolves each affected box at the current scroll offsets, including sticky descendants.
+     * Publish all origins before computing transforms, which may read any ancestor's rectangle.
      */
-    public static void commitScrollTranslation(Document document, List<Document.ScrollShift> shifts) {
-        if (document == null || !document.isActive() || shifts == null || shifts.isEmpty()) return;
-        List<RenderNode> paintList = document.getPaintList();
-        if (paintList == null || paintList.isEmpty()) return;
+    public static void commitScrollTranslation(Document document, Set<Element> scrolled) {
+        if (document == null || !document.isActive() || scrolled.isEmpty()) return;
+        List<Element> targets = document.getLayout().getCommitTargets();
+        if (targets.isEmpty()) return;
 
-        IdentityHashMap<Element, double[]> deltas = new IdentityHashMap<>();
-        for (Document.ScrollShift shift : shifts) {
-            if (shift.element() == null) continue;
-            double[] existing = deltas.get(shift.element());
-            if (existing == null) {
-                deltas.put(shift.element(), new double[]{shift.dx(), shift.dy()});
-            } else {
-                existing[0] += shift.dx();
-                existing[1] += shift.dy();
-            }
-        }
-        if (deltas.isEmpty()) return;
-
-        Set<Element> visited = obtainVisited();
+        Set<Element> affected = obtainVisited();
         RectFrameCache.begin();
         TransformFrameCache.begin();
         try {
-            // 容器自身也要按祖先位移平移（嵌套滚动时内层容器随外层内容一起移动）；
-            // forRender 跳过自身滚动，所以自身 delta 天然不计入。
-            for (Element container : deltas.keySet()) {
-                if (container.document != document || !visited.add(container)) continue;
-                double[] shift = accumulateShift(container, deltas);
-                if (StickyPosition.affectsGeometry(container)) commitElement(container);
-                else commitScrollTranslatedElement(container, shift[0], shift[1]);
+            for (Element target : targets) {
+                if (!isInSubtreeOf(target, scrolled) || !Interaction.isDisplayed(target)) continue;
+                affected.add(target);
+                commitRect(target, true);
             }
-            for (int i = 0; i < paintList.size(); i++) {
-                Element target = RenderNode.getRenderNodeTarget(paintList.get(i));
-                if (target == null || target.document != document || !visited.add(target)) continue;
-                double[] shift = accumulateShift(target, deltas);
-                if (StickyPosition.affectsGeometry(target)) {
-                    commitElement(target);
-                } else if (shift[0] != 0 || shift[1] != 0) {
-                    commitScrollTranslatedElement(target, shift[0], shift[1]);
+            // The viewport itself can be absent from the paint list.
+            for (Element container : scrolled) {
+                if (container.document == document && Interaction.isDisplayed(container) && affected.add(container)) {
+                    commitRect(container, true);
                 }
             }
+            for (Element target : affected) commitTransform(target, true);
         } finally {
             TransformFrameCache.end();
             RectFrameCache.end();
-            releaseVisited(visited);
-        }
-    }
-
-    /**
-     * 沿 route 累加本帧滚动位移，与 Position.forRender 的滚动烘焙一一对应：
-     * 每个祖先减去其 scroll（forRender: x -= scrollLeft，滚动增大坐标减小），
-     * 遇到 fixed 元素时自身计入、再向上断开。
-     */
-    private static double[] accumulateShift(Element target, IdentityHashMap<Element, double[]> deltas) {
-        double shiftX = 0;
-        double shiftY = 0;
-        for (Element routeElement : target.getRouteArray()) {
-            if (routeElement != target) {
-                double[] delta = deltas.get(routeElement);
-                if (delta != null) {
-                    shiftX -= delta[0];
-                    shiftY -= delta[1];
-                }
-            }
-            if ("fixed".equals(routeElement.getComputedStyle().position)) break;
-        }
-        SHIFT_SCRATCH[0] = shiftX;
-        SHIFT_SCRATCH[1] = shiftY;
-        return SHIFT_SCRATCH;
-    }
-
-    private static void commitScrollTranslatedElement(Element target, double dx, double dy) {
-        if (!Interaction.isDisplayed(target)) return;
-
-        Rect rect = target.getLayout().getCommittedRect();
-        if (rect == null || !target.getLayout().hasScrollStableCommittedRect()) {
-            // 提交之后发生过滚动以外的几何/样式变化，平移不再等价 —— 完整重建。
-            commitElement(target);
-            return;
-        }
-
-        rect.translate(dx, dy);
-        target.getLayout().commitRect(rect, target.getLayout().rectDependency(target.document));
-        RectFrameCache.put(target, rect);
-
-        Matrix4f committed = target.getLayout().getCommittedWorldTransform();
-        if (committed == null) return;
-        long transformDependency = target.getLayout().transformDependency(target.document);
-        if (target.getLayout().hasCommittedWorldTransform(transformDependency)) return;
-        if (target.getLayout().hasScrollStableCommittedWorldTransform() && committed.equals(IDENTITY)) {
-            // 平移乘单位阵仍是单位阵，直接重盖戳。
-            target.getLayout().commitWorldTransform(committed, transformDependency);
-            TransformFrameCache.put(target, committed);
-            return;
-        }
-        try {
-            Matrix4f matrix = Base.createAndCacheWorldTransform(target);
-            target.getLayout().commitWorldTransform(matrix, transformDependency);
-        } catch (NoClassDefFoundError unavailableRenderRuntime) {
-            if (!isOptionalRenderDependency(unavailableRenderRuntime)) throw unavailableRenderRuntime;
-        }
-    }
-
-    private static void commitTransformElement(Element target) {
-        if (!Interaction.isDisplayed(target)) return;
-
-        // rectDependency does not mix in transformVersion, so a transform-only change
-        // leaves the committed rect valid. If the stamp is stale anyway, some style or
-        // layout input changed with it: rebuild the rect here as well instead of
-        // letting hit-testing and culling read the old committed rect.
-        long rectDependency = target.getLayout().rectDependency(target.document);
-        if (!target.getLayout().hasCommittedRect(rectDependency)) {
-            commitElement(target);
-            return;
-        }
-
-        long transformDependency = target.getLayout().transformDependency(target.document);
-        if (target.getLayout().hasCommittedWorldTransform(transformDependency)) return;
-        try {
-            Matrix4f matrix = Base.createAndCacheWorldTransform(target);
-            target.getLayout().commitWorldTransform(matrix, transformDependency);
-        } catch (NoClassDefFoundError unavailableRenderRuntime) {
-            if (!isOptionalRenderDependency(unavailableRenderRuntime)) throw unavailableRenderRuntime;
+            releaseVisited(affected);
         }
     }
 

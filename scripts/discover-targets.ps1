@@ -44,6 +44,9 @@ if (-not (Test-Path -LiteralPath $TargetsRoot -PathType Container)) {
 
 $entries = @()
 foreach ($directory in Get-ChildItem -LiteralPath $TargetsRoot -Directory | Sort-Object Name) {
+    # The optional ApricityLayout submodule is a library shared by all targets.
+    if ($directory.Name -eq 'apricitylayout') { continue }
+
     $descriptor = Join-Path $directory.FullName 'ci.properties'
     $wrapper = Join-Path $directory.FullName 'gradlew.bat'
 

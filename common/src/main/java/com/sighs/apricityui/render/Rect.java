@@ -1,11 +1,16 @@
 package com.sighs.apricityui.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.sighs.apricitylayout.api.geometry.BoxMetrics;
+import com.sighs.apricitylayout.api.geometry.LayoutResult;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.loader.Loader;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricityui.layout.Box;
+import com.sighs.apricityui.layout.NormalFlow;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.Size;
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.style.*;
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.parser.Gradient;
@@ -15,8 +20,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Rect {
+    private LayoutResult layout;
     private final Size elementSize;
     private final boolean displayed;
+    private final boolean lineClamped;
+    private final List<Rect> inlineFragments;
+    private final boolean leftEdge, rightEdge;
     public Element element;
     public Position position;
     public final Box box;
@@ -40,12 +49,85 @@ public class Rect {
     public Rect(Element element) {
         this.element = element;
         displayed = Interaction.isDisplayed(element);
-        position = displayed ? Position.forRender(element) : Position.ZERO;
+        layout = displayed ? AuiLayoutBridge.resolve(element) : LayoutResult.hidden();
         box = Box.of(element);
-        elementSize = displayed ? box.elementSize() : Size.ZERO;
+        position = displayed ? new Position(layout.renderOrigin().x, layout.renderOrigin().y) : Position.ZERO;
+        elementSize = displayed ? new Size(layout.borderBox().width(), layout.borderBox().height()) : Size.ZERO;
         paintBox = box;
         paintVersion = element.getLayout().paintVersion();
         documentPath = element.document.getPath();
+        leftEdge = rightEdge = true;
+        Element root = displayed ? NormalFlow.formattingContext(element) : element;
+        lineClamped = displayed && hiddenByLineClamp(element);
+        inlineFragments = root == element ? null : buildInlineFragments(root);
+    }
+
+    private static boolean hiddenByLineClamp(Element element) {
+        for (Element current = element; current != null; current = current.parentElement) {
+            if (current != element) {
+                Rect ancestor = RectFrameCache.get(current);
+                if (ancestor != null) return ancestor.lineClamped;
+            }
+            if (TextFlowGeometry.hidesObject(current)) return true;
+        }
+        return false;
+    }
+
+    public boolean isLineClamped() {
+        return lineClamped;
+    }
+
+    private List<Rect> buildInlineFragments(Element root) {
+        var slices = TextFlowGeometry.of(root).slicesOf(element);
+        if (slices.isEmpty()) return List.of();
+        Position origin = getContentPosition();
+        List<Rect> result = new ArrayList<>(slices.size());
+        for (var slice : slices) {
+            var bounds = slice.paintBounds();
+            if (!slice.visible() || bounds.width() <= 0 || bounds.height() <= 0) continue;
+            result.add(new Rect(this, slice, origin.x + bounds.x() - slice.box().ownerContentX(),
+                    origin.y + bounds.y() - slice.box().ownerContentY()));
+        }
+        return List.copyOf(result);
+    }
+
+    /** A paint and hit-test snapshot of one line. It never replaces the element's committed union. */
+    private Rect(Rect owner, TextFlowGeometry.InlineSlice slice, double x, double y) {
+        element = owner.element;
+        displayed = owner.displayed;
+        lineClamped = owner.lineClamped;
+        documentPath = owner.documentPath;
+        box = paintBox = owner.box;
+        paintVersion = owner.paintVersion;
+        position = new Position(x, y);
+        var bounds = slice.paintBounds();
+        var metrics = slice.box().metrics();
+        if (bounds != slice.box().bounds()) {
+            metrics = new BoxMetrics(new com.sighs.apricitylayout.api.geometry.Size(bounds.width(), bounds.height()),
+                    metrics.sides(), metrics.gutter());
+        }
+        elementSize = new Size(bounds.width(), bounds.height());
+        layout = LayoutResult.of(new com.sighs.apricitylayout.api.geometry.Position(x, y), metrics, 0, false);
+        leftEdge = slice.box().hasLeftEdge();
+        rightEdge = slice.box().hasRightEdge();
+        inlineFragments = null;
+    }
+
+    /** Null for ordinary boxes, empty for an inline with no visible area. */
+    public List<Rect> inlineFragments() {
+        return inlineFragments;
+    }
+
+    private float[] borderRadii() {
+        float[] radii = paintBox().getCalculatedRadii((float) elementSize.width(), (float) elementSize.height());
+        if (!leftEdge) radii[0] = radii[1] = radii[6] = radii[7] = 0;
+        if (!rightEdge) radii[2] = radii[3] = radii[4] = radii[5] = 0;
+        return radii;
+    }
+
+    /** Snapshot for this frame. Geometry readers must never re-enter layout during paint. */
+    public LayoutResult layout() {
+        return layout;
     }
 
     public static Rect of(Element element) {
@@ -193,13 +275,19 @@ public class Rect {
         return displayed;
     }
 
-    /**
-     * 滚动平移快速路径：滚动只让子树的绘制位置整体偏移，盒模型、尺寸、圆角、
-     * 背景都不变。平移 position 并丢弃派生位置缓存（尺寸类缓存与位置无关，保留）。
-     * 不就地修改 position 字段——它可能引用共享的 {@link Position#ZERO}。
-     */
-    public void translate(double dx, double dy) {
-        position = new Position(position.x + dx, position.y + dy);
+    /** Move the committed box to AL's current origin and keep its measured inline slices. */
+    public void moveTo(com.sighs.apricitylayout.api.geometry.Position origin) {
+        LayoutResult moved = layout.withRenderOrigin(origin);
+        if (moved == layout) return;
+        if (inlineFragments != null) {
+            double dx = origin.x - position.x, dy = origin.y - position.y;
+            for (Rect fragment : inlineFragments) {
+                fragment.moveTo(new com.sighs.apricitylayout.api.geometry.Position(
+                        fragment.position.x + dx, fragment.position.y + dy));
+            }
+        }
+        layout = moved;
+        position = new Position(origin.x, origin.y);
         visualBounds = null;
         transformedBounds = null;
         transformedBoundsComputed = false;
@@ -264,8 +352,8 @@ public class Rect {
      */
     private double[] visualBox() {
         Box box = paintBox();
-        double x = position.x + box.getMarginLeft();
-        double y = position.y + box.getMarginTop();
+        double x = layout.borderBox().x();
+        double y = layout.borderBox().y();
         double w = elementSize.width();
         double h = elementSize.height();
 
@@ -310,6 +398,10 @@ public class Rect {
     public void drawOutline(PoseStack poseStack) {
         Box box = paintBox();
         if (!box.outline.isVisible()) return;
+        if (inlineFragments != null) {
+            for (Rect fragment : inlineFragments) fragment.drawOutline(poseStack);
+            return;
+        }
 
         float expand = (float) (box.outline.offset() + box.outline.width());
         float outerWidth = (float) elementSize.width() + expand * 2;
@@ -317,15 +409,14 @@ public class Rect {
         if (outerWidth <= 0 || outerHeight <= 0) return;
 
         float width = (float) box.outline.width();
-        float[] radii = Box.insetRadii(box.getCalculatedRadii((float) elementSize.width(), (float) elementSize.height()),
-                -expand, -expand, -expand, -expand);
+        float[] radii = Box.insetRadii(borderRadii(), -expand, -expand, -expand, -expand);
         int color = box.outline.color();
 
         Graph.beginBatch();
         Graph.drawComplexRoundedBorder(
                 PoseMatrices.of(poseStack),
-                (float) (position.x + box.getMarginLeft()) - expand,
-                (float) (position.y + box.getMarginTop()) - expand,
+                (float) layout.borderBox().x() - expand,
+                (float) layout.borderBox().y() - expand,
                 outerWidth,
                 outerHeight,
                 radii,
@@ -334,6 +425,10 @@ public class Rect {
     }
 
     public void drawBorder(PoseStack poseStack) {
+        if (inlineFragments != null) {
+            for (Rect fragment : inlineFragments) fragment.drawBorder(poseStack);
+            return;
+        }
         Box box = paintBox();
         Box.SideBorder topBorder = box.getBorderTopSide();
         Box.SideBorder rightBorder = box.getBorderRightSide();
@@ -341,8 +436,8 @@ public class Rect {
         Box.SideBorder leftBorder = box.getBorderLeftSide();
         float topW = (float) topBorder.size();
         float bottomW = (float) bottomBorder.size();
-        float leftW = (float) leftBorder.size();
-        float rightW = (float) rightBorder.size();
+        float leftW = leftEdge ? (float) leftBorder.size() : 0;
+        float rightW = rightEdge ? (float) rightBorder.size() : 0;
 
         if (topW <= 0 && bottomW <= 0 && leftW <= 0 && rightW <= 0) return;
 
@@ -352,12 +447,12 @@ public class Rect {
         int leftC = leftBorder.color().getValue();
         int rightC = rightBorder.color().getValue();
 
-        double x = position.x + box.getMarginLeft();
-        double y = position.y + box.getMarginTop();
+        double x = layout.borderBox().x();
+        double y = layout.borderBox().y();
         double w = elementSize.width();
         double h = elementSize.height();
 
-        float[] radii = box.getCalculatedRadii((float) w, (float) h);
+        float[] radii = borderRadii();
         float[] borders = new float[]{topW, rightW, bottomW, leftW};
         int[] colors = new int[]{topC, rightC, bottomC, leftC};
         Box.SideBorder[] sides = {topBorder, rightBorder, bottomBorder, leftBorder};
@@ -375,28 +470,23 @@ public class Rect {
                         (float) x, (float) y, (float) w, (float) h,
                         radii, box.borderImage.gradient);
             }
-            Position p = position.add(new Position(box.getMarginLeft(), box.getMarginTop()));
             Size s = getShadowSize();
             String path = Loader.resolve(documentPath, box.borderImage.source);
             Base.commitDraws();
-            ImageDrawer.drawNineSlice(poseStack, path, (int) p.x, (int) p.y, (int) s.width(), (int) s.height(), box.borderImage, element);
+            ImageDrawer.drawNineSlice(poseStack, path, (int) x, (int) y, (int) s.width(), (int) s.height(), box.borderImage, element);
             return;
         }
     }
 
     public Position getBodyRectPosition() {
         if (bodyRectPosition != null) return bodyRectPosition;
-        double x = position.x + box.getMarginLeft() + box.getBorderLeft();
-        double y = position.y + box.getMarginTop() + box.getBorderTop();
-        bodyRectPosition = new Position(x, y);
+        bodyRectPosition = new Position(layout.paddingBox().x(), layout.paddingBox().y());
         return bodyRectPosition;
     }
 
     public Size getBodyRectSize() {
         if (bodyRectSize != null) return bodyRectSize;
-        double width = elementSize.width() - box.getBorderHorizontal();
-        double height = elementSize.height() - box.getBorderVertical();
-        bodyRectSize = new Size(width, height);
+        bodyRectSize = new Size(layout.paddingBox().width(), layout.paddingBox().height());
         return bodyRectSize;
     }
 
@@ -407,18 +497,25 @@ public class Rect {
     public float[] getBodyRadius() {
         Box box = paintBox();
         if (bodyRadius != null) return bodyRadius;
-        bodyRadius = Box.insetRadii(box.getCalculatedRadii((float) elementSize.width(), (float) elementSize.height()),
-                (float) box.getBorderTop(), (float) box.getBorderRight(),
-                (float) box.getBorderBottom(), (float) box.getBorderLeft());
+        bodyRadius = Box.insetRadii(borderRadii(),
+                (float) box.getBorderTop(), rightEdge ? (float) box.getBorderRight() : 0,
+                (float) box.getBorderBottom(), leftEdge ? (float) box.getBorderLeft() : 0);
         return bodyRadius;
     }
 
     public float[] getContentRadius() {
-        return Box.insetRadii(getBodyRadius(), (float) box.getPaddingTop(), (float) box.getPaddingRight(),
-                (float) box.getPaddingBottom(), (float) box.getPaddingLeft());
+        var padding = layout.boxMetrics().padding();
+        var gutter = layout.boxMetrics().gutter();
+        return Box.insetRadii(getBodyRadius(), (float) (padding.top() + gutter.top()),
+                (float) (padding.right() + gutter.right()), (float) (padding.bottom() + gutter.bottom()),
+                (float) (padding.left() + gutter.left()));
     }
 
     public void drawBody(PoseStack poseStack) {
+        if (inlineFragments != null) {
+            for (Rect fragment : inlineFragments) fragment.drawBody(poseStack);
+            return;
+        }
         drawBody(poseStack, getBodyRectSize());
         if (WorldWindowRenderContext.shouldRenderEffects()) drawInsetShadow(poseStack);
     }
@@ -613,8 +710,8 @@ public class Rect {
 
     public Position getShadowPosition() {
         if (shadowPosition != null) return shadowPosition;
-        double x = position.x + box.getMarginLeft() + box.shadow.x();
-        double y = position.y + box.getMarginTop() + box.shadow.y();
+        double x = layout.borderBox().x() + box.shadow.x();
+        double y = layout.borderBox().y() + box.shadow.y();
         shadowPosition = new Position(x, y);
         return shadowPosition;
     }
@@ -630,6 +727,10 @@ public class Rect {
     public void drawShadow(PoseStack poseStack) {
         Box box = paintBox();
         if (box.shadows.isEmpty()) return;
+        if (inlineFragments != null) {
+            for (Rect fragment : inlineFragments) fragment.drawShadow(poseStack);
+            return;
+        }
         Size s = getShadowSize();
         // 逐帧路径用索引循环而非 stream()：流管道对象在 JFR 采样里是明显的分配源。
         int outerShadowCount = 0;
@@ -640,8 +741,8 @@ public class Rect {
         boolean layered = outerShadowCount > 1;
         if (layered) Graph.beginLayeredBatch();
         else Graph.beginBatch();
-        double sourceX = position.x + box.getMarginLeft();
-        double sourceY = position.y + box.getMarginTop();
+        double sourceX = layout.borderBox().x();
+        double sourceY = layout.borderBox().y();
         // CSS paints the first shadow on top, so layers are submitted back-to-front.
         for (int i = box.shadows.size() - 1; i >= 0; i--) {
             Box.Shadow shadow = box.shadows.get(i);
@@ -669,7 +770,7 @@ public class Rect {
             } else {
                 // 外阴影只画在 border box 之外（CSS 规定，与背景是否透明无关），
                 // 偏移与扩散改变的是高斯衰减的参考位置，不再有"阴影形状内部"的填充。
-                float[] shadowRadii = box.getCalculatedRadii((float) s.width(), (float) s.height());
+                float[] shadowRadii = borderRadii();
                 Graph.drawUnifiedShadow(PoseMatrices.of(poseStack), (float) sourceX, (float) sourceY,
                         (float) s.width(), (float) s.height(), shadowRadii,
                         (float) shadow.x(), (float) shadow.y(), (float) spread, (float) shadow.size(),
@@ -737,7 +838,7 @@ public class Rect {
                                          int color) {
         float spreadX = (shadowWidth - sourceWidth) / 2;
         float spreadY = (shadowHeight - sourceHeight) / 2;
-        float[] radii = paintBox().getCalculatedRadii(sourceWidth, sourceHeight);
+        float[] radii = borderRadii();
         boolean rounded = false;
         for (float radius : radii) rounded |= radius > 0;
         if (rounded && spreadX > 0 && Math.abs(spreadX - spreadY) < 0.0001f
@@ -781,9 +882,7 @@ public class Rect {
 
     public Position getContentPosition() {
         if (contentPosition != null) return contentPosition;
-        double x = position.x + box.getMarginLeft() + box.getBorderLeft() + box.getPaddingLeft();
-        double y = position.y + box.getMarginTop() + box.getBorderTop() + box.getPaddingTop();
-        contentPosition = new Position(x, y);
+        contentPosition = new Position(layout.contentBox().x(), layout.contentBox().y());
         return contentPosition;
     }
 }

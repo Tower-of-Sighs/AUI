@@ -1,10 +1,14 @@
 package com.sighs.apricityui.element;
 
+import com.sighs.apricitylayout.api.geometry.AnchorPlacement;
+import com.sighs.apricitylayout.api.geometry.Rect;
+import com.sighs.apricitylayout.api.geometry.Size;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.layout.AuiLayoutBridge;
 import com.sighs.apricityui.loader.ClientLoader;
 import com.sighs.apricityui.loader.Loader;
 import com.sighs.apricityui.registry.annotation.ElementRegister;
@@ -92,8 +96,7 @@ public class ThemeSwitcher extends Element {
      */
     private static final String PANEL_STYLE =
             "position:fixed;z-index:" + Z_INDEX + ";box-sizing:border-box;"
-                    + "width:" + PANEL_WIDTH + "px;height:auto;min-width:0;"
-                    + "max-width:calc(100vw - " + (2 * VIEWPORT_MARGIN) + "px);"
+                    + "height:auto;min-width:0;"
                     + "margin:0;overflow-x:hidden;overflow-y:auto;";
 
     /**
@@ -177,6 +180,8 @@ public class ThemeSwitcher extends Element {
      */
     private int switchToken;
     private Element panel;
+    private long panelViewportVersion;
+    private final Consumer<Event> outsidePointerListener = this::handleOutsidePointer;
 
     public ThemeSwitcher(Document document) {
         super(document, TAG_NAME);
@@ -186,7 +191,7 @@ public class ThemeSwitcher extends Element {
         addInternalEventListener("mousemove", this::handleMouseMove);
         addInternalEventListener("mouseup", this::handleMouseUp);
         addInternalEventListener("click", this::handleClick);
-    }    private final Consumer<Event> outsidePointerListener = this::handleOutsidePointer;
+    }
 
     private static void detach(Element element) {
         if (element != null && element.parentNode != null) element.remove();
@@ -397,39 +402,50 @@ public class ThemeSwitcher extends Element {
         setAttribute("style", buttonBaseStyle + positionStyle);
     }
 
+    @Override
+    public void tick() {
+        super.tick();
+        if (panel != null && document != null && panelViewportVersion != document.getViewportVersion()) {
+            positionPanel(panel);
+        }
+    }
+
+    private void positionPanel(Element target) {
+        Element.DOMRect anchor = measure();
+        AnchorPlacement area = AuiLayoutBridge.placement(this, VIEWPORT_MARGIN);
+        double buttonHeight = anchor.height > 0 ? anchor.height : BUTTON_SIZE;
+
+        // 主题决定实际行高。向上展开时固定下边缘，内容较少也能贴近按钮。
+        AnchorPlacement.Result placement = area.vertical(new Rect(anchor.x, anchor.y, anchor.width, buttonHeight),
+                new Size(PANEL_WIDTH, area.bounds().height()),
+                PANEL_GAP, AnchorPlacement.Side.ABOVE, PANEL_MIN_ABOVE, 0);
+        Rect box = placement.rect();
+
+        StringBuilder layout = new StringBuilder(PANEL_STYLE)
+                .append("left:").append(px(box.x())).append(';')
+                .append("width:").append(px(box.width())).append(';')
+                .append("max-height:").append(px(box.height())).append(';');
+        if (placement.side() == AnchorPlacement.Side.BELOW) {
+            layout.append("top:").append(px(box.y())).append(';')
+                    .append("bottom:auto;");
+        } else {
+            layout.append("bottom:").append(px(area.viewport().height() - box.bottom())).append(';')
+                    .append("top:auto;");
+        }
+        panelViewportVersion = document.getViewportVersion();
+        target.setAttribute("style", layout.toString());
+    }
+
     private void openPanel() {
         Document doc = document;
         if (doc == null || doc.body == null) return;
         List<Theme> themes = availableThemes();
         if (themes.isEmpty()) return;
 
-        Element.DOMRect anchor = measure();
-        double viewportWidth = doc.getViewport().layoutWidth();
-        double viewportHeight = doc.getViewport().layoutHeight();
-        double buttonHeight = anchor.height > 0 ? anchor.height : BUTTON_SIZE;
-
-        // 面板高度交给主题的行高，这里只按剩余空间给 max-height：上方不够就翻到按钮下面。
-        double spaceAbove = anchor.y - VIEWPORT_MARGIN - PANEL_GAP;
-        double spaceBelow = viewportHeight - (anchor.y + buttonHeight) - VIEWPORT_MARGIN - PANEL_GAP;
-        boolean below = spaceAbove < PANEL_MIN_ABOVE && spaceBelow > spaceAbove;
-        double maxHeight = Math.max(0, below ? spaceBelow : spaceAbove);
-        double left = clamp(anchor.x, VIEWPORT_MARGIN, viewportWidth - PANEL_WIDTH - VIEWPORT_MARGIN);
-
-        StringBuilder layout = new StringBuilder(PANEL_STYLE)
-                .append("left:").append(px(left)).append(';')
-                .append("max-height:").append(px(maxHeight)).append(';');
-        if (below) {
-            layout.append("top:").append(px(anchor.y + buttonHeight + PANEL_GAP)).append(';')
-                    .append("bottom:auto;");
-        } else {
-            layout.append("bottom:").append(px(viewportHeight - anchor.y + PANEL_GAP)).append(';')
-                    .append("top:auto;");
-        }
-
         Element created = Element.init(doc.createElement("div"));
         created.setAttribute("class", "menu " + PANEL_CLASS);
         created.setTopLayer(true);
-        created.setAttribute("style", layout.toString());
+        positionPanel(created);
         created.addEventListener("mousedown", Event::stopPropagation);
         created.addEventListener("contextmenu", event -> {
             event.preventDefault();
@@ -664,6 +680,5 @@ public class ThemeSwitcher extends Element {
             Event.tiggerEvent(event);
         }
     }
-
 
 }

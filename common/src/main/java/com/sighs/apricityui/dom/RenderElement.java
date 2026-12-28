@@ -102,12 +102,6 @@ public class RenderElement {
             element.children.forEach(e -> e.getRenderer().text.clear());
         }
     };
-    public Cache<Text.WrappedTextCache> wrappedText = new Cache<>() {
-        @Override
-        public void expandClear() {
-            element.children.forEach(e -> e.getRenderer().wrappedText.clear());
-        }
-    };
     public Cache<Background> background = new Cache<>();
     public Cache<String> cursor = new Cache<>() {
         @Override
@@ -136,7 +130,6 @@ public class RenderElement {
         }
         if (LayoutInvalidation.differsAny(before, after, Style.getTextPropWithoutColor())) {
             renderer.text.clear();
-            renderer.wrappedText.clear();
             element.forEachRoute(node -> node.getLayout().invalidateTextVersion());
         }
         if (!Objects.equals(before.opacity, after.opacity)) renderer.opacity.clear();

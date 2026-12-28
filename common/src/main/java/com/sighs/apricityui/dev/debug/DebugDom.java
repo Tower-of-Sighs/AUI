@@ -3,11 +3,11 @@ package com.sighs.apricityui.dev.debug;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import com.sighs.apricitylayout.api.geometry.Rect;
+import com.sighs.apricityui.dev.DebugBoxModel;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
-import com.sighs.apricityui.layout.Box;
-import com.sighs.apricityui.layout.Position;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -83,26 +83,15 @@ final class DebugDom {
         return result;
     }
 
-    static JsonObject boxModel(Document document, Element element) {
-        Element.DOMRect border = element.getBoundingClientRect();
-        Box box = Box.of(element);
+    static JsonObject boxModel(Element element) {
+        var model = new DebugBoxModel(element, null);
+        var layout = model.layout();
         JsonObject result = new JsonObject();
-        result.add("margin", screenRect(document,
-                border.x - box.getMarginLeft(),
-                border.y - box.getMarginTop(),
-                border.width + box.getMarginHorizontal(),
-                border.height + box.getMarginVertical()));
-        result.add("border", screenRect(document, border.x, border.y, border.width, border.height));
-        double paddingX = border.x + box.getBorderLeft();
-        double paddingY = border.y + box.getBorderTop();
-        double paddingWidth = Math.max(0, border.width - box.getBorderHorizontal());
-        double paddingHeight = Math.max(0, border.height - box.getBorderVertical());
-        result.add("padding", screenRect(document, paddingX, paddingY, paddingWidth, paddingHeight));
-        result.add("content", screenRect(document,
-                paddingX + box.getPaddingLeft(),
-                paddingY + box.getPaddingTop(),
-                Math.max(0, paddingWidth - box.getPaddingHorizontal()),
-                Math.max(0, paddingHeight - box.getPaddingVertical())));
+        result.add("margin", screenRect(model, model.marginBox()));
+        result.add("border", screenRect(model, layout.borderBox()));
+        result.add("padding", screenRect(model, layout.paddingBox()));
+        result.add("client", screenRect(model, layout.clientBox()));
+        result.add("content", screenRect(model, layout.contentBox()));
         return result;
     }
 
@@ -172,17 +161,18 @@ final class DebugDom {
         return result;
     }
 
-    private static JsonObject screenRect(Document document, double x, double y, double width, double height) {
-        var position = document.documentToScreenPosition(new Position(x, y));
+    private static JsonObject screenRect(DebugBoxModel model, Rect box) {
+        var projected = model.project(box);
+        Rect bounds = projected == null ? new Rect(0, 0, 0, 0) : projected.bounds();
         JsonObject rect = new JsonObject();
-        rect.addProperty("x", position.x);
-        rect.addProperty("y", position.y);
-        rect.addProperty("width", width * document.getViewportScaleX());
-        rect.addProperty("height", height * document.getViewportScaleY());
-        rect.addProperty("left", position.x);
-        rect.addProperty("top", position.y);
-        rect.addProperty("right", position.x + width * document.getViewportScaleX());
-        rect.addProperty("bottom", position.y + height * document.getViewportScaleY());
+        rect.addProperty("x", bounds.x());
+        rect.addProperty("y", bounds.y());
+        rect.addProperty("width", bounds.width());
+        rect.addProperty("height", bounds.height());
+        rect.addProperty("left", bounds.x());
+        rect.addProperty("top", bounds.y());
+        rect.addProperty("right", bounds.right());
+        rect.addProperty("bottom", bounds.bottom());
         return rect;
     }
 
