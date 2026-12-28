@@ -96,6 +96,38 @@ public final class ShorthandParser {
         style.borderLeft = replaceBorderWidth(style, style.borderLeft, widths[3]);
     }
 
+    public enum BorderPart {
+        WIDTH("Width"),
+        STYLE("Style"),
+        COLOR("Color");
+
+        private final String suffix;
+
+        BorderPart(String suffix) {
+            this.suffix = suffix;
+        }
+    }
+
+    public static boolean isBorderSidePart(String styleName, BorderPart part) {
+        if (styleName == null || part == null) return false;
+        if (!styleName.startsWith("border") || !styleName.endsWith(part.suffix)) return false;
+        String side = styleName.substring("border".length(), styleName.length() - part.suffix.length());
+        return "Top".equals(side) || "Right".equals(side) || "Bottom".equals(side) || "Left".equals(side);
+    }
+
+    public static void applyBorderStyle(Style style, String raw) {
+        String value = raw == null ? "" : raw.trim();
+        if (value.isEmpty()) return;
+        style.borderStyle = value;
+        String[] styles = isCssWideKeyword(value)
+                ? new String[]{value, value, value, value}
+                : expandFourSideTokens(value);
+        style.borderTop = replaceBorderStyle(style, style.borderTop, styles[0]);
+        style.borderRight = replaceBorderStyle(style, style.borderRight, styles[1]);
+        style.borderBottom = replaceBorderStyle(style, style.borderBottom, styles[2]);
+        style.borderLeft = replaceBorderStyle(style, style.borderLeft, styles[3]);
+    }
+
     public static void applyBorderColor(Style style, String raw) {
         String value = raw == null ? "" : raw.trim();
         if (value.isEmpty()) return;
@@ -110,12 +142,45 @@ public final class ShorthandParser {
     }
 
     public static void applyBorderSidePart(Style style, String styleName, String raw, boolean width) {
-        String side = styleName.substring("border".length(), styleName.length() - (width ? "Width".length() : "Color".length()));
+        applyBorderSidePart(style, styleName, raw, width ? BorderPart.WIDTH : BorderPart.COLOR);
+    }
+
+    public static void applyBorderSidePart(Style style, String styleName, String raw, BorderPart part) {
+        String side = styleName.substring("border".length(), styleName.length() - part.suffix.length());
         String sideField = "border" + side;
         String current = style.getFieldValue(sideField);
         String value = raw == null ? "" : raw.trim();
-        String updated = width ? replaceBorderWidth(style, current, value) : replaceBorderColor(style, current, value);
+        String updated = switch (part) {
+            case WIDTH -> replaceBorderWidth(style, current, value);
+            case STYLE -> replaceBorderStyle(style, current, value);
+            case COLOR -> replaceBorderColor(style, current, value);
+        };
         style.setFieldValue(sideField, updated);
+    }
+
+    private static String replaceBorderStyle(Style style, String current, String lineStyle) {
+        String normalizedStyle = lineStyle == null || lineStyle.isBlank() ? "unset" : lineStyle.trim();
+        if (isCssWideKeyword(normalizedStyle)) return normalizedStyle;
+
+        String base = (current == null || current.isBlank() || "unset".equalsIgnoreCase(current.trim()))
+                ? "0px solid #000000"
+                : current.trim();
+        List<String> tokens = new ArrayList<>(CssString.splitTopLevelTokensCached(base));
+        if (tokens.isEmpty()) return "0px " + normalizedStyle + " #000000";
+
+        boolean replaced = false;
+        for (int i = 0; i < tokens.size(); i++) {
+            if (isBorderStyleToken(tokens.get(i))) {
+                tokens.set(i, normalizedStyle);
+                replaced = true;
+                break;
+            }
+        }
+        if (!replaced) {
+            int insertAt = !tokens.isEmpty() && (looksLikeCssLength(tokens.get(0)) || isVarToken(tokens.get(0))) ? 1 : 0;
+            tokens.add(insertAt, normalizedStyle);
+        }
+        return String.join(" ", tokens);
     }
 
     private static String replaceBorderWidth(Style style, String current, String width) {

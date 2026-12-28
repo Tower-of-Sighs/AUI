@@ -1,9 +1,13 @@
 package com.sighs.apricityui.init;
 
 import com.sighs.apricityui.ApricityUI;
+import com.sighs.apricityui.element.Audio;
 import com.sighs.apricityui.element.Body;
+import com.sighs.apricityui.element.Canvas;
 import com.sighs.apricityui.element.Head;
 import com.sighs.apricityui.element.Html;
+import com.sighs.apricityui.element.Img;
+import com.sighs.apricityui.element.Svg;
 import com.sighs.apricityui.canvas.CanvasPath2D;
 import com.sighs.apricityui.canvas.DOMMatrix;
 import com.sighs.apricityui.loader.Loader;
@@ -1325,7 +1329,14 @@ public class Document {
     }
 
     public Element createElement(String tagName) {
-        return new Element(this, tagName);
+        String normalized = tagName == null ? "" : tagName.trim().toUpperCase(Locale.ROOT);
+        return switch (normalized) {
+            case "IMG" -> new Img(this);
+            case "CANVAS" -> new Canvas(this);
+            case "SVG" -> new Svg(this);
+            case "AUDIO" -> new Audio(this);
+            default -> Element.createDetached(this, normalized);
+        };
     }
 
     public TextNode createTextNode(String text) {

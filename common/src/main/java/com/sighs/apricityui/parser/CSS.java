@@ -765,6 +765,9 @@ public class CSS {
                 case "border-width" -> putFourProperties(properties, new String[]{
                         "border-top-width", "border-right-width", "border-bottom-width", "border-left-width"
                 }, declaration);
+                case "border-style" -> putFourProperties(properties, new String[]{
+                        "border-top-style", "border-right-style", "border-bottom-style", "border-left-style"
+                }, declaration);
                 case "border-color" -> putFourProperties(properties, new String[]{
                         "border-top-color", "border-right-color", "border-bottom-color", "border-left-color"
                 }, declaration);
