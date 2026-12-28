@@ -20,6 +20,9 @@ import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -48,6 +51,8 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -1201,11 +1206,17 @@ public final class RenderService implements AuiRenderService {
     @Override
     public void drawScreenTexture(Object graphics, Object texture, Object location,
                                   int x, int y, int width, int height, float alpha) {
-        GpuTextureView view = ((DynamicTexture) texture).getTextureView();
-        GpuSampler sampler = ((DynamicTexture) texture).getSampler();
+        DynamicTexture dynamic = (DynamicTexture) texture;
+        GpuTextureView view = dynamic.getTextureView();
+        GpuSampler sampler = dynamic.getSampler();
         if (view == null || sampler == null) return;
-        ((GuiGraphicsExtractor) graphics).blit(view, sampler, x, y, width, height,
-                0.0f, 0.0f, 1.0f, 1.0f);
+        GuiGraphicsExtractor extractor = (GuiGraphicsExtractor) graphics;
+        extractor.submitGuiElementRenderState(new BlitRenderState(
+                RenderPipelines.GUI_TEXTURED,
+                TextureSetup.singleTexture(view, sampler),
+                new Matrix3x2f(extractor.pose()), x, y, x + width, y + height,
+                0.0f, 1.0f, 0.0f, 1.0f, ARGB.white(Math.max(0.0f, Math.min(1.0f, alpha))),
+                extractor.peekScissorStack()));
     }
 
     @Override

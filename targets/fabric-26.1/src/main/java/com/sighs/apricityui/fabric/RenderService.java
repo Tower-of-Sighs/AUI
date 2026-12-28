@@ -44,10 +44,12 @@ import java.util.OptionalInt;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -1173,11 +1175,14 @@ public final class RenderService implements AuiRenderService {
     @Override
     public void drawScreenTexture(Object graphics, Object texture, Object location,
                                   int x, int y, int width, int height, float alpha) {
-        GpuTextureView view = ((DynamicTexture) texture).getTextureView();
-        GpuSampler sampler = ((DynamicTexture) texture).getSampler();
-        if (view == null || sampler == null) return;
-        ((GuiGraphicsExtractor) graphics).blit(view, sampler, x, y, width, height,
-                0.0f, 0.0f, 1.0f, 1.0f);
+        DynamicTexture dynamic = (DynamicTexture) texture;
+        GuiGraphicsExtractor extractor = (GuiGraphicsExtractor) graphics;
+        int textureWidth = dynamic.getPixels().getWidth();
+        int textureHeight = dynamic.getPixels().getHeight();
+        if (textureWidth <= 0 || textureHeight <= 0) return;
+        extractor.blit(RenderPipelines.GUI_TEXTURED, (Identifier) location,
+                x, y, 0.0f, 0.0f, width, height, width, height, textureWidth, textureHeight,
+                ARGB.white(Math.max(0.0f, Math.min(1.0f, alpha))));
     }
 
     @Override
