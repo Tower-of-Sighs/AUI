@@ -16,6 +16,7 @@ import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.device.DeviceInfo;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
@@ -456,23 +457,26 @@ public final class RenderService implements AuiRenderService {
 
     @Override
     public String getGLVersionString() {
+        // Never invoke raw LWJGL GL11.glGetString directly on 26.4: on the Vulkan
+        // backend (and in headless runs) no OpenGL context is current, and LWJGL
+        // aborts the JVM in native code instead of throwing a Java exception.
         try {
-            return GL11.glGetString(GL11.GL_VERSION);
-        } catch (RuntimeException ignored) {
+            GpuDevice device = RenderSystem.tryGetDevice();
+            if (device == null) return null;
+            DeviceInfo info = device.getDeviceInfo();
+            if (info == null || !"OpenGL".equalsIgnoreCase(info.backendName())) return null;
+            return info.driverInfo();
+        } catch (RuntimeException | LinkageError ignored) {
             return null;
         }
     }
 
     @Override
     public boolean supportsStencil() {
-        try {
-            RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-            GpuTexture depth = main == null ? null : main.getDepthTexture();
-            if (depth != null) return depth.getFormat().hasStencilAspect();
-        } catch (RuntimeException | LinkageError ignored) {
-        }
-        // Unknown (headless / early init): keep the desktop behaviour rather
-        // than latching the scissor fallback for the whole process.
+        // 26.4 renderpearl supports D32_FLOAT_S8_UINT on AUI's own PIP and
+        // offscreen targets while the main render target stays D32_FLOAT for
+        // vanilla RenderPassLayouts.COLOR_DEPTH compatibility. Live per-target
+        // stencil presence is checked dynamically by currentTargetHasStencil().
         return true;
     }
 
@@ -1019,10 +1023,10 @@ public final class RenderService implements AuiRenderService {
 
     @Override
     public void enableStencil(FboHandle target) {
-        // The main target receives its stencil attachment at startup via
-        // ConfigureMainRenderTargetEvent, and AUI's offscreen/PIP targets are created
-        // with D32_FLOAT_S8_UINT; nothing to retrofit here. 26.3 cannot add an
-        // attachment to a live RenderTarget.
+        // The main target stays D32_FLOAT for vanilla RenderPassLayouts.COLOR_DEPTH
+        // compatibility, while AUI's own PIP and offscreen targets are created
+        // with D32_FLOAT_S8_UINT. 26.4 cannot add an attachment to a live
+        // RenderTarget, so nothing is retrofitted here.
     }
 
     @Override
@@ -1314,17 +1318,24 @@ public final class RenderService implements AuiRenderService {
         if (texture != null) closeTexture(texture);
     }
 
+    private static final RenderPassLayout COLOR_DEPTH_STENCIL = RenderPassLayout.simple(
+            "AUI color + depth + stencil", GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT_S8_UINT);
+
     /** In 26.4 render passes own their attachment formats, so derive a matching layout. */
     static RenderPassLayout passLayout(RenderTarget target) {
         GpuTexture color = target.getColorTexture();
         GpuTexture depth = target.hasDepth() ? target.getDepthTexture() : null;
+        GpuFormat colorFormat = color != null ? color.getFormat() : GpuFormat.RGBA8_UNORM;
         if (depth == null) {
-            GpuFormat colorFormat = color != null ? color.getFormat() : GpuFormat.RGBA8_UNORM;
             if (colorFormat == GpuFormat.RGBA8_UNORM) return RenderPassLayouts.COLOR_ONLY;
             return RenderPassLayout.simple("AUI color", colorFormat);
         }
-        return RenderPassLayout.simple("AUI color + depth",
-                color != null ? color.getFormat() : GpuFormat.RGBA8_UNORM, depth.getFormat());
+        GpuFormat depthFormat = depth.getFormat();
+        if (colorFormat == GpuFormat.RGBA8_UNORM) {
+            if (depthFormat == GpuFormat.D32_FLOAT) return RenderPassLayouts.COLOR_DEPTH;
+            if (depthFormat == GpuFormat.D32_FLOAT_S8_UINT) return COLOR_DEPTH_STENCIL;
+        }
+        return RenderPassLayout.simple("AUI color + depth", colorFormat, depthFormat);
     }
 
     @Override
