@@ -134,11 +134,10 @@ class LayoutPositionTest {
         cell.appendChild(badge);
         document.body.appendChild(cell);
 
-        // Use default font metrics independent of installed fonts: the parent baseline is at
-        // 16px and the badge's is at 12px. The shifted 30px badge sets the line bottom at 34px.
+        // AT retains fractional paint baselines for both the strut (16.8) and badge (12.6).
         assertEquals(30, Size.of(badge).height(), 0.01);
-        assertEquals(4, Position.getOffset(badge).y - Position.getOffset(cell).y, 0.01);
-        assertEquals(34, Layout.computeContentSize(cell).height(), 0.01);
+        assertEquals(4.2, Position.getOffset(badge).y - Position.getOffset(cell).y, 0.01);
+        assertEquals(34.2, Layout.computeContentSize(cell).height(), 0.01);
     }
 
     @Test

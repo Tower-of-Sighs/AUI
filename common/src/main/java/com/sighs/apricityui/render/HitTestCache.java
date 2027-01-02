@@ -1,5 +1,6 @@
 package com.sighs.apricityui.render;
 
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.layout.Position;
 import com.sighs.apricityui.layout.ScrollLayout;
 import com.sighs.apricityui.layout.Size;
@@ -44,6 +45,30 @@ public final class HitTestCache {
      */
     private static AABB resolveVisualBounds(Element element, Bounds bounds) {
         return CommittedGeometry.transformedBounds(element, bounds.x(), bounds.y(), bounds.width(), bounds.height());
+    }
+
+    private static void appendElement(Element element, Map<Element, Bounds> boundsCache, ClipContext context,
+                                      List<Entry> output, int index) {
+        if (TextFlowGeometry.hiddenObject(element)) return;
+        Bounds clip = resolveCommittedClipBounds(context, boundsCache);
+        if (clip != null && clip.isEmpty()) return;
+        var root = TextFlowGeometry.inlineRoot(element);
+        if (root != element) {
+            var flow = root.getLayout().committedTextFlow();
+            var rect = CommittedGeometry.committedRect(root);
+            if (flow != null && rect != null) {
+                var origin = rect.getContentPosition();
+                for (var area : flow.decorations()) {
+                    if (area.owner() != element) continue;
+                    Bounds box = new Bounds(origin.x + area.x() - root.scrollLeft, origin.y + area.y(),
+                            area.width(), area.height());
+                    output.add(new Entry(element, box, clip, resolveVisualBounds(element, box), index));
+                }
+                return;
+            }
+        }
+        Bounds bounds = resolveCommittedBounds(element, boundsCache);
+        if (bounds.isValid()) output.add(new Entry(element, bounds, clip, resolveVisualBounds(element, bounds), index));
     }
 
     private static Bounds resolveCommittedBounds(Element element, Map<Element, Bounds> boundsCache) {
@@ -189,11 +214,7 @@ public final class HitTestCache {
             if (!seenElements.add(element)) continue;
             if (!element.isVisible || !element.isPointerEnabled) continue;
 
-            Bounds bounds = resolveCommittedBounds(element, boundsCache);
-            if (!bounds.isValid()) continue;
-            Bounds clip = resolveCommittedClipBounds(clipContext, boundsCache);
-            if (clip != null && clip.isEmpty()) continue;
-            entries.add(new Entry(element, bounds, clip, resolveVisualBounds(element, bounds), i));
+            appendElement(element, boundsCache, clipContext, entries, i);
         }
     }
 
@@ -247,11 +268,7 @@ public final class HitTestCache {
             if (!seenElements.add(element)) continue;
             if (!element.isVisible || !element.isPointerEnabled) continue;
 
-            Bounds bounds = resolveCommittedBounds(element, boundsCache);
-            if (!bounds.isValid()) continue;
-            Bounds clip = resolveCommittedClipBounds(clipContext, boundsCache);
-            if (clip != null && clip.isEmpty()) continue;
-            rebuilt.add(new Entry(element, bounds, clip, resolveVisualBounds(element, bounds), i));
+            appendElement(element, boundsCache, clipContext, rebuilt, i);
         }
         if (rebuilt.isEmpty()) return;
         if (!isFrontToBack(entries)) {

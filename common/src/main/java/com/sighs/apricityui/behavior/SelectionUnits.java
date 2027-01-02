@@ -1,5 +1,9 @@
 package com.sighs.apricityui.behavior;
 
+import com.sighs.apricityui.element.Translation;
+import com.sighs.apricitytext.api.NormalizedText;
+import com.sighs.apricitytext.api.Range;
+import com.sighs.apricityui.style.AuiTextLayout;
 import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.element.RichText;
@@ -232,7 +236,7 @@ public final class SelectionUnits {
                 }
             }
         }
-        return !TextFlowGeometry.of(element).lines().isEmpty();
+        return !TextFlowGeometry.of(element).paragraphs().isEmpty() && TextFlowGeometry.of(element).leaf().isEmpty();
     }
 
     /**
@@ -351,6 +355,10 @@ public final class SelectionUnits {
      *                     false = 连子单元的文本一起收（flex/grid 的 innerText 回退语义）
      */
     private static void flattenRaw(Element unit, Element current, StringBuilder raw, boolean skipSubUnits) {
+        if (current instanceof Translation translation) {
+            raw.append(translation.getTranslatedText());
+            return;
+        }
         if ("MODEL".equals(current.tagName)) return;
         boolean contributed = false;
         // 索引循环：选区文本扁平化逐帧递归走整棵子树，for-each 迭代器分配
@@ -393,6 +401,14 @@ public final class SelectionUnits {
     }
 
     private static boolean findRawPrefix(Element unit, Element current, Node target, StringBuilder raw) {
+        if (current.getRenderChildNodes().isEmpty() && !(current instanceof Translation)) {
+            if (current.innerText != null) raw.append(current.innerText);
+            return false;
+        }
+        if (current instanceof Translation translation) {
+            raw.append(translation.getTranslatedText());
+            return false;
+        }
         for (Node child : current.getRenderChildNodes()) {
             if (child == target) return true;
             if (child instanceof TextNode textNode) {
@@ -439,17 +455,10 @@ public final class SelectionUnits {
     }
 
     private static RawText normalizeWithSpans(Element unit, String raw) {
-        String whiteSpace = Text.getWhiteSpace(unit);
-        StringBuilder normalized = new StringBuilder(raw.length());
-        ArrayList<int[]> spans = new ArrayList<>();
-        ArrayList<int[]> skipped = new ArrayList<>();
-        String value = whiteSpace == null ? "normal" : whiteSpace;
-        switch (value) {
-            case "pre", "pre-wrap", "break-spaces" -> normalizePre(raw, normalized, spans);
-            case "pre-line" -> normalizePreLine(raw, normalized, spans, skipped);
-            default -> normalizeSingleLine(raw, normalized, spans, skipped);
-        }
-        return new RawText(raw, normalized.toString(), startsOf(spans), endsOf(spans), skipped.toArray(new int[0][]));
+        var view = NormalizedText.of(raw, AuiTextLayout.whitespace(Text.getWhiteSpace(unit)));
+        return new RawText(raw, view.text(), view.sources().stream().mapToInt(Range::start).toArray(),
+                view.sources().stream().mapToInt(Range::end).toArray(),
+                view.skipped().stream().map(r -> new int[]{r.start(), r.end()}).toArray(int[][]::new));
     }
 
     /**
@@ -491,130 +500,9 @@ public final class SelectionUnits {
                                        String content, String whiteSpace) {
         int base = raw.length();
         raw.append(content);
-        StringBuilder fragmentNormalized = new StringBuilder();
-        ArrayList<int[]> fragmentSpans = new ArrayList<>();
-        String value = whiteSpace == null ? "normal" : whiteSpace;
-        switch (value) {
-            case "pre", "pre-wrap", "break-spaces" -> normalizePre(content, fragmentNormalized, fragmentSpans);
-            case "pre-line" -> {
-                ArrayList<int[]> fragmentSkipped = new ArrayList<>();
-                normalizePreLine(content, fragmentNormalized, fragmentSpans, fragmentSkipped);
-            }
-            default -> {
-                ArrayList<int[]> fragmentSkipped = new ArrayList<>();
-                normalizeSingleLine(content, fragmentNormalized, fragmentSpans, fragmentSkipped);
-            }
-        }
-        for (int i = 0; i < fragmentSpans.size(); i++) {
-            int[] span = fragmentSpans.get(i);
-            normalized.append(fragmentNormalized.charAt(i));
-            spans.add(new int[]{base + span[0], base + span[1]});
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // 原始文本 ↔ 归一化文本的逐字符映射（与 Text.normalizeWhiteSpaceContent 语义一致）
-    // ------------------------------------------------------------------
-
-    private static void normalizePre(String raw, StringBuilder normalized, ArrayList<int[]> spans) {
-        for (int i = 0; i < raw.length(); i++) {
-            char c = raw.charAt(i);
-            if (c == '\r') {
-                int spanEnd = i + 1;
-                if (i + 1 < raw.length() && raw.charAt(i + 1) == '\n') spanEnd = i + 2;
-                emit(normalized, spans, '\n', i, spanEnd);
-                if (spanEnd == i + 2) i++;
-            } else {
-                emit(normalized, spans, c, i, i + 1);
-            }
-        }
-    }
-
-    private static void normalizeSingleLine(String raw, StringBuilder normalized, ArrayList<int[]> spans, ArrayList<int[]> skipped) {
-        boolean pendingSpace = false;
-        boolean emitted = false;
-        int pendingStart = -1;
-        for (int i = 0; i < raw.length(); i++) {
-            char c = raw.charAt(i);
-            if (c == '\r') {
-                if (!pendingSpace) pendingStart = i;
-                if (i + 1 < raw.length() && raw.charAt(i + 1) == '\n') i++;
-                pendingSpace = true;
-                continue;
-            }
-            if (c == '\n' || isCollapsibleSpace(c)) {
-                if (!pendingSpace) pendingStart = i;
-                pendingSpace = true;
-                continue;
-            }
-            if (pendingSpace && emitted) {
-                emit(normalized, spans, ' ', pendingStart, i);
-            } else if (pendingSpace) {
-                // 行首空白被折叠丢弃：记录区间供选区边界扩展
-                skipped.add(new int[]{pendingStart, i});
-            }
-            emit(normalized, spans, c, i, i + 1);
-            pendingSpace = false;
-            emitted = true;
-        }
-        if (pendingSpace) {
-            // 行尾空白被折叠丢弃
-            skipped.add(new int[]{pendingStart, raw.length()});
-        }
-    }
-
-    private static void normalizePreLine(String raw, StringBuilder normalized, ArrayList<int[]> spans, ArrayList<int[]> skipped) {
-        int lineStart = 0;
-        for (int i = 0; i <= raw.length(); i++) {
-            boolean end = i >= raw.length();
-            char c = end ? '\n' : raw.charAt(i);
-            if (c == '\r') {
-                int spanEnd = i + 1;
-                if (i + 1 < raw.length() && raw.charAt(i + 1) == '\n') spanEnd = i + 2;
-                appendCollapsedLine(raw, lineStart, i, normalized, spans, skipped);
-                if (!end) emit(normalized, spans, '\n', i, spanEnd);
-                lineStart = spanEnd;
-                i = spanEnd - 1;
-                continue;
-            }
-            if (c == '\n') {
-                appendCollapsedLine(raw, lineStart, i, normalized, spans, skipped);
-                if (!end) emit(normalized, spans, '\n', i, i + 1);
-                lineStart = i + 1;
-                continue;
-            }
-        }
-    }
-
-    private static void appendCollapsedLine(String raw, int lineStart, int lineEnd, StringBuilder normalized,
-                                            ArrayList<int[]> spans, ArrayList<int[]> skipped) {
-        boolean pendingSpace = false;
-        boolean emitted = false;
-        int pendingStart = -1;
-        for (int i = lineStart; i < lineEnd; i++) {
-            char c = raw.charAt(i);
-            if (isCollapsibleSpace(c)) {
-                if (!pendingSpace) pendingStart = i;
-                pendingSpace = true;
-                continue;
-            }
-            if (pendingSpace && emitted) {
-                emit(normalized, spans, ' ', pendingStart, i);
-            } else if (pendingSpace) {
-                skipped.add(new int[]{pendingStart, i});
-            }
-            emit(normalized, spans, c, i, i + 1);
-            pendingSpace = false;
-            emitted = true;
-        }
-        if (pendingSpace) {
-            skipped.add(new int[]{pendingStart, lineEnd});
-        }
-    }
-
-    private static void emit(StringBuilder normalized, ArrayList<int[]> spans, char c, int rawStart, int rawEnd) {
-        normalized.append(c);
-        spans.add(new int[]{rawStart, rawEnd});
+        var view = NormalizedText.of(content, AuiTextLayout.whitespace(whiteSpace));
+        normalized.append(view.text());
+        for (Range span : view.sources()) spans.add(new int[]{base + span.start(), base + span.end()});
     }
 
     private static int[] startsOf(ArrayList<int[]> spans) {
@@ -627,10 +515,6 @@ public final class SelectionUnits {
         int[] result = new int[spans.size()];
         for (int i = 0; i < spans.size(); i++) result[i] = spans.get(i)[1];
         return result;
-    }
-
-    private static boolean isCollapsibleSpace(char c) {
-        return c == ' ' || c == '\t' || c == '\u000B' || c == '\f';
     }
 
     /**

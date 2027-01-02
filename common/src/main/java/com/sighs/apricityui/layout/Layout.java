@@ -1,5 +1,8 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.style.AuiTextLayout;
+import com.sighs.apricitytext.api.LayoutResult;
+import com.sighs.apricitytext.api.Constraints;
 import com.sighs.apricityui.dom.TextTransform;
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.style.*;
@@ -242,7 +245,18 @@ public final class Layout {
                     boolean crossSizeStretched, boolean verticalMainAxis) {
     }
 
+    static Text.WrappedText directLayout(Element parent, Text text, double width) {
+        var result = AuiTextLayout.layout(text, text.content, Constraints.width(Math.max(0, width)),
+                AuiTextLayout.display(parent));
+        return new Text.WrappedText(result);
+    }
+
     public record DirectTextLayout(Text text, Position position, Text.WrappedText wrapped) {
+        public LayoutResult result() {
+            return wrapped == null || wrapped.result() == null
+                    ? AuiTextLayout.singleLine(text, text.content) : wrapped.result();
+        }
+
         public List<String> lines() {
             return wrapped == null ? List.of(text.content) : wrapped.lines();
         }

@@ -1,5 +1,6 @@
 package com.sighs.apricityui.layout;
 
+import com.sighs.apricityui.resource.Font;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.style.Style;
@@ -85,6 +86,8 @@ public final class LayoutState {
     private TextFlowGeometry textFlow;
     private long textFlowLayoutDependency;
     private long textFlowTextDependency;
+
+    public TextFlowGeometry committedTextFlow() { return textFlow; }
 
     TextFlowGeometry textFlow() {
         // Standalone elements and explicit content drawing can precede the document's first commit.
@@ -231,7 +234,7 @@ public final class LayoutState {
      * dependency must be separate from geometry and hit-test dependencies.
      */
     public long textDependency() {
-        long value = 17L;
+        long value = mix(17L, Font.getMetricsRevision());
         for (Element routeElement : element.getRouteArray()) {
             value = mix(value, routeElement.getLayout().textVersion);
         }
@@ -239,7 +242,7 @@ public final class LayoutState {
     }
 
     private long usedSizeDependency() {
-        long value = 17L;
+        long value = mix(17L, Font.getMetricsRevision());
         if (element.document != null) value = mix(value, element.document.getViewportVersion());
         Element[] route = element.getRouteArray();
         for (int i = 0; i < route.length; i++) {
@@ -331,7 +334,7 @@ public final class LayoutState {
     }
 
     private long dependency(Document document, boolean includeTransform, boolean includeScroll) {
-        long value = 17L;
+        long value = mix(17L, Font.getMetricsRevision());
         if (document != null) {
             value = mix(value, document.getViewportVersion());
         }

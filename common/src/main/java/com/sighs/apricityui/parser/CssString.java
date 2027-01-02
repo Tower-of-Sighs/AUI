@@ -258,7 +258,7 @@ public final class CssString {
     public static String normalizeWordBreak(String raw) {
         String value = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
         return switch (value) {
-            case "normal", "break-all", "keep-all" -> value;
+            case "normal", "break-all", "keep-all", "break-word" -> value;
             default -> "normal";
         };
     }

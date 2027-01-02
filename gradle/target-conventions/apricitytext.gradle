@@ -1,0 +1,4 @@
+// Compile AT once in the host. Keep its tests and tools out of mod artifacts.
+def library = new File(buildscript.sourceFile.parentFile, '../../targets/apricitytext/src/main').canonicalFile
+sourceSets.main.java.srcDir new File(library, 'java')
+sourceSets.main.resources.srcDir new File(library, 'resources')

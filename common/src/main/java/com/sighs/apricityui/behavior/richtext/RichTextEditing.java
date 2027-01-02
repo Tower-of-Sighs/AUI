@@ -68,7 +68,8 @@ public final class RichTextEditing {
                     return List.of(RichTextOperation.mergeBackward(unit, mergeOffset, offset, mergeOffset));
                 }
                 if (offset <= 0) return List.of();
-                return List.of(deleteHtmlOp(unit, offset - 1, offset, offset, offset - 1));
+                int previous = RichTextSelection.edits(unit).previous(offset);
+                return List.of(deleteHtmlOp(unit, previous, offset, offset, previous));
             }
             return deleteSelectionOps(rich, selection);
         });
@@ -91,7 +92,8 @@ public final class RichTextEditing {
                     return List.of(RichTextOperation.mergeForward(unit, nextLength, next.tagName, offset, offset));
                 }
                 if (offset >= length) return List.of();
-                return List.of(deleteHtmlOp(unit, offset, offset + 1, offset, offset));
+                int next = RichTextSelection.edits(unit).next(offset);
+                return List.of(deleteHtmlOp(unit, offset, next, offset, offset));
             }
             return deleteSelectionOps(rich, selection);
         });
@@ -681,4 +683,3 @@ public final class RichTextEditing {
         List<RichTextOperation> create(RichText element, RichTextSelection selection);
     }
 }
-

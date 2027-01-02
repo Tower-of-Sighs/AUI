@@ -1209,7 +1209,8 @@ public final class Grid {
                         box.offset("top") + rows.areaStart(item.row), w, h);
                 result.put(item.element, new GridItemLayout(position, item.used, item.subgrid, area));
             }
-            else text.add(new Layout.DirectTextLayout(item.text, position, item.wrapped));
+            else text.add(new Layout.DirectTextLayout(item.text, position,
+                    Layout.directLayout(parent, item.text, columns.span(item.column, item.columnSpan))));
         }
         return new GridLayoutResult(result, List.copyOf(text), columns, rows, new Size(Math.max(0, columns.contentExtent()), Math.max(0, rows.contentExtent())));
     }

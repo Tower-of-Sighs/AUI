@@ -609,7 +609,7 @@
 .t18-compixel-light-theme .empty-state-title { color: var(--ink); font-size: var(--font-lg); }
 .t18-compixel-light-theme .empty-state-text { margin: 8px 0 16px; color: var(--ink-muted); }
 .t18-compixel-light-theme .empty-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.t18-compixel-light-theme .code-block { margin: 0 0 16px; padding: 16px; border: 2px solid var(--edge); color: var(--ink); background-color: var(--deep-dark); box-shadow: inset 0 2px 0 var(--divider); font-family: var(--font-mono); font-size: var(--font-sm); line-height: 1.6; white-space: pre-wrap; overflow: auto; }
+.t18-compixel-light-theme .code-block { margin: 0 0 16px; padding: 16px; border: 2px solid var(--edge); color: var(--ink); background-color: var(--deep-dark); box-shadow: inset 0 2px 0 var(--divider); font-family: var(--font-mono); font-size: var(--font-sm); line-height: 1.6; white-space: pre-wrap; overflow-wrap: break-word; overflow: auto; }
 .t18-compixel-light-theme .code-block code { padding: 0; border: 0; color: inherit; background-color: transparent; font-size: inherit; }
 .t18-compixel-light-theme .divider-label { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--ink-muted); font-size: var(--font-sm); }
 .t18-compixel-light-theme .divider-label::before,

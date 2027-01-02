@@ -1,5 +1,8 @@
 package com.sighs.apricityui.init;
 
+import com.sighs.apricityui.style.AuiTextLayout;
+import com.sighs.apricitytext.api.Constraints;
+import com.sighs.apricityui.style.Filter;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.element.ContentEditable;
@@ -3054,28 +3057,11 @@ public class Element extends Node {
         }
     }
 
+    /** @deprecated Draw the committed AT geometry via the standard text phase. */
+    @Deprecated
     protected void drawStaticText(PoseStack poseStack, Rect rectRenderer, Text text) {
-        if (text == null || text.content == null || text.content.isEmpty()) return;
-
-        Position contentPos = rectRenderer.getContentPosition();
-        double contentWidth = Box.of(this).innerSize().width();
-        double contentHeight = Box.of(this).innerSize().height();
-        List<String> renderLines = resolveRenderedLines(text, contentWidth, contentHeight);
-        if (renderLines.isEmpty()) return;
-
-        double textHeight = Math.max(text.lineHeight, renderLines.size() * text.lineHeight);
-        double drawY = contentPos.y + TextMetrics.computeVerticalOffset(text, contentHeight, textHeight);
-        int currentColor = Text.getFontColor(this);
-
-        for (int i = 0; i < renderLines.size(); i++) {
-            String line = renderLines.get(i);
-            double lineTop = i * text.lineHeight;
-            if (lineTop >= contentHeight) break;
-            double lineWidth = Text.measureLine(text, line);
-            double drawX = contentPos.x + TextMetrics.computeAlignedX(text, contentWidth, lineWidth, i == 0);
-            Text lineText = cloneTextForCurrentColor(text, line, currentColor);
-            FontDrawer.drawFont(poseStack, lineText, new Position(drawX - scrollLeft, drawY + lineTop));
-        }
+        textSelection.drawInnerTextSelection(poseStack, rectRenderer);
+        textSelection.drawInnerText(poseStack, rectRenderer);
     }
 
     public Position getFlexTextOffset() {
@@ -3099,17 +3085,29 @@ public class Element extends Node {
             return;
         }
         var geometry = TextFlowGeometry.of(this);
-        if (geometry.lines().isEmpty()) return;
+        if (geometry.runs().isEmpty() && geometry.decorations().isEmpty()) return;
         Position contentPos = rectRenderer.getContentPosition();
-        boolean[] baselineAnchors = resolveRunBaselineAnchors(geometry.runs());
+        for (var area : geometry.decorations()) {
+            if (!area.owner().isVisible) continue;
+            var box = Box.of(area.owner());
+            double left = area.first() ? box.getMarginLeft() : 0;
+            double right = area.last() ? box.getMarginRight() : 0;
+            var at = new Position(contentPos.x + area.x() + left - scrollLeft, contentPos.y + area.y());
+            double width = area.width() - left - right;
+            drawInlineFragmentBackground(poseStack, area.owner(), at, width, area.height());
+            if (box.getBorderHorizontal() > 0 || box.getBorderVertical() > 0) {
+                Rect.of(area.owner()).drawBorderAt(poseStack, box, at.x, at.y, width, area.height(),
+                        area.first(), area.last(), inlineOpacity(area.owner()));
+            }
+        }
         int[] selection = document != null && document.hasAnyActiveSelection()
                 && SelectionUnits.isSelectionUnit(this) ? document.resolveUnitSelectionRange(this) : null;
         Position drawPos = new Position(0, 0);
         for (var row : geometry.lines()) {
             var run = row.run();
+            if (!run.owner().isVisible) continue;
             drawPos.x = contentPos.x + row.x() - scrollLeft;
             drawPos.y = contentPos.y + row.y();
-            drawInlineFragmentBackground(poseStack, run.owner(), drawPos, row.width(), row.height());
             if (selection != null) {
                 int start = SelectionUnits.baseOffsetOfDescendant(this, row.source()) + row.start();
                 int lo = Math.max(selection[0], start);
@@ -3121,14 +3119,29 @@ public class Element extends Node {
                             (float) x1, (float) (drawPos.y + row.height()), Text.getSelectionColor(this));
                 }
             }
-            int color = Text.getFontColor(run.owner() == null ? this : run.owner());
+            int color = inlineColor(run.owner(), Text.getFontColor(run.owner()));
             Text lineText = cloneTextForCurrentColor(run.text(), row.content(), color);
-            if (baselineAnchors[row.runIndex()]) {
-                FontDrawer.drawFontOnBaseline(poseStack, lineText, drawPos, Text.renderedBaselineOffset(lineText));
-            } else {
-                FontDrawer.drawFont(poseStack, lineText, drawPos);
-            }
+            lineText.advances = row.advances();
+            FontDrawer.drawFontOnBaseline(poseStack, lineText, drawPos, Text.renderedBaselineOffset(lineText));
         }
+        for (var run : geometry.runs()) {
+            if (run.marker() == null) continue;
+            drawPos.x = contentPos.x + run.x() - scrollLeft;
+            drawPos.y = contentPos.y + run.y();
+            Text marker = cloneTextForCurrentColor(run.text(), run.marker().text(), Text.getFontColor(run.owner()));
+            FontDrawer.drawFontOnBaseline(poseStack, marker, drawPos, Text.renderedBaselineOffset(marker));
+        }
+    }
+
+    private float inlineOpacity(Element owner) {
+        float opacity = 1;
+        for (Element e = owner; e != null && e != this; e = e.parentElement) opacity *= Filter.getOpacity(e);
+        return Math.max(0, Math.min(1, opacity));
+    }
+
+    private int inlineColor(Element owner, int color) {
+        int alpha = Math.round((color >>> 24) * inlineOpacity(owner));
+        return (alpha << 24) | (color & 0xffffff);
     }
 
     private void drawInlineFragmentBackground(PoseStack poseStack, Element owner, Position drawPos, double width, double height) {
@@ -3137,7 +3150,7 @@ public class Element extends Node {
         if (!"inline".equalsIgnoreCase(style.display)) return;
         Background background = Background.of(owner);
         if (background == null || background.color == null || "unset".equals(background.color)) return;
-        int color = new Color(background.color).getValue();
+        int color = inlineColor(owner, new Color(background.color).getValue());
         if ((color >>> 24) == 0) return;
         Graph.drawFillRect(
                 PoseMatrices.of(poseStack),
@@ -3154,62 +3167,25 @@ public class Element extends Node {
                 && SelectionUnits.isSelectionUnit(this))
                 ? document.getDocumentSelection().localRangeForUnit(this)
                 : null;
-        List<String> fragments = selectionRange == null ? null : SelectionUnits.flexTextFragments(this);
-        int fragmentIndex = 0;
-        int accumulatedBase = 0;
-        var flow = TextFlowGeometry.of(this);
-        int directLineIndex = 0;
-        for (Layout.DirectTextLayout layout : flow.direct()) {
-            if (layout == null || layout.text() == null || layout.position() == null) continue;
-            Text text = layout.text();
-            int layoutLineBase = directLineIndex;
-            if (text.content != null) directLineIndex += layout.lines().size();
-            if (text.content == null || text.content.isEmpty()) continue;
-            int currentColor = Text.getFontColor(this);
+        for (var row : TextFlowGeometry.of(this).directLines()) {
+            var layout = row.layout();
             Position paintPos = getDirectLayoutTextPaintPosition(layout);
-            List<String> lines = layout.lines();
-            int[] starts = layout.lineStarts();
-            if (selectionRange == null || fragments == null) {
-                // 匿名文本项可能已按容器宽度软换行：逐行绘制，行距 lineHeight。
-                for (int i = 0; i < lines.size(); i++) {
-                    FontDrawer.drawFont(
-                            poseStack,
-                            cloneTextForCurrentColor(text, lines.get(i), currentColor),
-                            new Position(paintPos.x, paintPos.y + i * text.lineHeight)
-                    );
+            paintPos.x += row.line().x();
+            paintPos.y += row.line().top();
+            if (selectionRange != null) {
+                int start = row.base() + row.start();
+                int lo = Math.max(selectionRange[0], start);
+                int hi = Math.min(selectionRange[1], start + row.selectableLength());
+                if (lo < hi) {
+                    double x0 = paintPos.x + row.advances().xAt(lo - start);
+                    double x1 = paintPos.x + row.advances().xAt(hi - start);
+                    Graph.drawFillRect(PoseMatrices.of(poseStack), (float) x0, (float) paintPos.y,
+                            (float) x1, (float) (paintPos.y + row.line().height()), Text.getSelectionColor(this));
                 }
-                continue;
             }
-            int base = accumulatedBase;
-            if (fragmentIndex < fragments.size() && fragments.get(fragmentIndex).equals(text.content)) {
-                accumulatedBase += text.content.length();
-                fragmentIndex++;
-            } else {
-                // 片段对不上（order 参与方等特殊情况）：之后不再分段
-                fragmentIndex = fragments.size();
-            }
-            int segStart = Math.max(selectionRange[0], base);
-            int segEnd = Math.min(selectionRange[1], base + text.content.length());
-            // 选中文字保持原色；高亮背景按行拆分：行内子串量宽逻辑不变，
-            // y 按行推进，offset 用行起始索引平移。每行仍整行一次绘制，
-            // 避免分段光栅的 ink 锚定差异导致垂直错位。
-            for (int i = 0; i < lines.size(); i++) {
-                String line = lines.get(i);
-                var lineGeometry = flow.directLines().get(layoutLineBase + i);
-                int lineStart = base + starts[i];
-                int lineEnd = lineStart + line.length();
-                double lineY = paintPos.y + i * text.lineHeight;
-                int highlightStart = Math.max(segStart, lineStart);
-                int highlightEnd = Math.min(segEnd, lineEnd);
-                if (highlightStart < highlightEnd) {
-                    double x0 = paintPos.x + lineGeometry.advances().xAt(highlightStart - lineStart);
-                    double x1 = paintPos.x + lineGeometry.advances().xAt(highlightEnd - lineStart);
-                    Graph.drawFillRect(PoseMatrices.of(poseStack), (float) x0, (float) lineY,
-                            (float) x1, (float) (lineY + text.lineHeight), Text.getSelectionColor(this));
-                }
-                FontDrawer.drawFont(poseStack, cloneTextForCurrentColor(text, line, currentColor),
-                        new Position(paintPos.x, lineY));
-            }
+            Text paint = cloneTextForCurrentColor(layout.text(), row.content(), Text.getFontColor(this));
+            paint.advances = row.advances();
+            FontDrawer.drawFont(poseStack, paint, paintPos);
         }
     }
 
@@ -3237,47 +3213,11 @@ public class Element extends Node {
         return false;
     }
 
+    /** @deprecated Use the visible lines of the AT layout. */
+    @Deprecated
     public List<String> resolveRenderedLines(Text text, double contentWidth, double contentHeight) {
-        Text.WrappedText wrapped = Text.wrap(this, text);
-        List<String> lines = new ArrayList<>(wrapped.lines());
-        if (lines.isEmpty()) return lines;
-
-        int heightLineCount = Math.max(1, (int) Math.floor(contentHeight / Math.max(1.0, text.lineHeight)));
-        int lineClamp = Text.resolveLineClamp(this);
-        int visibleLineCount = lineClamp > 0 ? Math.min(heightLineCount, lineClamp) : heightLineCount;
-        boolean truncated = visibleLineCount < lines.size();
-        if (visibleLineCount < lines.size()) {
-            lines = new ArrayList<>(lines.subList(0, visibleLineCount));
-        }
-
-        if (shouldApplyClampedEllipsis(contentWidth, lineClamp, truncated)) {
-            int last = lines.size() - 1;
-            lines.set(last, TextMetrics.ellipsize(text, lines.get(last), contentWidth, true));
-        } else if (shouldApplyEllipsis(text, contentWidth)) {
-            String line = lines.get(0);
-            lines.set(0, TextMetrics.ellipsize(text, line, Math.max(0, contentWidth - Math.abs(text.textIndent)), false));
-            if (lines.size() > 1) {
-                lines = new ArrayList<>(lines.subList(0, 1));
-            }
-        }
-        return lines;
-    }
-
-    private boolean shouldApplyEllipsis(Text text, double contentWidth) {
-        if (contentWidth <= 0) return false;
-        String overflow = getComputedStyle().overflow;
-        String textOverflow = getComputedStyle().textOverflow;
-        if (!Interaction.clipsOverflow(overflow)) return false;
-        if (!"ellipsis".equalsIgnoreCase(textOverflow)) return false;
-        if (Text.allowsSoftWrap(text.whiteSpace)) return false;
-        return true;
-    }
-
-    private boolean shouldApplyClampedEllipsis(double contentWidth, int lineClamp, boolean truncated) {
-        if (contentWidth <= 0 || lineClamp <= 0 || !truncated) return false;
-        Style style = getComputedStyle();
-        return Interaction.clipsOverflow(style.overflow)
-                && "ellipsis".equalsIgnoreCase(style.textOverflow);
+        return AuiTextLayout.renderedLines(AuiTextLayout.layout(text, text.content,
+                Constraints.width(Math.max(0, contentWidth)), AuiTextLayout.display(this)));
     }
 
     @Override

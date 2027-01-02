@@ -446,56 +446,7 @@ public class Input extends AbstractText {
     }
 
     private void drawTextInput(PoseStack poseStack, Rect rectRenderer) {
-        var layout = controlTextLayout();
-        String textToShow = layout.content();
-        boolean isPlaceholder = textToShow.isEmpty() && !placeholder.isEmpty();
-        String renderContent = isPlaceholder ? placeholder : textToShow;
-
-        if (renderContent.isEmpty() && !Element.isElementFocusing(this)) return;
-
-        Text text = Text.of(this);
-        text.content = renderContent;
-        text.color = isPlaceholder ? new Color("#888888") : new Color(Text.getFontColor(this));
-
-        Position contentPos = rectRenderer.getContentPosition();
-        float drawX = (float) (contentPos.x + (isPlaceholder ? resolveTextAlignX(renderContent) : layout.align(0)) - scrollLeft);
-        float drawY = (float) singleLineDrawY(rectRenderer, text);
-
-        if (!isPlaceholder) {
-            Base.offsetPaintDepth(poseStack, 0.04f);
-            drawSingleLineSelection(poseStack, rectRenderer, textToShow, drawY, text.lineHeight);
-            Base.offsetPaintDepth(poseStack, 0.10f);
-        }
-        if (!isPlaceholder && hasSelection() && canSelectText()) {
-            int min = Math.max(0, Math.min(selMin(), textToShow.length()));
-            int max = Math.max(0, Math.min(selMax(), textToShow.length()));
-            String before = textToShow.substring(0, min);
-            String selected = textToShow.substring(min, max);
-            String after = textToShow.substring(max);
-
-            float segmentX = drawX;
-            if (!before.isEmpty()) {
-                text.content = before;
-                text.color = new Color(Text.getFontColor(this));
-                FontDrawer.drawFont(poseStack, text, new Position(segmentX, drawY));
-                segmentX = drawX + (float) layout.xAt(0, min);
-            }
-            if (!selected.isEmpty()) {
-                text.content = selected;
-                text.color = new Color("#FFFFFF");
-                FontDrawer.drawFont(poseStack, text, new Position(segmentX, drawY));
-                segmentX = drawX + (float) layout.xAt(0, max);
-            }
-            if (!after.isEmpty()) {
-                text.content = after;
-                text.color = new Color(Text.getFontColor(this));
-                FontDrawer.drawFont(poseStack, text, new Position(segmentX, drawY));
-            }
-        } else {
-            FontDrawer.drawFont(poseStack, text, new Position(drawX, drawY));
-        }
-        Base.offsetPaintDepth(poseStack, DETAIL_DEPTH_OFFSET);
-        drawSingleLineCursor(poseStack, textToShow, drawX, drawY, (float) text.lineHeight);
+        drawControlText(poseStack, rectRenderer, singleLineDrawY(rectRenderer, Text.of(this)));
     }
 
     private void drawNumberInput(PoseStack poseStack, Rect rectRenderer) {

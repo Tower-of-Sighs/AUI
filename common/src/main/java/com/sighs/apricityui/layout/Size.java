@@ -4,18 +4,15 @@ import com.sighs.apricityui.element.EmbeddedFrame;
 import com.sighs.apricityui.element.Select;
 import com.sighs.apricityui.style.*;
 
-import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.parser.CSS;
 import com.sighs.apricityui.style.Style;
 import com.sighs.apricityui.spi.AuiServices;
-import com.sighs.apricityui.resource.Font;
 
 import java.awt.Canvas;
 import java.awt.*;
-import java.text.BreakIterator;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Locale;
@@ -437,16 +434,7 @@ public record Size(double width, double height) {
             if (hasLeft) available -= resolveLength(style.left, parentWidth, 0);
             if (hasRight) available -= resolveLength(style.right, parentWidth, 0);
             double preferred = Text.wrap(text, 0).width();
-            double minimum = preferred;
-            if (Text.allowsSoftWrap(text.whiteSpace)) {
-                minimum = 0;
-                BreakIterator breaks = BreakIterator.getLineInstance(Locale.ROOT);
-                breaks.setText(text.content);
-                int start = breaks.first();
-                for (int end = breaks.next(); end != BreakIterator.DONE; start = end, end = breaks.next()) {
-                    minimum = Math.max(minimum, Text.measureLine(text, text.content.substring(start, end).stripTrailing()));
-                }
-            }
+            double minimum = Text.minContentWidth(text);
             contentWidth = Math.min(preferred, Math.max(minimum, available));
             if (unsetHeight) contentHeight = Text.wrap(text, contentWidth).height(text.lineHeight);
         }
@@ -1150,6 +1138,8 @@ public record Size(double width, double height) {
         measuring.verticalAlign = base.verticalAlign;
         measuring.whiteSpace = base.whiteSpace;
         measuring.wordBreak = base.wordBreak;
+        measuring.overflowWrap = base.overflowWrap;
+        measuring.layouts = base.layouts;
         measuring.hyphenBreak = base.hyphenBreak;
         measuring.textIndent = 0;
         measuring.letterSpacing = base.letterSpacing;
@@ -1161,4 +1151,3 @@ public record Size(double width, double height) {
         return new Size(width + size.width, height + size.height);
     }
 }
-

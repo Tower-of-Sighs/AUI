@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'common/**'
+      - 'targets/apricitytext/**'
       - 'build.gradle'
       - 'settings.gradle'
       - 'gradle.properties'
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - 'common/**'
+      - 'targets/apricitytext/**'
       - 'build.gradle'
       - 'settings.gradle'
       - 'gradle.properties'
@@ -77,6 +79,7 @@ jobs:
 
               $patterns = @(
                   '^common/',
+                  '^targets/apricitytext/',
                   '^(build\.gradle|settings\.gradle|gradle\.properties)$',
                   '^gradle/',
                   '^gradlew[^/]*$',
@@ -107,6 +110,27 @@ jobs:
         run: |
           $matrix = .\scripts\discover-targets.ps1
           "matrix=$matrix" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+  apricitytext-tests:
+    name: ApricityText (JDK ${{ matrix.java }})
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 21, 25]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build and test the standalone library
+        shell: pwsh
+        run: |
+          $wrapper = if (${{ matrix.java }} -eq 25) { '.\targets\neoforge-26.1\gradlew.bat' } else { '.\gradlew.bat' }
+          & $wrapper -p targets/apricitytext build --console plain --no-daemon
 
   common-tests:
     name: Common Unit Tests

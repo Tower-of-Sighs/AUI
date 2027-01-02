@@ -27,7 +27,7 @@
 .t13-vaporwave-theme strong{color:var(--ink-on-dark)}
 .t13-vaporwave-theme small,.t13-vaporwave-theme .text-muted{color:var(--ink-muted)}
 .t13-vaporwave-theme code,.t13-vaporwave-theme kbd{padding:2px 6px;border:2px solid var(--edge);color:var(--ink-on-dark);background:var(--surface-deep);font-family:var(--font-body)}
-.t13-vaporwave-theme .t13-vaporwave-code{margin:0;padding:14px;border:2px solid var(--edge);color:var(--success);background:var(--deep-dark);box-shadow:none;font-family:var(--font-body);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow:auto}
+.t13-vaporwave-theme .t13-vaporwave-code{margin:0;padding:14px;border:2px solid var(--edge);color:var(--success);background:var(--deep-dark);box-shadow:none;font-family:var(--font-body);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t13-vaporwave-theme .t13-vaporwave-code code{padding:0;border:0;color:inherit;background:transparent}
 .t13-vaporwave-theme hr,.t13-vaporwave-theme .t13-vaporwave-divider{height:4px;margin:16px 0;border:0;border-top:2px solid var(--canvas);border-bottom:2px solid var(--canvas)}
 .t13-vaporwave-theme img{max-width:100%;image-rendering:pixelated}
@@ -473,7 +473,7 @@
 .t13-vaporwave-theme .skeleton-title{margin-bottom:12px}
 .t13-vaporwave-theme .skeleton-text{height:14px}
 @keyframes t13-vaporwave-skeleton-sweep{0%{transform:translateX(0)}100%{transform:translateX(350%)}}
-.t13-vaporwave-theme .code-block{margin:0 0 16px;padding:14px;border:2px solid var(--edge);color:var(--success);background:var(--deep-dark);box-shadow:none;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow:auto}
+.t13-vaporwave-theme .code-block{margin:0 0 16px;padding:14px;border:2px solid var(--edge);color:var(--success);background:var(--deep-dark);box-shadow:none;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t13-vaporwave-theme .code-block code{padding:0;border:0;color:inherit;background:transparent}
 .t13-vaporwave-theme .divider-label{display:flex;align-items:center}
 .t13-vaporwave-theme .divider-label::before,.t13-vaporwave-theme .divider-label::after{border-top:2px solid var(--canvas);border-bottom:2px solid var(--canvas)}

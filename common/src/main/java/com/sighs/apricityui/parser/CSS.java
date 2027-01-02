@@ -730,6 +730,7 @@ public class CSS {
             String property = raw == null ? "" : raw.trim();
             if (property.startsWith("--")) return property;
             String normalized = property.toLowerCase(Locale.ROOT);
+            if ("word-wrap".equals(normalized)) return "overflow-wrap";
             return "-webkit-appearance".equals(normalized) ? "appearance" : normalized;
         }
 

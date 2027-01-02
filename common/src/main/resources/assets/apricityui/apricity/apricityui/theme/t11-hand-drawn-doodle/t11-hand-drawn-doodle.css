@@ -210,7 +210,7 @@
 .t11-hand-drawn-doodle-theme .empty-state-title{font-family:var(--font-display);font-size:28px;font-weight:700}
 .t11-hand-drawn-doodle-theme .empty-state-text{max-width:640px}
 .t11-hand-drawn-doodle-theme .empty-state-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
-.t11-hand-drawn-doodle-theme .code-block{overflow:auto;padding:24px;border:var(--border-width) dashed var(--edge);font-family:var(--font-mono);white-space:pre-wrap}
+.t11-hand-drawn-doodle-theme .code-block{overflow:auto;padding:24px;border:var(--border-width) dashed var(--edge);font-family:var(--font-mono);white-space:pre-wrap;overflow-wrap:break-word}
 .t11-hand-drawn-doodle-theme .code-block code{padding:0;border:0;background-color:transparent;color:inherit}
 .t11-hand-drawn-doodle-theme .divider-label{display:flex;align-items:center;gap:16px;color:var(--ink)}
 .t11-hand-drawn-doodle-theme .divider-label::before,.t11-hand-drawn-doodle-theme .divider-label::after{height:var(--border-width);flex:1 1 auto;background-color:var(--edge);content:""}

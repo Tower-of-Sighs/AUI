@@ -10,7 +10,7 @@
 .t05-curseforge-theme h5{color:var(--ink);font-family:var(--font-display)}
 .t05-curseforge-theme h6{color:var(--ink);font-family:var(--font-display)}
 .t05-curseforge-theme .font-display{color:var(--ink);font-family:var(--font-display);font-weight:400;line-height:1.15}
-.t05-curseforge-theme .t05-curseforge-code{margin:0;padding:14px;border:1px solid var(--edge);color:var(--ink);background:var(--edge);box-shadow:none;font-family:var(--font-body);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow:auto}
+.t05-curseforge-theme .t05-curseforge-code{margin:0;padding:14px;border:1px solid var(--edge);color:var(--ink);background:var(--edge);box-shadow:none;font-family:var(--font-body);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t05-curseforge-theme .t05-curseforge-code code{padding:0;border:0;color:inherit;background:transparent}
 .t05-curseforge-theme hr,.t05-curseforge-theme .t05-curseforge-divider{border-bottom:1px solid var(--chip-hover)}
 .t05-curseforge-theme img{max-width:100%;image-rendering:pixelated}
@@ -419,7 +419,7 @@
 .t05-curseforge-theme .skeleton-block{height:88px}
 .t05-curseforge-theme .skeleton-circle{width:44px;height:44px}
 @keyframes t05-curseforge-skeleton-sweep{0%{transform:translateX(0)}100%{transform:translateX(350%)}}
-.t05-curseforge-theme .code-block{margin:0 0 16px;padding:14px;border:1px solid var(--edge);color:var(--ink);background:var(--edge);box-shadow:none;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow:auto}
+.t05-curseforge-theme .code-block{margin:0 0 16px;padding:14px;border:1px solid var(--edge);color:var(--ink);background:var(--edge);box-shadow:none;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t05-curseforge-theme .code-block code{padding:0;border:0;color:inherit;background:transparent}
 .t05-curseforge-theme .divider-label{display:flex;align-items:center}
 .t05-curseforge-theme .divider-label::before,.t05-curseforge-theme .divider-label::after{content:"";flex:1 1 auto;border-bottom:1px solid var(--chip-hover)}

@@ -1,5 +1,6 @@
 package com.sighs.apricityui.render;
 
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.element.Model;
@@ -262,7 +263,7 @@ public interface RenderNode {
             // Inline SVG descendants share the root's raster, and can override its visibility.
             boolean paintsSvgContent = phase == Base.RenderPhase.BODY && target instanceof Svg
                     && WorldWindowRenderContext.shouldRenderContent();
-            if (shouldSkip(target, paintsSvgContent)) return;
+            if (shouldSkip(target, paintsSvgContent) || TextFlowGeometry.hiddenObject(target)) return;
             AABB currentClip = Mask.getCurrentClip();
             Rect rect = Rect.of(target);
             // outline 阶段绝大多数元素无事可做：先看解析结果，省掉一次剔除/取矩阵。

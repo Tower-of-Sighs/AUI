@@ -335,14 +335,21 @@ public class Rect {
 
     public void drawBorder(PoseStack poseStack) {
         Box box = paintBox();
+        drawBorderAt(poseStack, box, position.x + box.getMarginLeft(), position.y + box.getMarginTop(),
+                elementSize.width(), elementSize.height(), true, true, 1);
+    }
+
+    /** The inline box is sliced across lines. Only the first and last slice have outer side borders. */
+    public void drawBorderAt(PoseStack poseStack, Box box, double x, double y, double w, double h,
+                             boolean first, boolean last, float opacity) {
         Box.SideBorder topBorder = box.getBorderTopSide();
         Box.SideBorder rightBorder = box.getBorderRightSide();
         Box.SideBorder bottomBorder = box.getBorderBottomSide();
         Box.SideBorder leftBorder = box.getBorderLeftSide();
         float topW = (float) topBorder.size();
         float bottomW = (float) bottomBorder.size();
-        float leftW = (float) leftBorder.size();
-        float rightW = (float) rightBorder.size();
+        float leftW = first ? (float) leftBorder.size() : 0;
+        float rightW = last ? (float) rightBorder.size() : 0;
 
         if (topW <= 0 && bottomW <= 0 && leftW <= 0 && rightW <= 0) return;
 
@@ -352,14 +359,19 @@ public class Rect {
         int leftC = leftBorder.color().getValue();
         int rightC = rightBorder.color().getValue();
 
-        double x = position.x + box.getMarginLeft();
-        double y = position.y + box.getMarginTop();
-        double w = elementSize.width();
-        double h = elementSize.height();
-
         float[] radii = box.getCalculatedRadii((float) w, (float) h);
+        if (!first || !last) {
+            radii = radii.clone();
+            if (!first) radii[0] = radii[3] = 0;
+            if (!last) radii[1] = radii[2] = 0;
+        }
         float[] borders = new float[]{topW, rightW, bottomW, leftW};
         int[] colors = new int[]{topC, rightC, bottomC, leftC};
+        if (opacity < 1) {
+            for (int i = 0; i < colors.length; i++) {
+                colors[i] = (Math.round((colors[i] >>> 24) * opacity) << 24) | (colors[i] & 0xffffff);
+            }
+        }
         Box.SideBorder[] sides = {topBorder, rightBorder, bottomBorder, leftBorder};
         boolean patterned = false;
         for (Box.SideBorder side : sides) patterned |= "dashed".equals(side.type()) || "double".equals(side.type());
