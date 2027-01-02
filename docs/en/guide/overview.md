@@ -30,7 +30,7 @@ The repository currently contains these targets. This table reflects the source 
 | Fabric | 1.21.1 | Not currently executed | Not provided | 21 |
 | NeoForge | 1.21.1 | Supported | Provided | 21 |
 | Fabric | 26.1 | Not currently executed | Not provided | 25 |
-| NeoForge | 26.1 | Supported | Not provided | 25 |
+| NeoForge | 26.1 | Supported | Provided | 25 |
 | NeoForge | 26.3 | Supported | Not provided | 25 |
 | NeoForge | 26.4 | Supported | Not provided | 25 |
 
@@ -60,7 +60,7 @@ Pages and resources (CSS, images, fonts, data JSON) are referenced by **logical 
 
 **Java**: the unified entry point is `com.sighs.apricityui.ApricityUI` — `createDocument`, `new ApricityScreen(path)`, `menu(player, path).bind(...)`, `createWorldWindow(...)`.
 
-**KubeJS**: the global `ApricityUI` client/server bindings are available only on Forge 1.20.1 and NeoForge 1.21.1, with method sets isolated by side (client manages Document/Toast/WorldWindow; server manages containers). Mods can also register their own KJS bindings in supported environments.
+**KubeJS**: the global `ApricityUI` client/server bindings are available on Forge 1.20.1, NeoForge 1.21.1, and NeoForge 26.1, with method sets isolated by side (client manages Document/Toast/WorldWindow; server manages containers). Mods can also register their own KJS bindings in supported environments.
 
 Full API tables and thread/null/refresh rules: [Mod-specific API](apricity-api).
 

@@ -5,10 +5,12 @@ import com.sighs.apricityui.config.ApricityUIConfig;
 import com.sighs.apricityui.registry.ApricityMenus;
 import com.sighs.apricityui.registry.ApricityUIRegistry;
 import com.sighs.apricityui.network.NetworkPlatform;
+import com.sighs.apricityui.script.KubeJS;
 import com.sighs.apricityui.util.AuiLogging;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
@@ -28,6 +30,10 @@ public final class ApricityUINeoForge {
         }
 
         ApricityUIRegistry.scanPackages("com.sighs.apricityui.element", "com.sighs.apricityui.element");
+        if (ModList.get().isLoaded("kubejs")) {
+            KubeJS.scanPackage("com.sighs.apricityui.util.kjs");
+            KubeJS.scanPackage("com.sighs.apricityui.container.filter");
+        }
         ApricityMenus.register(modEventBus);
 
         modContainer.registerConfig(ModConfig.Type.CLIENT, ApricityUIConfig.CLIENT_SPEC,

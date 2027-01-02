@@ -3,12 +3,16 @@ package com.sighs.apricityui.neoforge;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.script.ApricityJS;
 import com.sighs.apricityui.script.ApricityScriptSupport;
+import com.sighs.apricityui.script.KubeJS;
 import com.sighs.apricityui.spi.AuiScriptService;
+import com.sighs.apricityui.startup.StartupContext;
+import net.neoforged.fml.ModList;
 
 /**
- * NeoForge 26.1 script bridge backed by the standalone Rhino runtime.
+ * NeoForge 26.1 script bridge backed by Rhino. KubeJS bindings are registered
+ * through the optional KubeJS plugin when KubeJS is present.
  *
- * <p>Rhino is optional: 26.1 has no KubeJS, so a production instance may have
+ * <p>Rhino is optional, so a production instance may have
  * no Rhino provider at all. {@link ApricityJS} cannot even be class-loaded in
  * that case (its method bodies reference Rhino types), so every entry point is
  * guarded by {@link ApricityScriptSupport#rhinoAvailable()} — without Rhino the
@@ -27,6 +31,13 @@ public final class ScriptService implements AuiScriptService {
     public void evalGlobal(String code, String documentUuid) {
         if (!ApricityScriptSupport.rhinoAvailable()) return;
         ApricityJS.evalGlobal(code, documentUuid);
+    }
+
+    @Override
+    public void startupPhase(StartupContext context) {
+        if (ModList.get().isLoaded("kubejs")) {
+            KubeJS.fireStartup(context);
+        }
     }
 
     @Override

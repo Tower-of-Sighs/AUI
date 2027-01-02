@@ -87,7 +87,7 @@ neoForge {
 repositories {
     mavenCentral()
     mavenLocal()
-    // Rhino (and KubeJS, when a 26.1 coordinate exists) live on the Latvian maven.
+    // Rhino and KubeJS for Minecraft 26.1 live on the Latvian maven.
     maven {
         name = "Latvian"
         url = "https://maven.latvian.dev/releases"
@@ -134,8 +134,8 @@ dependencies {
     // common/ compiles against the Rhino JS engine (KubeJS integration).
     compileOnly "dev.latvian.mods:rhino:${rhino_version}"
     runtimeOnly "dev.latvian.mods:rhino:${rhino_version}"
-    // KubeJS is optional: only add compileOnly+kubejs-neoforge for 26.1 when a
-    // coordinate is published; the mod main class guards on ModList.isLoaded.
+    compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_261_version}"
+    runtimeOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_261_version}"
 }
 
 tasks.named('sourcesJar', Jar).configure {
