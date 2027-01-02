@@ -30,7 +30,7 @@ ApricityUI 是一个 Minecraft 模组：用 HTML、CSS、JavaScript 写游戏 UI
 | Fabric | 1.21.1 | 当前不执行 | 不提供 | 21 |
 | NeoForge | 1.21.1 | 支持 | 提供 | 21 |
 | Fabric | 26.1 | 当前不执行 | 不提供 | 25 |
-| NeoForge | 26.1 | 支持 | 不提供 | 25 |
+| NeoForge | 26.1 | 支持 | 提供 | 25 |
 | NeoForge | 26.3 | 支持 | 不提供 | 25 |
 | NeoForge | 26.4 | 支持 | 不提供 | 25 |
 
@@ -60,7 +60,7 @@ Java 的 common API 与 HTML/CSS 渲染在这些 target 中共用。页面脚本
 
 **Java**：统一入口 `com.sighs.apricityui.ApricityUI`——`createDocument`、`new ApricityScreen(path)`、`menu(player, path).bind(...)`、`createWorldWindow(...)`。
 
-**KubeJS**：全局 `ApricityUI` 的客户端/服务端绑定仅在 Forge 1.20.1 和 NeoForge 1.21.1 提供，方法集按侧隔离（客户端管 Document/Toast/WorldWindow，服务端管容器）。模组也可在支持的环境注册自己的 KJS 绑定。
+**KubeJS**：全局 `ApricityUI` 的客户端/服务端绑定在 Forge 1.20.1、NeoForge 1.21.1 和 NeoForge 26.1 提供，方法集按侧隔离（客户端管 Document/Toast/WorldWindow，服务端管容器）。模组也可在支持的环境注册自己的 KJS 绑定。
 
 完整 API 表和线程/空值/刷新规则：[模组专属 API](apricity-api)。
 
