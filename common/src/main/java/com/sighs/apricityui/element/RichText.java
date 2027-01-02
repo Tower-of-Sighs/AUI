@@ -1,5 +1,6 @@
 package com.sighs.apricityui.element;
 
+import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.behavior.SelectionUnits;
 import com.sighs.apricityui.behavior.TextSelection;
@@ -231,7 +232,7 @@ public class RichText extends Element {
         return root;
     }
 
-    private static Element rootOf(Element element) {
+    public static Element rootOf(Element element) {
         for (Element e = element; e != null; e = e.parentElement) {
             if (e instanceof RichText) return e;
         }
@@ -384,7 +385,7 @@ public class RichText extends Element {
         Element unit = selection.getAnchorUnit();
         if (unit == null || rootOf(unit) != this) return;
 
-        RichTextNavigation.Caret caret = RichTextNavigation.caretPosition(unit, selection.getAnchorOffset());
+        RichTextNavigation.Caret caret = RichTextNavigation.caretPosition(unit, selection.getAnchorOffset(), selection.affinity());
         Text text = Text.of(unit == this ? this : unit);
         Graph.drawCursor(PoseMatrices.of(poseStack), (float) caret.x(), (float) caret.y(),
                 (float) Math.max(caret.lineHeight(), Size.DEFAULT_LINE_HEIGHT),
@@ -395,6 +396,7 @@ public class RichText extends Element {
         int[] range = selection.localRangeForUnit(this);
         if (range == null) return;
         for (Element object : collectAtomicObjects(this)) {
+            if (TextFlowGeometry.hiddenObject(object)) continue;
             Element block = blockOf(object);
             int objectStart = SelectionUnits.baseOffsetOfDescendant(block, object);
             if (objectStart < range[0] || objectStart >= range[1]) continue;

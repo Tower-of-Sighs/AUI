@@ -134,6 +134,7 @@ public final class InlineStyleDeclaration {
         if (cached != null) return cached;
         String normalized = property.trim();
         String result = normalized.startsWith("--") ? normalized : camelToKebab(normalized).toLowerCase(Locale.ROOT);
+        if ("word-wrap".equals(result)) result = "overflow-wrap";
         if (NORMALIZE_CACHE.size() < NORMALIZE_CACHE_LIMIT) {
             NORMALIZE_CACHE.putIfAbsent(property, result);
         }

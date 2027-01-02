@@ -24,7 +24,7 @@
 .t01-ore-theme strong{color:#fff}
 .t01-ore-theme small,.t01-ore-theme .text-muted{color:var(--ink-muted)}
 .t01-ore-theme code,.t01-ore-theme kbd{padding:2px 6px;border:2px solid var(--edge);color:#fff;background:var(--surface-deep);font-family:OreRegular, "Microsoft YaHei"}
-.t01-ore-theme .t01-ore-code{margin:0;padding:14px;border:3px solid var(--edge);color:#dfe7dc;background:#242527;box-shadow:inset 0 5px #171819;font-family:OreRegular, "Microsoft YaHei";font-size:13px;line-height:1.5;white-space:pre-wrap;overflow:auto}
+.t01-ore-theme .t01-ore-code{margin:0;padding:14px;border:3px solid var(--edge);color:#dfe7dc;background:#242527;box-shadow:inset 0 5px #171819;font-family:OreRegular, "Microsoft YaHei";font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t01-ore-theme .t01-ore-code code{padding:0;border:0;color:inherit;background:transparent}
 .t01-ore-theme hr,.t01-ore-theme .t01-ore-divider{height:4px;margin:16px 0;border:0;border-top:2px solid #333334;border-bottom:2px solid #5a5b5c}
 .t01-ore-theme img{max-width:100%;image-rendering:pixelated}
@@ -509,7 +509,7 @@
 .t01-ore-theme .skeleton-block{height:88px}
 .t01-ore-theme .skeleton-circle{width:44px;height:44px}
 @keyframes t01-ore-skeleton-sweep{0%{transform:translateX(0)}100%{transform:translateX(350%)}}
-.t01-ore-theme .code-block{margin:0 0 16px;padding:14px;border:3px solid var(--edge);color:#dfe7dc;background:#242527;box-shadow:inset 0 5px #171819;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow:auto}
+.t01-ore-theme .code-block{margin:0 0 16px;padding:14px;border:3px solid var(--edge);color:#dfe7dc;background:#242527;box-shadow:inset 0 5px #171819;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t01-ore-theme .code-block code{padding:0;border:0;color:inherit;background:transparent}
 .t01-ore-theme .divider-label{margin:16px 0;color:var(--ink-muted);font-size:var(--font-sm);display:flex;align-items:center;gap:10px}
 .t01-ore-theme .divider-label::before,.t01-ore-theme .divider-label::after{content:"";flex:1 1 auto;height:4px;border-top:2px solid #333334;border-bottom:2px solid #5a5b5c}

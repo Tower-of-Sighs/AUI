@@ -213,7 +213,7 @@
 .t10-neobrutalist-theme .empty-state-title{font-family:var(--font-display);font-size:28px;font-weight:900}
 .t10-neobrutalist-theme .empty-state-text{max-width:640px}
 .t10-neobrutalist-theme .empty-state-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
-.t10-neobrutalist-theme .code-block{overflow:auto;padding:24px;border:var(--border-width) solid var(--edge);background-color:var(--deep-dark);color:var(--ink-on-dark);font-family:var(--font-mono);white-space:pre-wrap}
+.t10-neobrutalist-theme .code-block{overflow:auto;padding:24px;border:var(--border-width) solid var(--edge);background-color:var(--deep-dark);color:var(--ink-on-dark);font-family:var(--font-mono);white-space:pre-wrap;overflow-wrap:break-word}
 .t10-neobrutalist-theme .code-block code{padding:0;border:0;background-color:transparent;color:inherit}
 .t10-neobrutalist-theme .divider-label{display:flex;align-items:center;gap:16px;color:var(--ink);font-weight:900}
 .t10-neobrutalist-theme .divider-label::before,.t10-neobrutalist-theme .divider-label::after{height:var(--border-width);flex:1 1 auto;background-color:var(--edge);content:""}

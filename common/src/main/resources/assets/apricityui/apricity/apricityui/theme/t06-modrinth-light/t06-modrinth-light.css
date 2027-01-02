@@ -427,7 +427,7 @@
 .t06-modrinth-light-theme .empty-state-title { color:var(--heading); font-size:24px; font-weight:800; }
 .t06-modrinth-light-theme .empty-state-text { margin:8px 0 20px; }
 .t06-modrinth-light-theme .empty-state-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
-.t06-modrinth-light-theme .code-block { margin:0 0 16px; padding:16px; border:1px solid var(--edge); border-radius:12px; color:var(--ink); background:var(--surface-deep); font-family:var(--font-mono); font-size:14px; line-height:1.6; white-space:pre-wrap; overflow:auto; }
+.t06-modrinth-light-theme .code-block { margin:0 0 16px; padding:16px; border:1px solid var(--edge); border-radius:12px; color:var(--ink); background:var(--surface-deep); font-family:var(--font-mono); font-size:14px; line-height:1.6; white-space:pre-wrap;overflow-wrap:break-word; overflow:auto; }
 .t06-modrinth-light-theme .code-block code { padding:0; border:0; color:inherit; background:transparent; font-family:inherit; font-size:inherit; }
 .t06-modrinth-light-theme .divider-label { display:flex; align-items:center; gap:16px; margin:20px 0; color:var(--ink-muted); font-size:14px; }
 .t06-modrinth-light-theme .divider-label::before,.t06-modrinth-light-theme .divider-label::after { content:""; flex:1 1 0; height:1px; background:var(--edge); }
@@ -554,6 +554,6 @@
  .t06-modrinth-light-theme .settings-control { flex-basis:100%; } .t06-modrinth-light-theme .tooltip-content { min-width:112px; max-width:160px; }
 }
 
-.t06-modrinth-light-theme .t06-modrinth-light-code { margin:0; padding:16px; border:1px solid var(--edge); border-radius:12px; color:var(--ink); background:var(--surface-deep); font-family:var(--font-mono); white-space:pre-wrap; overflow:auto; }
+.t06-modrinth-light-theme .t06-modrinth-light-code { margin:0; padding:16px; border:1px solid var(--edge); border-radius:12px; color:var(--ink); background:var(--surface-deep); font-family:var(--font-mono); white-space:pre-wrap;overflow-wrap:break-word; overflow:auto; }
 .t06-modrinth-light-theme .t06-modrinth-light-code code { padding:0; border:0; background:transparent; color:inherit; }
 .t06-modrinth-light-theme .t06-modrinth-light-divider, .t06-modrinth-light-theme .t06-modrinth-light-divider-2 { height:1px; margin:16px 0; border:0; background:var(--edge); }

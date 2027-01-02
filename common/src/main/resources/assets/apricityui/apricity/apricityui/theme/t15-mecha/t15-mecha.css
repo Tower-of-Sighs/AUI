@@ -27,7 +27,7 @@
 .t15-mecha-theme a:hover{color:var(--info);text-decoration:underline}
 .t15-mecha-theme strong{color:var(--ink-on-dark)}
 .t15-mecha-theme code,.t15-mecha-theme kbd{padding:2px 6px;border:2px solid var(--edge);color:var(--ink-on-dark);background:var(--surface-deep);font-family:var(--font-body)}
-.t15-mecha-theme .t15-mecha-code{margin:0;padding:14px;border:2px solid var(--edge);color:var(--success);background:var(--deep-dark);box-shadow:none;font-family:var(--font-body);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow:auto}
+.t15-mecha-theme .t15-mecha-code{margin:0;padding:14px;border:2px solid var(--edge);color:var(--success);background:var(--deep-dark);box-shadow:none;font-family:var(--font-body);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t15-mecha-theme .t15-mecha-code code{padding:0;border:0;color:inherit;background:transparent}
 .t15-mecha-theme hr,.t15-mecha-theme .t15-mecha-divider{height:4px;margin:16px 0;border:0;border-top:2px solid var(--deep-dark);border-bottom:2px solid var(--surface-deep)}
 .t15-mecha-theme img{max-width:100%;image-rendering:pixelated}
@@ -409,7 +409,7 @@
 .t15-mecha-theme .skeleton{background:var(--surface-deep)}
 .t15-mecha-theme .skeleton::after{background:linear-gradient(90deg, rgba(251, 191, 36, 0), rgba(251, 191, 36, .14), rgba(251, 191, 36, 0))}
 @keyframes t15-mecha-skeleton-sweep{0%{transform:translateX(0)}100%{transform:translateX(350%)}}
-.t15-mecha-theme .code-block{background:var(--deep-dark);white-space:pre-wrap;overflow:auto}
+.t15-mecha-theme .code-block{background:var(--deep-dark);white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t15-mecha-theme .divider-label::before,.t15-mecha-theme .divider-label::after{border-top:2px solid var(--deep-dark);border-bottom:2px solid var(--surface-deep)}
 .t15-mecha-theme .stepper{background:var(--surface-deep)}
 .t15-mecha-theme .stepper-button{background:var(--surface);cursor:pointer}

@@ -15,10 +15,10 @@ import com.sighs.apricityui.init.Window;
 import com.sighs.apricityui.style.Text;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -619,9 +619,23 @@ class DomSemanticsTest {
 
     @Test
     void textNodeRunsPreserveWhitespaceAroundInlineElements() {
-        assertEquals("Hello ", normalizeInlineFragment("Hello ", "normal"));
-        assertEquals(" !", normalizeInlineFragment(" !", "normal"));
-        assertEquals("line \n next", normalizeInlineFragment("line  \n  next", "pre-line"));
+        Document document = TestDocumentFactory.createDocument();
+        Element paragraph = document.createElement("p");
+        document.body.appendChild(paragraph);
+        paragraph.setAttribute("style", "width: 300px;");
+        paragraph.appendChild(new TextNode(document, "Hello "));
+        Element span = document.createElement("span");
+        span.innerText = "world";
+        paragraph.appendChild(span);
+        paragraph.appendChild(new TextNode(document, " !"));
+        assertEquals("Hello world !", NormalFlow.computeTextRuns(paragraph).stream()
+                .flatMap(run -> run.lines().stream()).collect(Collectors.joining()));
+        Element lines = document.createElement("p");
+        lines.setAttribute("style", "white-space: pre-line; width: 300px;");
+        lines.appendChild(new TextNode(document, "line  \n  next"));
+        document.body.appendChild(lines);
+        assertEquals(List.of("line", "next"), NormalFlow.computeTextRuns(lines).stream()
+                .flatMap(run -> run.lines().stream()).toList());
     }
 
     @Test
@@ -703,16 +717,6 @@ class DomSemanticsTest {
         assertEquals("20px", style.get("height"));
         assertEquals("block", style.getPropertyValue("display"));
         assertEquals("", style.getPropertyValue("missing-prop"));
-    }
-
-    private static String normalizeInlineFragment(String content, String whiteSpace) {
-        try {
-            Method method = NormalFlow.class.getDeclaredMethod("normalizeInlineTextFragment", String.class, String.class);
-            method.setAccessible(true);
-            return (String) method.invoke(null, content, whiteSpace);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
     }
 
     private static final class TestBody extends Body {

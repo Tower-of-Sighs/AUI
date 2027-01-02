@@ -1,5 +1,9 @@
 package com.sighs.apricityui.behavior.richtext;
 
+import com.sighs.apricitytext.api.Caret.Affinity;
+import com.sighs.apricityui.render.CommittedGeometry;
+import com.sighs.apricitytext.api.Offsets;
+import com.sighs.apricitytext.spi.BoundaryAnalyzer;
 import com.sighs.apricityui.behavior.SelectionUnits;
 import com.sighs.apricityui.behavior.TextSelection;
 import com.sighs.apricityui.element.RichText;
@@ -27,6 +31,15 @@ public final class RichTextSelection {
     private Element endUnit = null;
     private int endOffset = 0;
     private String direction = "none";
+    private Affinity affinity = Affinity.DOWNSTREAM;
+    private double preferredX = Double.NaN;
+
+    public Affinity affinity() { return affinity; }
+
+    private void resetNavigation() {
+        affinity = Affinity.DOWNSTREAM;
+        preferredX = Double.NaN;
+    }
     private boolean selecting = false;
     private Element lastNotifiedAnchorUnit = null;
     private int lastNotifiedAnchorOffset = -1;
@@ -63,6 +76,22 @@ public final class RichTextSelection {
             if (current instanceof RichText) return current;
         }
         return null;
+    }
+
+    static Offsets edits(Element unit) {
+        String value = SelectionUnits.flattenedSelectableText(unit);
+        var flow = unit.getLayout().committedTextFlow();
+        if (flow != null && flow.paragraphs().size() == 1) {
+            var prepared = flow.paragraphs().get(0).result().prepared();
+            if (prepared.displayText().equals(value)) return prepared.displayBoundaries().edits();
+        }
+        return BoundaryAnalyzer.unicode17().analyze(value).edits();
+    }
+
+    private static int snap(Element unit, int offset, boolean trailing) {
+        int pos = clamp(offset, 0, flattenedLength(unit));
+        var stops = edits(unit);
+        return stops.contains(pos) ? pos : trailing ? stops.next(pos) : stops.previous(pos);
     }
 
     private static int flattenedLength(Element unit) {
@@ -128,8 +157,9 @@ public final class RichTextSelection {
      */
     public void setCollapsed(Element unit, int offset) {
         if (unit == null) return;
+        resetNavigation();
         if (owner != null) owner.clearDocumentSelection();
-        int clamped = clamp(offset, 0, flattenedLength(unit));
+        int clamped = snap(unit, offset, true);
         anchorUnit = unit;
         anchorOffset = clamped;
         endUnit = unit;
@@ -152,9 +182,10 @@ public final class RichTextSelection {
             setCollapsed(unit, offset);
             return;
         }
+        resetNavigation();
         if (owner != null) owner.clearDocumentSelection();
         endUnit = unit;
-        endOffset = clamp(offset, 0, flattenedLength(unit));
+        endOffset = snap(unit, offset, offset >= anchorOffset);
         updateDirection();
         markDirty();
         notifyChange();
@@ -165,11 +196,13 @@ public final class RichTextSelection {
      */
     public void setRange(Element anchorUnit, int anchorOffset, Element endUnit, int endOffset) {
         if (anchorUnit == null || endUnit == null) return;
+        resetNavigation();
         if (owner != null) owner.clearDocumentSelection();
         this.anchorUnit = anchorUnit;
-        this.anchorOffset = clamp(anchorOffset, 0, flattenedLength(anchorUnit));
+        boolean backward = anchorUnit == endUnit && anchorOffset > endOffset;
+        this.anchorOffset = snap(anchorUnit, anchorOffset, backward || anchorUnit == endUnit && anchorOffset == endOffset);
         this.endUnit = endUnit;
-        this.endOffset = clamp(endOffset, 0, flattenedLength(endUnit));
+        this.endOffset = snap(endUnit, endOffset, !backward);
         updateDirection();
         markDirty();
         notifyChange();
@@ -192,6 +225,7 @@ public final class RichTextSelection {
      */
     public void selectAll(Element unit) {
         if (unit == null) return;
+        resetNavigation();
         if (owner != null) owner.clearDocumentSelection();
         int length = flattenedLength(unit);
         anchorUnit = unit;
@@ -245,6 +279,15 @@ public final class RichTextSelection {
             }
         } else {
             setCollapsed(target.unit(), target.offset());
+        }
+        if (event.clickCount == 1) {
+            double y = CommittedGeometry.toLocalPoint(target.unit(), event.clientX, event.clientY)[1];
+            for (var line : RichTextNavigation.linesOf(target.unit())) {
+                if (y >= line.y0() && y < line.y0() + line.lineHeight() && target.offset() == line.endNorm()) {
+                    affinity = Affinity.UPSTREAM;
+                    break;
+                }
+            }
         }
         setSelecting(true);
     }
@@ -340,7 +383,8 @@ public final class RichTextSelection {
                 return;
             }
         }
-        moveFocus(unit, offset - 1, keepSelection);
+        int previous = edits(unit).previous(offset);
+        if (previous >= 0) moveFocus(unit, previous, keepSelection);
     }
 
     public void moveRight(boolean keepSelection) {
@@ -364,7 +408,8 @@ public final class RichTextSelection {
                 return;
             }
         }
-        moveFocus(unit, offset + 1, keepSelection);
+        int next = edits(unit).next(offset);
+        if (next >= 0) moveFocus(unit, next, keepSelection);
     }
 
     /**
@@ -377,32 +422,38 @@ public final class RichTextSelection {
         return max - min == 1 && isObjectAt(anchorUnit, min);
     }
 
-    public void moveUp(boolean keepSelection) {
+    public void moveUp(boolean keepSelection) { moveVertical(-1, keepSelection); }
+    public void moveDown(boolean keepSelection) { moveVertical(1, keepSelection); }
+
+    private void moveVertical(int delta, boolean keepSelection) {
         if (!hasAnchor()) return;
-        moveFocus(endUnit, RichTextNavigation.lineMoveOffset(endUnit, endOffset, -1), keepSelection);
+        var lines = RichTextNavigation.linesOf(endUnit);
+        var current = RichTextNavigation.locateLine(lines, endOffset, affinity);
+        if (current == null) return;
+        int target = lines.indexOf(current) + delta;
+        if (target < 0 || target >= lines.size()) return;
+        double x = Double.isNaN(preferredX) ? current.xForOffset(endOffset) : preferredX;
+        var line = lines.get(target);
+        int next = line.offsetForX(x);
+        moveFocus(endUnit, next, keepSelection);
+        affinity = next == line.endNorm() ? Affinity.UPSTREAM : Affinity.DOWNSTREAM;
+        preferredX = x;
     }
 
-    // ------------------------------------------------------------------
-    // DOM 视图与内部
-    // ------------------------------------------------------------------
+    public void moveToHome(boolean keepSelection) { moveToEdge(false, keepSelection); }
+    public void moveToEnd(boolean keepSelection) { moveToEdge(true, keepSelection); }
 
-    public void moveDown(boolean keepSelection) {
+    private void moveToEdge(boolean end, boolean keepSelection) {
         if (!hasAnchor()) return;
-        moveFocus(endUnit, RichTextNavigation.lineMoveOffset(endUnit, endOffset, 1), keepSelection);
-    }
-
-    public void moveToHome(boolean keepSelection) {
-        if (!hasAnchor()) return;
-        moveFocus(endUnit, RichTextNavigation.lineStartOffset(endUnit, endOffset), keepSelection);
-    }
-
-    public void moveToEnd(boolean keepSelection) {
-        if (!hasAnchor()) return;
-        moveFocus(endUnit, RichTextNavigation.lineEndOffset(endUnit, endOffset), keepSelection);
+        var line = RichTextNavigation.locateLine(RichTextNavigation.linesOf(endUnit), endOffset, affinity);
+        if (line == null) return;
+        moveFocus(endUnit, end ? line.endNorm() : line.startNorm(), keepSelection);
+        affinity = end ? Affinity.UPSTREAM : Affinity.DOWNSTREAM;
     }
 
     private void moveFocus(Element unit, int newOffset, boolean keepSelection) {
         if (unit == null) return;
+        resetNavigation();
         int clamped = clamp(newOffset, 0, flattenedLength(unit));
         if (!keepSelection) {
             setCollapsed(unit, clamped);

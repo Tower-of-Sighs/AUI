@@ -14,7 +14,7 @@
 .t12-retro-vintage-theme strong{color:var(--ink)}
 .t12-retro-vintage-theme small,.t12-retro-vintage-theme .text-muted{color:var(--ink-muted)}
 .t12-retro-vintage-theme code,.t12-retro-vintage-theme kbd{padding:2px 6px;border:2px solid var(--edge);color:var(--ink);background:var(--surface-deep);font-family:var(--font-body)}
-.t12-retro-vintage-theme .t12-retro-vintage-code{margin:0;padding:14px;border:2px solid var(--edge);color:var(--success);background:var(--canvas);box-shadow:none;font-family:var(--font-body);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow:auto}
+.t12-retro-vintage-theme .t12-retro-vintage-code{margin:0;padding:14px;border:2px solid var(--edge);color:var(--success);background:var(--canvas);box-shadow:none;font-family:var(--font-body);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t12-retro-vintage-theme .t12-retro-vintage-code code{padding:0;border:0;color:inherit;background:transparent}
 .t12-retro-vintage-theme hr,.t12-retro-vintage-theme .t12-retro-vintage-divider{height:4px;margin:16px 0;border:0;border-top:2px solid var(--edge);border-bottom:2px solid var(--edge-light)}
 .t12-retro-vintage-theme img{max-width:100%;image-rendering:pixelated}
@@ -475,7 +475,7 @@
 .t12-retro-vintage-theme .skeleton-block{height:88px}
 .t12-retro-vintage-theme .skeleton-circle{width:44px;height:44px}
 @keyframes t12-retro-vintage-skeleton-sweep{0%{transform:translateX(0)}100%{transform:translateX(350%)}}
-.t12-retro-vintage-theme .code-block{margin:0 0 16px;padding:14px;color:var(--success);background:var(--canvas);box-shadow:none;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow:auto}
+.t12-retro-vintage-theme .code-block{margin:0 0 16px;padding:14px;color:var(--success);background:var(--canvas);box-shadow:none;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t12-retro-vintage-theme .code-block code{padding:0;border:0;color:inherit;background:transparent}
 .t12-retro-vintage-theme .divider-label{margin:16px 0;display:flex;align-items:center}
 .t12-retro-vintage-theme .divider-label::before,.t12-retro-vintage-theme .divider-label::after{content:"";flex:1 1 auto}

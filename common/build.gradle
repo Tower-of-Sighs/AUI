@@ -92,3 +92,5 @@ tasks.withType(JavaCompile).configureEach {
     // annotation, and the jar no longer carries MethodParameters.
     options.debug = false
 }
+
+apply from: file('../gradle/target-conventions/apricitytext.gradle')

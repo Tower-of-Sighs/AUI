@@ -1,5 +1,6 @@
 package com.sighs.apricityui.init;
 
+import com.sighs.apricityui.style.AuiTextLayout;
 import com.sighs.apricityui.ApricityUI;
 import com.sighs.apricityui.element.Body;
 import com.sighs.apricityui.element.Head;
@@ -67,6 +68,10 @@ import com.sighs.apricityui.style.Transition;
 import dev.latvian.mods.rhino.util.HideFromJS;
 
 public class Document {
+    private final AuiTextLayout textLayouts = new AuiTextLayout();
+
+    public AuiTextLayout textLayouts() { return textLayouts; }
+
 
     private static final String MOUSE_EVENTS_META_NAME = "aui-mouse-events";
     private static final String HYPHEN_BREAK_META_NAME = "aui-hyphen-break";
@@ -792,6 +797,7 @@ public class Document {
         clearMutationObservers();
         // 文档关闭：停止并释放本文档全部音频（含 new Audio() 游离实例）
         AudioEngine.releaseDocument(this);
+        textLayouts.close();
         // 选择单元缓存持有元素引用，随生命周期一并清空
         bumpSelectionCache();
         focus.clearFocus();

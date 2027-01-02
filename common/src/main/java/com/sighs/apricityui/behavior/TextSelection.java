@@ -1,5 +1,6 @@
 package com.sighs.apricityui.behavior;
 
+import com.sighs.apricitytext.api.HitMode;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.sighs.apricityui.element.AbstractText;
 import com.sighs.apricityui.element.EmbeddedFrame;
@@ -18,14 +19,12 @@ import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.style.Interaction;
 import com.sighs.apricityui.style.Text;
 import com.sighs.apricityui.util.TextMetrics;
-import com.sighs.apricityui.dom.TextNode;
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.event.MouseEvent;
 import com.sighs.apricityui.init.Document;
 import com.sighs.apricityui.init.Element;
 import com.sighs.apricityui.init.Node;
 
-import java.util.List;
 
 /**
  * 文档级文字选择在单个元素上的视图：负责鼠标事件、命中测试与绘制，
@@ -120,11 +119,22 @@ public final class TextSelection {
         int objectHit = locateObjectHit(unit, x, y);
         if (objectHit >= 0) return objectHit;
 
-        var lines = TextFlowGeometry.of(unit).lines();
-        if (lines.isEmpty()) return 0;
+        var flow = TextFlowGeometry.of(unit);
+        var lines = flow.lines();
         Position origin = Rect.of(unit).getContentPosition();
         double localX = x - origin.x + unit.scrollLeft;
         double localY = y - origin.y;
+        // When the whole unit participates, AT also knows about empty lines, mixed
+        // baselines, inline objects and synthetic markers. Filtered DOM units use
+        // the same fragments with offsets relative to the selectable descendants.
+        if (flow.paragraphs().size() == 1) {
+            var placement = flow.paragraphs().get(0);
+            var result = placement.result();
+            if (result.prepared().displayText().equals(SelectionUnits.flattenedSelectableText(unit))) {
+                var hit = result.hitTest(localX, localY - placement.top(), HitMode.NEAREST_CARET);
+                if (hit.isPresent()) return result.prepared().displayOffset(hit.get().caret().offset(), false);
+            }
+        }
         TextFlowGeometry.Line chosen = null;
         double bestDistance = Double.POSITIVE_INFINITY;
         for (var line : lines) {
@@ -168,6 +178,7 @@ public final class TextSelection {
             if (hit[0] >= 0) return;
             if (!(child instanceof Element childElement)) continue;
             if (SelectionUnits.isAtomicObject(childElement)) {
+                if (TextFlowGeometry.hiddenObject(childElement)) continue;
                 Element.DOMRect rect = childElement.getBoundingClientRect();
                 if (rect != null && rect.width > 0 && rect.height > 0
                         && x >= rect.x && x <= rect.x + rect.width
@@ -186,52 +197,24 @@ public final class TextSelection {
      * Flex/Grid 直接文本布局的命中：按布局位置找最近的文本块，再按字符宽度定位。
      */
     private static int locateDirectLayoutText(Element unit, double x, double y) {
-        TextFlowGeometry flow = TextFlowGeometry.of(unit);
-        List<Layout.DirectTextLayout> layouts = flow.direct();
-        if (layouts.isEmpty()) return 0;
-        List<String> fragments = SelectionUnits.flexTextFragments(unit);
-        String flattened = SelectionUnits.flattenedSelectableText(unit);
-        // 与 flex 直接文本的绘制坐标（forRender + margin）保持一致。
         Position origin = Position.forRender(unit);
         Box box = Box.of(unit);
-        double originX = origin.x + box.getMarginLeft();
-        double originY = origin.y + box.getMarginTop();
+        double px = x - origin.x - box.getMarginLeft() + unit.scrollLeft;
+        double py = y - origin.y - box.getMarginTop() + unit.scrollTop;
         int bestOffset = 0;
-        double bestDistance = Double.MAX_VALUE;
-        int fragmentIndex = 0;
-        int accumulatedBase = 0;
-        int directLineIndex = 0;
-        for (Layout.DirectTextLayout layout : layouts) {
-            if (layout == null || layout.text() == null) continue;
-            int layoutLineBase = directLineIndex;
-            if (layout.text().content != null) {
-                directLineIndex += layout.lines().size();
-            }
-            Text text = layout.text();
-            if (text == null || text.content == null || text.content.isEmpty()) continue;
-            int base = accumulatedBase;
-            if (fragmentIndex < fragments.size() && fragments.get(fragmentIndex).equals(text.content)) {
-                accumulatedBase += text.content.length();
-                fragmentIndex++;
-            } else {
-                // 片段对不上（order 参与方等特殊情况）：放弃后续分段
-                fragmentIndex = fragments.size();
-            }
-            double px = originX + layout.position().x - unit.scrollLeft;
-            double py = originY + layout.position().y - unit.scrollTop;
-            List<String> lines = layout.lines();
-            int[] starts = layout.lineStarts();
-            for (int i = 0; i < lines.size(); i++) {
-                TextFlowGeometry.DirectLine line = flow.directLines().get(layoutLineBase + i);
-                double lineY = py + i * text.lineHeight;
-                double distance = distanceFromInterval(y, lineY, lineY + text.lineHeight);
-                if (distance > bestDistance) continue;
-                bestDistance = distance;
-                int local = line.advances().offsetAt(x - px);
-                bestOffset = Math.min(base + line.start() + local, flattened.length());
-            }
+        double bestDistance = Double.POSITIVE_INFINITY;
+        for (var row : TextFlowGeometry.of(unit).directLines()) {
+            var line = row.line();
+            Position position = row.layout().position();
+            double dx = px - position.x - line.x();
+            double dy = py - position.y - line.top();
+            double distance = Math.hypot(distanceFromInterval(dy, 0, line.height()),
+                    distanceFromInterval(dx, 0, row.width()));
+            if (distance >= bestDistance) continue;
+            bestDistance = distance;
+            bestOffset = row.base() + row.start() + Math.min(row.selectableLength(), row.advances().offsetAt(dx));
         }
-        return bestOffset;
+        return Math.min(bestOffset, SelectionUnits.flattenedSelectableText(unit).length());
     }
 
     /**
@@ -251,25 +234,12 @@ public final class TextSelection {
         Box box = Box.of(unit);
         double ox = origin.x + box.getMarginLeft();
         double oy = origin.y + box.getMarginTop();
-        TextFlowGeometry flow = TextFlowGeometry.of(unit);
-        int directLineIndex = 0;
-        for (Layout.DirectTextLayout layout : flow.direct()) {
-            int layoutLineBase = directLineIndex;
-            if (layout != null && layout.text() != null && layout.text().content != null) {
-                directLineIndex += layout.lines().size();
-            }
-            if (layout == null || layout.text() == null || layout.position() == null) continue;
-            Text text = layout.text();
-            if (text.content == null || text.content.isEmpty()) continue;
-            double px = ox + layout.position().x - unit.scrollLeft;
-            double py = oy + layout.position().y - unit.scrollTop;
-            // 软换行后逐行判定：y 落在某一行内且 x 不超出该行宽度。
-            for (int i = 0; i < layout.lines().size(); i++) {
-                TextFlowGeometry.DirectLine line = flow.directLines().get(layoutLineBase + i);
-                double lineY = py + i * text.lineHeight;
-                if (y >= lineY && y < lineY + text.lineHeight
-                        && x >= px && x <= px + line.width()) return true;
-            }
+        for (var row : TextFlowGeometry.of(unit).directLines()) {
+            Position position = row.layout().position();
+            double px = ox + position.x + row.line().x() - unit.scrollLeft;
+            double py = oy + position.y + row.line().top() - unit.scrollTop;
+            if (y >= py && y < py + row.line().height() && x >= px
+                    && x <= px + row.advances().xAt(row.selectableLength())) return true;
         }
         return false;
     }
@@ -662,6 +632,7 @@ public final class TextSelection {
         for (var line : lines) {
             Text text = TextMetrics.cloneTextForSegment(line.text(), line.content(), Color.BLACK);
             text.color = color;
+            text.advances = line.advances();
             reusableLinePos.x = origin.x + line.x() - owner.scrollLeft;
             reusableLinePos.y = origin.y + line.y();
             FontDrawer.drawFont(poseStack, text, reusableLinePos);

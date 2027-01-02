@@ -27,7 +27,7 @@ class NormalFlowInlineTest {
         document.body.setAttribute("style", "width: 300px; height: 200px;");
 
         Element parent = new Element(document, "div");
-        parent.setAttribute("style", "width: 36px;");
+        parent.setAttribute("style", "width: 36px; overflow-wrap: break-word;");
         document.body.appendChild(parent);
 
         Element span = new Element(document, "span");
@@ -40,7 +40,7 @@ class NormalFlowInlineTest {
         tail.appendChild(new TextNode(document, "z"));
         parent.appendChild(tail);
 
-        assertTrue(Position.getOffset(tail).y > 0);
+        assertTrue(Position.getOffset(tail).y > 0, "tail should be on a continuation line");
     }
 
     @Test
@@ -49,7 +49,7 @@ class NormalFlowInlineTest {
         document.body.setAttribute("style", "width: 300px; height: 200px;");
 
         Element parent = new Element(document, "div");
-        parent.setAttribute("style", "width: 36px;");
+        parent.setAttribute("style", "width: 36px; overflow-wrap: break-word;");
         document.body.appendChild(parent);
 
         parent.appendChild(new TextNode(document, "ab"));
@@ -75,7 +75,7 @@ class NormalFlowInlineTest {
         document.body.setAttribute("style", "width: 300px; height: 200px;");
 
         Element parent = new Element(document, "div");
-        parent.setAttribute("style", "width: 36px;");
+        parent.setAttribute("style", "width: 36px; overflow-wrap: break-word;");
         document.body.appendChild(parent);
 
         Element outer = new Element(document, "span");
@@ -91,7 +91,7 @@ class NormalFlowInlineTest {
         tail.appendChild(new TextNode(document, "yz"));
         parent.appendChild(tail);
 
-        assertTrue(Position.getOffset(tail).y > 0);
+        assertTrue(Position.getOffset(tail).y > 0, "tail should be on a continuation line");
     }
 
     @Test
@@ -150,12 +150,13 @@ class NormalFlowInlineTest {
         }
 
         assertTrue(sawOuter);
-        List<NormalFlow.TextRunLayout> innerRuns = NormalFlow.computeTextRuns(inner);
+        List<NormalFlow.TextRunLayout> innerRuns = NormalFlow.computeTextRuns(parent).stream()
+                .filter(run -> run.owner() == inner).toList();
         assertFalse(innerRuns.isEmpty());
         assertTrue(innerRuns.stream().allMatch(run -> run.owner() == inner));
         assertTrue(innerRuns.stream().allMatch(run -> run.text().color.getValue() == Text.getFontColor(inner)));
-        assertTrue(innerRuns.stream().anyMatch(run -> run.lineCount() > 1));
-        assertFalse(NormalFlow.isInlineTextPaintedByAncestor(inner));
+        assertTrue(innerRuns.stream().map(NormalFlow.TextRunLayout::y).distinct().count() > 1);
+        assertTrue(NormalFlow.isInlineTextPaintedByAncestor(inner));
     }
 
     @Test
@@ -164,7 +165,7 @@ class NormalFlowInlineTest {
         document.body.setAttribute("style", "width: 300px; height: 200px;");
 
         Element parent = new Element(document, "div");
-        parent.setAttribute("style", "width: 72px;");
+        parent.setAttribute("style", "width: 72px; overflow-wrap: break-word;");
         document.body.appendChild(parent);
 
         Element prefix = new Element(document, "span");
@@ -184,10 +185,10 @@ class NormalFlowInlineTest {
         parent.appendChild(outer);
         parent.appendChild(tail);
 
-        assertFalse(NormalFlow.isInlineTextPaintedByAncestor(prefix));
-        assertFalse(NormalFlow.isInlineTextPaintedByAncestor(tail));
-        assertTrue(Position.getOffset(tail).y > 0);
-        assertTrue(Size.of(tail).width() < 72);
+        assertTrue(NormalFlow.isInlineTextPaintedByAncestor(prefix));
+        assertTrue(NormalFlow.isInlineTextPaintedByAncestor(tail));
+        assertTrue(Position.getOffset(tail).y > 0, "tail should be on a continuation line");
+        assertTrue(Size.of(tail).width() < 72, "tail width " + Size.of(tail).width());
         for (NormalFlow.TextRunLayout run : NormalFlow.computeTextRuns(parent)) {
             if (run.owner() == prefix || run.owner() == tail) {
                 assertTrue(Text.measureLine(run.text(), run.lines().get(0)) < 72);

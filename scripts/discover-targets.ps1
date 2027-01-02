@@ -44,6 +44,8 @@ if (-not (Test-Path -LiteralPath $TargetsRoot -PathType Container)) {
 
 $entries = @()
 foreach ($directory in Get-ChildItem -LiteralPath $TargetsRoot -Directory | Sort-Object Name) {
+    # These are independent Java libraries. Keep validating every game target below.
+    if ($directory.Name -in @('apricitytext', 'apricitylayout')) { continue }
     $descriptor = Join-Path $directory.FullName 'ci.properties'
     $wrapper = Join-Path $directory.FullName 'gradlew.bat'
 

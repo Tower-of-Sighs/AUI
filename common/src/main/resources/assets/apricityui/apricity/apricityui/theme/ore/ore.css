@@ -213,6 +213,7 @@
   font-size: 13px;
   line-height: 1.5;
   white-space: pre-wrap;
+  overflow-wrap: break-word;
   overflow: auto;
 }
 .ore-theme .ore-code code { padding: 0; border: 0; color: inherit; background: transparent; }

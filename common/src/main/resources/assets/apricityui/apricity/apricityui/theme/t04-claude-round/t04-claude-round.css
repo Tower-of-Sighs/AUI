@@ -21,7 +21,7 @@
 .t04-claude-round-theme strong{color:var(--ink-on-dark)}
 .t04-claude-round-theme small,.t04-claude-round-theme .text-muted{color:var(--ink-muted)}
 .t04-claude-round-theme code,.t04-claude-round-theme kbd{padding:2px 6px;border:1px solid var(--edge);color:var(--ink-on-dark);background:var(--surface-deep);font-family:var(--font-body)}
-.t04-claude-round-theme .t04-claude-round-code{margin:0;padding:14px;border:1px solid var(--edge);color:var(--ink);background:var(--deep-dark);box-shadow:none;font-family:var(--font-body);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow:auto}
+.t04-claude-round-theme .t04-claude-round-code{margin:0;padding:14px;border:1px solid var(--edge);color:var(--ink);background:var(--deep-dark);box-shadow:none;font-family:var(--font-body);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t04-claude-round-theme .t04-claude-round-code code{padding:0;border:0;color:inherit;background:transparent}
 .t04-claude-round-theme hr,.t04-claude-round-theme .t04-claude-round-divider{height:4px;border:0;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge-light)}
 .t04-claude-round-theme img{max-width:100%;image-rendering:pixelated}
@@ -495,7 +495,7 @@
 .t04-claude-round-theme .skeleton-block{height:88px}
 .t04-claude-round-theme .skeleton-circle{width:44px;height:44px}
 @keyframes t04-claude-round-skeleton-sweep{0%{transform:translateX(0)}100%{transform:translateX(350%)}}
-.t04-claude-round-theme .code-block{margin:0 0 16px;padding:14px;border:1px solid var(--edge);color:var(--ink);background:var(--deep-dark);box-shadow:none;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow:auto}
+.t04-claude-round-theme .code-block{margin:0 0 16px;padding:14px;border:1px solid var(--edge);color:var(--ink);background:var(--deep-dark);box-shadow:none;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:break-word;overflow:auto}
 .t04-claude-round-theme .code-block code{padding:0;border:0;color:inherit;background:transparent}
 .t04-claude-round-theme .divider-label{margin:16px 0;color:var(--ink-muted);font-size:var(--font-sm);display:flex;align-items:center}
 .t04-claude-round-theme .divider-label::before,.t04-claude-round-theme .divider-label::after{content:"";flex:1 1 auto;height:4px;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge-light)}

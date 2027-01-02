@@ -1,0 +1,48 @@
+// Use only with: gradlew -p common -I ../tools/apricitytext/benchmark.gradle benchmarkText
+// Probe a private copy so that counters never affect the distributed classes.
+gradle.projectsEvaluated {
+    def host = gradle.rootProject
+    if (host.projectDir.name != 'common') return
+    def dir = host.layout.buildDirectory.dir('apricitytext-benchmark').get().asFile
+    def original = host.file('src/main/java/com/sighs/apricityui/style/Text.java')
+    def generated = new File(dir, 'src/Text.java')
+    def probe = host.tasks.register('prepareTextProbe') {
+        inputs.file original
+        outputs.file generated
+        doLast {
+            String body = original.getText('UTF-8')
+            String lookup = 'int base = lineWidthCacheSet('
+            String miss = 'double measured = measureLineUncached('
+            String method = 'static double fontWidth('
+            if (![lookup, miss, method].every { body.count(it) == 1 }) {
+                throw new GradleException('Update the font measurement probes in benchmark.gradle')
+            }
+            generated.parentFile.mkdirs()
+            generated.setText(body.replace(method, 'public static long queries, misses;\n    ' + method)
+                    .replace(lookup, 'queries++;\n        ' + lookup)
+                    .replace(miss, 'misses++;\n        ' + miss), 'UTF-8')
+        }
+    }
+    def compile = host.tasks.register('compileTextBenchmark', JavaCompile) {
+        dependsOn probe, host.tasks.named('testClasses')
+        source host.file('../tools/apricitytext/TextBenchmark.java')
+        source generated
+        destinationDirectory.set(new File(dir, 'classes'))
+        classpath = host.sourceSets.test.output + host.sourceSets.main.output + host.sourceSets.main.compileClasspath
+        javaCompiler.set(host.javaToolchains.compilerFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+        options.encoding = 'UTF-8'
+        options.compilerArgs.add('-proc:none')
+    }
+    def runs = (1..3).collect { int index ->
+        host.tasks.register('benchmarkTextRun' + index, JavaExec) {
+            dependsOn compile
+            javaLauncher.set(host.javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+            classpath = host.files(new File(dir, 'classes')) + host.tasks.named('test').get().classpath
+            mainClass.set('com.sighs.apricityui.layout.TextBenchmark')
+            minHeapSize = '512m'
+            maxHeapSize = '512m'
+            systemProperty 'java.awt.headless', 'true'
+        }
+    }
+    host.tasks.register('benchmarkText') { dependsOn runs }
+}

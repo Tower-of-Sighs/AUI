@@ -257,7 +257,21 @@ public class FontDrawer {
                 Position drawPosition = baselineAnchored
                         ? new Position(position.x, y + baselineOffset - Text.renderedAscent(text))
                         : new Position(position.x, y);
-                AuiServices.client().drawDefaultFont(poseStack, text, line, drawPosition);
+                // Minecraft draws a full string without CSS spacing. Keep that fast path
+                // unless AT placed clusters separately or advanced to a tab stop.
+                if (text.advances == null || text.letterSpacing == 0 && line.indexOf('\t') < 0) {
+                    AuiServices.client().drawDefaultFont(poseStack, text, line, drawPosition);
+                } else {
+                    int from = 0;
+                    for (int end = 1; end <= line.length(); end++) {
+                        if (end < line.length() && !text.advances.isStop(end)) continue;
+                        if (line.charAt(from) != '\t') {
+                            Position at = new Position(drawPosition.x + text.advances.xAt(from), drawPosition.y);
+                            AuiServices.client().drawDefaultFont(poseStack, text, line.substring(from, end), at);
+                        }
+                        from = end;
+                    }
+                }
             }
             if (nl < 0) break;
             y += text.lineHeight;
@@ -331,7 +345,7 @@ public class FontDrawer {
         // 吸附只在物理像素空间进行，所以任意 DPI 缩放（logicalScale）下都成立。
         double res = 1.0d / drawScale;
         double snapOrigin = Math.round(originX * res) / res;
-        double letterSpacing = text.letterSpacing;
+        int logicalOffset = 0;
         double cursor = snapOrigin;
         int index = 0;
         java.awt.Font firstFont = null;
@@ -352,13 +366,15 @@ public class FontDrawer {
                         || (stroke != null && stroke.hasInk && !stroke.drawable())) {
                     markPaintIncomplete();
                 }
+                if (text.advances != null && text.advances.isStop(logicalOffset)) {
+                    cursor = snapOrigin + text.advances.xAt(logicalOffset);
+                }
+                logicalOffset += Character.charCount(cp);
                 penX[index] = cursor;
                 index++;
                 if (fill != null) {
-                    // 逐字形 advance 累加。曾担心它漏掉 kerning（measureLine 用 getStringBounds），
-                    // 但实测 Java2D 对该表与系统字体都不在 getStringBounds 里应用 kerning，
-                    // 两者本就一致，故不做每帧多建双字形 GlyphVector 的"修正"。
-                    cursor += fill.advance() * drawScale + letterSpacing;
+                    // Only the glyphs inside a cluster use the rasterizer's local advances.
+                    cursor += fill.advance() * drawScale + (text.advances == null ? text.letterSpacing : 0);
                     if (fill.hasInk) {
                         inkTop = Math.min(inkTop, fill.inkTop() * drawScale);
                         inkBottom = Math.max(inkBottom, (fill.inkTop() + fill.inkHeight()) * drawScale);

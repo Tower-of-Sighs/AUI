@@ -373,7 +373,8 @@ public class Flex {
                             ? new Position(textPos.x, mirrored)
                             : new Position(mirrored, textPos.y);
                 }
-                layouts.add(new Layout.DirectTextLayout(participant.text(), textPos, participant.wrapped()));
+                layouts.add(new Layout.DirectTextLayout(participant.text(), textPos,
+                        Layout.directLayout(parent, participant.text(), columnMainAxis ? usedCross : mainSize)));
             }
             if (columnMainAxis) {
                 cursorY += mainSize + mainAxisAutoMarginAfter(participant, true, autoMarginShare);
@@ -474,7 +475,7 @@ public class Flex {
                     double physicalY = parentBox.offset("top") + (crossReversed
                             ? Math.max(0, availableCross - usedCross - logicalY) : logicalY);
                     layouts.add(new Layout.DirectTextLayout(participant.text(),
-                            new Position(physicalX, physicalY), participant.wrapped()));
+                            new Position(physicalX, physicalY), Layout.directLayout(parent, participant.text(), itemSize.width())));
                 }
                 cursorX += itemSize.width();
                 if (index + 1 < lineParticipants.size()) {
@@ -1809,14 +1810,6 @@ public class Flex {
         Text text = Layout.directText(parent, rawContent);
         if (text == null) return null;
         Text.WrappedText wrapped = Text.wrap(text, wrapWidth);
-        if (wrapWidth > 0 && wrapped.lines().size() > 1) {
-            // 精确贴合守卫（与上方 re-wrap FP roundoff 注释同源）：折行的逐码点
-            // 累加宽与整段测量存在字距/浮点微差，shrink-to-fit 容器的可用宽又
-            // 恰好等于文本 max-content 宽时会把恰好放得下的整段错折成两行。
-            // max-content 宽若真的放得下（≤ wrapWidth + 容差）则保持不折行。
-            Text.WrappedText unwrapped = Text.wrap(text, 0);
-            if (unwrapped.width() <= wrapWidth + 0.5) wrapped = unwrapped;
-        }
         text.size = new Size(wrapped.width(), wrapped.height(text.lineHeight));
         return new FlexParticipant(null, text, text.size, -1, wrapped);
     }

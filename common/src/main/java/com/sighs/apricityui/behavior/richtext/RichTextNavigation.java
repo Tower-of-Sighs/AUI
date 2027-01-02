@@ -1,17 +1,15 @@
 package com.sighs.apricityui.behavior.richtext;
 
-import com.sighs.apricityui.behavior.SelectionUnits;
-import com.sighs.apricityui.element.AbstractText;
+import com.sighs.apricitytext.api.Caret.Affinity;
+import com.sighs.apricitytext.api.Fragment;
+import java.util.IdentityHashMap;
 import com.sighs.apricityui.init.Element;
-import com.sighs.apricityui.init.Node;
 import com.sighs.apricityui.layout.TextFlowGeometry;
 import com.sighs.apricityui.layout.Position;
-import com.sighs.apricityui.layout.Size;
 import com.sighs.apricityui.render.Rect;
 import com.sighs.apricityui.style.Text;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -24,80 +22,49 @@ public final class RichTextNavigation {
      * 单元的全部视觉行（y0 优先排序；原子对象段并入其所属文本行）。
      */
     public static List<VisualLine> linesOf(Element unit) {
-        List<VisualLine> result = new ArrayList<>();
-        if (unit == null) return result;
+        if (unit == null) return List.of();
         var flow = TextFlowGeometry.of(unit);
-        var lines = flow.lines();
-        List<RunSegment> objectRows = new ArrayList<>();
-        collectObjectSegments(unit, unit, objectRows);
-        if (lines.isEmpty() && flow.leaf().isEmpty() && objectRows.isEmpty()) return result;
-
         Position origin = Rect.of(unit).getContentPosition();
-        List<RunSegment> rows = new ArrayList<>();
-        for (var line : lines) {
-            int start = SelectionUnits.baseOffsetOfDescendant(unit, line.source()) + line.start();
-            rows.add(new RunSegment(line.run().text(), line.content(), start,
-                    origin.x + line.x() - unit.scrollLeft, origin.y + line.y(), line.width(), line.advances()));
-        }
-        for (var line : flow.leaf()) {
-            rows.add(new RunSegment(line.text(), line.content(), line.start(),
-                    origin.x + line.x() - unit.scrollLeft, origin.y + line.y(), line.width(), line.advances()));
-        }
-        rows.sort(Comparator.comparingDouble(RunSegment::y0).thenComparingDouble(RunSegment::x0));
-        for (int i = 0; i < rows.size(); i++) {
-            RunSegment first = rows.get(i);
-            List<RunSegment> group = new ArrayList<>();
-            group.add(first);
-            int startNorm = first.startNorm();
-            int endNorm = first.startNorm() + first.content().length();
-            double y0 = first.y0();
-            double lineHeight = first.text().lineHeight;
-            int j = i + 1;
-            while (j < rows.size()) {
-                RunSegment next = rows.get(j);
-                if (Math.abs(y0 - next.y0()) > lineHeight * 0.5) break;
-                group.add(next);
-                startNorm = Math.min(startNorm, next.startNorm());
-                endNorm = Math.max(endNorm, next.startNorm() + next.content().length());
-                j++;
-            }
-            group.sort(Comparator.comparingDouble(RunSegment::x0));
-            result.add(new VisualLine(startNorm, endNorm, y0, lineHeight, group));
-            i = j - 1;
-        }
-        // 原子对象段并入其 startNorm 所在的文本行（对象在文本段之间）
-        for (RunSegment object : objectRows) {
-            int targetIndex = -1;
-            for (int i = 0; i < result.size(); i++) {
-                VisualLine line = result.get(i);
-                if (object.startNorm() >= line.startNorm() && object.startNorm() <= line.endNorm()) {
-                    targetIndex = i;
-                    break;
+        double x = origin.x - unit.scrollLeft;
+        List<VisualLine> rows = new ArrayList<>();
+        var parts = new IdentityHashMap<Fragment, TextFlowGeometry.Line>();
+        for (var line : flow.lines()) parts.put(line.run().fragment(), line);
+        int base = 0;
+        for (var placement : flow.paragraphs()) {
+            var layout = placement.result();
+            for (var line : layout.visibleLines()) {
+                double y = origin.y + placement.top() + line.top();
+                List<RunSegment> segments = new ArrayList<>();
+                for (var part : line.fragments()) {
+                    var row = parts.get(part);
+                    int offset = base + part.displayRange().start();
+                    Text text = row == null ? Text.of(unit) : row.run().text();
+                    var advances = row == null ? TextFlowGeometry.Advances.of(layout, part) : row.advances();
+                    String content = part.object() == null ? layout.text(part) : "";
+                    segments.add(new RunSegment(text, content, offset, x + part.originX(), y,
+                            part.bounds().width(), advances));
                 }
+                var range = line.displayRange();
+                rows.add(new VisualLine(base + range.start(), base + range.end(), y, line.height(),
+                        List.copyOf(segments), x + line.x()));
             }
-            if (targetIndex < 0) {
-                // 无匹配文本行（如仅含对象）：独立成行
-                result.add(new VisualLine(object.startNorm(), object.startNorm() + 1,
-                        object.y0(), object.text().lineHeight, List.of(object)));
-                continue;
-            }
-            VisualLine line = result.get(targetIndex);
-            List<RunSegment> merged = new ArrayList<>(line.segments());
-            merged.add(object);
-            merged.sort(Comparator.comparingDouble(RunSegment::x0));
-            int startNorm = Math.min(line.startNorm(), object.startNorm());
-            int endNorm = Math.max(line.endNorm(), object.startNorm() + 1);
-            result.set(targetIndex, new VisualLine(startNorm, endNorm, line.y0(), line.lineHeight(), merged));
+            base += layout.prepared().displayText().length();
         }
-        return result;
+        return rows;
     }
 
     /**
      * 包含给定归一化偏移的视觉行；偏移落在行间隙时取最近行。
      */
     public static VisualLine locateLine(Element unit, int normOffset) {
-        List<VisualLine> lines = linesOf(unit);
+        return locateLine(linesOf(unit), normOffset, Affinity.UPSTREAM);
+    }
+
+    static VisualLine locateLine(List<VisualLine> lines, int normOffset, Affinity affinity) {
         if (lines.isEmpty()) return null;
+        if (affinity == Affinity.DOWNSTREAM) {
+            for (var line : lines) if (line.startNorm() == normOffset) return line;
+        }
         for (VisualLine line : lines) {
             if (normOffset >= line.startNorm() && normOffset <= line.endNorm()) {
                 return line;
@@ -163,32 +130,16 @@ public final class RichTextNavigation {
      * 归一化偏移 → 光标坐标（左上角 + 行高），供画光标。
      */
     public static Caret caretPosition(Element unit, int normOffset) {
-        VisualLine line = locateLine(unit, normOffset);
-        if (line == null) {
-            return new Caret(0, 0, Size.DEFAULT_LINE_HEIGHT);
-        }
-        return new Caret(line.xForOffset(normOffset), line.y0(), line.lineHeight());
+        return caretPosition(unit, normOffset, Affinity.UPSTREAM);
     }
 
-    /**
-     * 收集单元内的原子对象段（宽度 = 对象盒子宽）。
-     */
-    private static void collectObjectSegments(Element unit, Element current, List<RunSegment> out) {
-        for (Node child : current.getRenderChildNodes()) {
-            if (!(child instanceof Element childElement)) continue;
-            if (SelectionUnits.isAtomicObject(childElement)) {
-                Element.DOMRect rect = childElement.getBoundingClientRect();
-                double x0 = rect != null ? rect.x : 0;
-                double y0 = rect != null ? rect.y : 0;
-                double width = rect != null && rect.width > 0 ? rect.width : 0;
-                int startNorm = SelectionUnits.baseOffsetOfDescendant(unit, childElement);
-                out.add(new RunSegment(Text.of(unit), "", startNorm, x0, y0, width));
-                continue;
-            }
-            if (childElement instanceof AbstractText) continue;
-            if (SelectionUnits.isLineBreak(childElement)) continue;
-            collectObjectSegments(unit, childElement, out);
+    public static Caret caretPosition(Element unit, int normOffset, Affinity affinity) {
+        VisualLine line = locateLine(linesOf(unit), normOffset, affinity);
+        if (line == null) {
+            var origin = Rect.of(unit).getContentPosition();
+            return new Caret(origin.x - unit.scrollLeft, origin.y, Text.of(unit).lineHeight);
         }
+        return new Caret(line.xForOffset(normOffset), line.y0(), line.lineHeight());
     }
 
     /**
@@ -205,33 +156,24 @@ public final class RichTextNavigation {
      * 一个视觉行：多个 run 段的合并（段按 x0 顺序，行内偏移经各段度量）。
      */
     public record VisualLine(int startNorm, int endNorm, double y0, double lineHeight,
-                             List<RunSegment> segments) {
+                             List<RunSegment> segments, double originX) {
+        @Deprecated
+        public VisualLine(int startNorm, int endNorm, double y0, double lineHeight, List<RunSegment> segments) {
+            this(startNorm, endNorm, y0, lineHeight, segments, segments.isEmpty() ? 0 : segments.get(0).x0());
+        }
 
         /**
          * 行内归一化偏移 → 绝对 X 坐标。
          */
         public double xForOffset(int normOffset) {
-            double x = 0;
-            for (RunSegment segment : segments) {
-                int segmentEnd = segment.startNorm() + segment.content().length();
-                if (segment.content().isEmpty()) {
-                    // 原子对象段：占 1 个归一化字符
-                    segmentEnd = segment.startNorm() + 1;
-                }
-                if (normOffset <= segment.startNorm()) {
-                    break;
-                }
-                if (normOffset >= segmentEnd) {
-                    x += segment.width();
-                    continue;
-                }
-                if (segment.content().isEmpty()) {
-                    break;
-                }
-                x += segment.advances().xAt(normOffset - segment.startNorm());
-                break;
+            double x = originX;
+            for (var segment : segments) {
+                if (normOffset <= segment.startNorm()) return segment.x0();
+                int relative = normOffset - segment.startNorm();
+                if (relative < segment.content().length()) return segment.x0() + segment.advances().xAt(relative);
+                x = segment.x0() + segment.width();
             }
-            return segments.isEmpty() ? 0 : segments.get(0).x0() + x;
+            return x;
         }
 
         /**
@@ -239,23 +181,11 @@ public final class RichTextNavigation {
          */
         public int offsetForX(double x) {
             if (segments.isEmpty()) return startNorm;
-            double x0 = segments.get(0).x0();
-            double relative = x - x0;
-            double acc = 0;
-            for (RunSegment segment : segments) {
-                if (segment.content().isEmpty()) {
-                    // 原子对象段：宽度内任意点 → 对象起点
-                    if (relative <= acc + segment.width()) {
-                        return segment.startNorm();
-                    }
-                    acc += segment.width();
-                    continue;
+            for (var segment : segments) {
+                if (x <= segment.x0() + segment.width()) {
+                    return segment.startNorm() + (segment.content().isEmpty() ? 0
+                            : segment.advances().offsetAt(x - segment.x0()));
                 }
-                double segmentWidth = segment.width();
-                if (relative <= acc + segmentWidth) {
-                    return segment.startNorm() + segment.advances().offsetAt(relative - acc);
-                }
-                acc += segmentWidth;
             }
             return endNorm;
         }

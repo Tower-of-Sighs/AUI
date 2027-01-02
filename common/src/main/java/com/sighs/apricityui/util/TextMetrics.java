@@ -1,5 +1,6 @@
 package com.sighs.apricityui.util;
 
+import com.sighs.apricityui.style.AuiTextLayout;
 import com.sighs.apricityui.parser.Color;
 import com.sighs.apricityui.style.Text;
 
@@ -25,6 +26,8 @@ public final class TextMetrics {
         out.verticalAlign = base.verticalAlign;
         out.whiteSpace = base.whiteSpace;
         out.wordBreak = base.wordBreak;
+        out.overflowWrap = base.overflowWrap;
+        out.layouts = base.layouts;
         out.hyphenBreak = base.hyphenBreak;
         out.textIndent = 0;
         out.letterSpacing = base.letterSpacing;
@@ -73,24 +76,9 @@ public final class TextMetrics {
         };
     }
 
+    /** @deprecated Use the visible view of an AT layout. */
+    @Deprecated
     public static String ellipsize(Text text, String content, double maxWidth, boolean forceEllipsis) {
-        if (content == null || content.isEmpty()) return "";
-        if (maxWidth <= 0) return "";
-
-        String ellipsis = "...";
-        double ellipsisWidth = Text.measureLine(text, ellipsis);
-        if (ellipsisWidth >= maxWidth) return "";
-        if (!forceEllipsis && Text.measureLine(text, content) <= maxWidth) return content;
-        if (forceEllipsis && Text.measureLine(text, content + ellipsis) <= maxWidth) return content + ellipsis;
-
-        int end = content.length();
-        while (end > 0) {
-            String candidate = content.substring(0, end) + ellipsis;
-            if (Text.measureLine(text, candidate) <= maxWidth) {
-                return candidate;
-            }
-            end--;
-        }
-        return ellipsis;
+        return AuiTextLayout.ellipsize(text, content, maxWidth, forceEllipsis);
     }
 }
